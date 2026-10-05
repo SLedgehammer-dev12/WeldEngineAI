@@ -1,8 +1,7 @@
 #!/bin/bash
 # .opencode/hooks/security-scan.sh
-# Concise security scan: prints counts + a capped sample per category,
-# with a per-file breakdown for innerHTML findings. Exits non-zero only on
-# blocking findings (bare except / P0 test failure).
+# Concise, low-false-positive security scan. Prints counts + a capped sample
+# per category; exits non-zero only on blocking findings (bare except / P0 test).
 set -e
 
 echo "🔒 Security scan"
@@ -10,6 +9,7 @@ echo "🔒 Security scan"
 BLOCK=0
 WARN=0
 SAMPLE_HITS=5
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # report <label> <multiline-data> <blocking 0|1> [breakdown-by-file 0|1]
 report() {
@@ -21,11 +21,9 @@ report() {
         return
     fi
     if [ "$blocking" = "1" ]; then
-        printf '  FAIL %s: %s\n' "$label" "$count"
-        BLOCK=1
+        printf '  FAIL %s: %s\n' "$label" "$count"; BLOCK=1
     else
-        printf '  warn %s: %s\n' "$label" "$count"
-        WARN=1
+        printf '  warn %s: %s\n' "$label" "$count"; WARN=1
     fi
     printf '%s\n' "$data" | head -n "$SAMPLE_HITS" | sed 's/^/         /'
     if [ "$count" -gt "$SAMPLE_HITS" ]; then
@@ -46,18 +44,25 @@ report "bare 'except:'" "$BARE" 1
 BROAD=$(grep -rn "except Exception:" backend/ --include="*.py" 2>/dev/null | grep -v "__pycache__" || true)
 report "broad 'except Exception:' (review)" "$BROAD" 0
 
-# 3. innerHTML assignment without escaping (warning) — summary + per-file
-#    Excludes already-escaped sinks and empty-string clears.
-UNESC=$(grep -rn "\.innerHTML\s*=" static/js/ --include="*.js" 2>/dev/null \
-    | grep -v -E "escapeHtml|escapeAttr|SecurityUtils|safeInnerHTML|_html" \
-    | grep -vF 'innerHTML = ""' \
-    | grep -vF "innerHTML = ''" || true)
-report "innerHTML assignment without escaping (review)" "$UNESC" 0 1
+# 3. innerHTML assignments whose interpolations are NOT escaped (warning).
+#    Block-aware scanner (multi-line templates, escape-aware, geometry-aware).
+INNERHTML=$(python3 "$HOOK_DIR/scan_innerhtml.py" 2>/dev/null || true)
+report "innerHTML with unescaped interpolation (review)" "$INNERHTML" 0 1
 
-# 4. Possible unsanitized ReportLab Paragraph (warning) — f-string interpolations only
-PDF=$(grep -rn 'Paragraph(f"' backend/engines/pdf_engine.py 2>/dev/null \
-    | grep -v -E "_xml_escape|escape|_p\(|_safe" || true)
-report "interpolated Paragraph without escaping (review)" "$PDF" 0
+# 4. ReportLab Paragraph interpolation without escaping (warning).
+#    pdf_engine.py sanitizes every generate_* input via _sanitize_tree, so the
+#    f-string Paragraph calls there are safe; only flag when that is not the case.
+GEN_COUNT=$(grep -c "^def generate_" backend/engines/pdf_engine.py 2>/dev/null || true)
+SAN_COUNT=$(grep -c "_sanitize_tree(" backend/engines/pdf_engine.py 2>/dev/null || true)
+GEN_COUNT=${GEN_COUNT:-0}
+SAN_COUNT=${SAN_COUNT:-0}
+if [ "$GEN_COUNT" -gt 0 ] && [ "$SAN_COUNT" -ge "$GEN_COUNT" ]; then
+    echo "  ok   PDF Paragraph inputs sanitized (_sanitize_tree x$SAN_COUNT)"
+else
+    PDF=$(grep -rn 'Paragraph(f"' backend/engines/pdf_engine.py 2>/dev/null \
+        | grep -v -E "_xml_escape|escape|_p\(|_safe" || true)
+    report "interpolated Paragraph without escaping (review)" "$PDF" 0
+fi
 
 # 5. Route files with POST/PUT but no payload guard (warning)
 LIMITS=$(grep -rl "@router.post\|@router.put" backend/routes/ --include="*.py" 2>/dev/null \

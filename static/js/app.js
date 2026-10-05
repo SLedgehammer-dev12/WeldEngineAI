@@ -383,7 +383,7 @@ function openStrategyInfoModal() {
         const card = (h, v) => `<div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800"><h4 class="font-bold text-sky-300 mb-1">${h}</h4><p class="text-slate-300 leading-relaxed">${v || "—"}</p></div>`;
         body.innerHTML =
             card("1) Nerede ve Hangi Koşullarda Seçilmeli?", meta.where_used) +
-            card("2) Neden Bu Sarf Malzemeler? (Metalurjik Gerekçe)", `${meta.why_selected || ""}<br><span class="font-mono text-sky-200">Kök ${meta.root || "-"} • Sıcak ${meta.hot || "-"} • Dolgu ${meta.fill || "-"} • Kapak ${meta.cap || "-"}</span>`) +
+            card("2) Neden Bu Sarf Malzemeler? (Metalurjik Gerekçe)", `${SecurityUtils.escapeHtml(meta.why_selected || "")}<br><span class="font-mono text-sky-200">Kök ${meta.root || "-"} • Sıcak ${meta.hot || "-"} • Dolgu ${meta.fill || "-"} • Kapak ${meta.cap || "-"}</span>`) +
             card("3) Kaynak Pozisyonu & İlerleme Yönü", meta.welding_progression_rule) +
             card("4) Kod ve Standart Referansları", `<span class="font-mono">${meta.standard_code_refs || ""}</span>`) +
             (meta.has_temper_bead ? card("Temper Bead Notu", "Bu senaryoda HAZ tavlama pasosu önerilir. Ayak ucundan 1.0–2.5 mm içeride, yalnızca kapak üzerine; ana boruya ark değdirme yasaktır.") : "");
@@ -1791,7 +1791,7 @@ function renderPassTableError(message) {
                 <td colspan="13" class="px-3 py-4">
                     <div class="p-3 rounded-xl bg-rose-950/60 border border-rose-700/60 text-rose-200 text-xs leading-relaxed">
                         <strong class="font-bold">Paso tablosu oluşturulamadı.</strong>
-                        <span class="block mt-1 font-mono break-words">${String(message).replace(/</g, "&lt;")}</span>
+                        <span class="block mt-1 font-mono break-words">${SecurityUtils.escapeHtml(message)}</span>
                         <span class="block mt-2 text-rose-300/80">Kontrol: 1) arka uç çalışıyor mu (<span class="font-mono">python3 run.py</span> → http://127.0.0.1:8055), 2) et kalınlığı/çap sayısal mı (virgül yerine nokta da olur), 3) F12 Console'daki detay.</span>
                         <button type="button" onclick="triggerPWPSCalculation()" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-800 hover:bg-rose-700 text-white text-xs font-bold transition-colors">Tekrar Dene</button>
                     </div>
@@ -5608,9 +5608,9 @@ async function loadWpqList() {
         tbody.innerHTML = rows.map(w => `
             <tr class="border-b border-slate-800/70 text-xs hover:bg-slate-800/40">
                 <td class="px-3 py-2"><span class="font-bold text-slate-200">${SecurityUtils.escapeHtml(w.welder_id || "-")}</span><span class="block text-[10px] text-slate-500">${SecurityUtils.escapeHtml(w.welder_name || "")}</span></td>
-                <td class="px-3 py-2 text-slate-300">${w.standard || "-"}</td>
-                <td class="px-3 py-2 font-mono text-slate-300">${w.welding_process || "-"}</td>
-                <td class="px-3 py-2 font-mono text-sky-300">${w.position || "-"}</td>
+                <td class="px-3 py-2 text-slate-300">${SecurityUtils.escapeHtml(w.standard || "-")}</td>
+                <td class="px-3 py-2 font-mono text-slate-300">${SecurityUtils.escapeHtml(w.welding_process || "-")}</td>
+                <td class="px-3 py-2 font-mono text-sky-300">${SecurityUtils.escapeHtml(w.position || "-")}</td>
                 <td class="px-3 py-2 font-mono text-emerald-300">${(w.qualified_positions || []).map(SecurityUtils.escapeHtml).join(", ")}</td>
                 <td class="px-3 py-2 font-mono text-slate-300">${w.qualified_thickness_min_mm ?? "-"} – ${w.qualified_thickness_max_mm ?? "-"}</td>
                 <td class="px-3 py-2 font-mono text-slate-300">${w.qualified_diameter_min_mm ?? "Tümü"}</td>
@@ -5643,7 +5643,7 @@ function setupWpqEvents() {
         resultBox.innerHTML = `<div class="text-emerald-300 font-bold mb-1">Kalifiye Pozisyonlar: ${(obj.qualified_positions || []).map(SecurityUtils.escapeHtml).join(", ")}</div>
             <div>Kalınlık: ${obj.qualified_thickness_min_mm} – ${obj.qualified_thickness_max_mm} mm</div>
             <div>OD min: ${obj.qualified_diameter_min_mm ?? "Tümü"} mm</div>
-            <div class="text-[10px] text-slate-500 mt-1">${obj.rule_basis || ""}</div>`;
+            <div class="text-[10px] text-slate-500 mt-1">${SecurityUtils.escapeHtml(obj.rule_basis || "")}</div>`;
     };
 
     if (evalBtn) evalBtn.addEventListener("click", async () => {
@@ -5766,7 +5766,7 @@ function renderProjectsTable() {
             <td class="px-3 py-2 text-slate-200">${SecurityUtils.escapeHtml(p.project_name)}${p.client ? `<span class="block text-[10px] text-slate-500">${SecurityUtils.escapeHtml(p.client)}</span>` : ""}</td>
             <td class="px-3 py-2 text-slate-300">${SecurityUtils.escapeHtml(p.client || "-")}</td>
             <td class="px-3 py-2">
-                <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${p.status === "ACTIVE" ? "bg-emerald-500/20 text-emerald-300" : (p.status === "CLOSED" ? "bg-slate-700/50 text-slate-300" : "bg-amber-500/20 text-amber-300")}">${PROJECT_STATUS_LABELS[p.status] || p.status}</span>
+                <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${p.status === "ACTIVE" ? "bg-emerald-500/20 text-emerald-300" : (p.status === "CLOSED" ? "bg-slate-700/50 text-slate-300" : "bg-amber-500/20 text-amber-300")}">${SecurityUtils.escapeHtml(PROJECT_STATUS_LABELS[p.status] || p.status)}</span>
             </td>
             <td class="px-3 py-2 text-center font-mono text-slate-300">${p.pwps_count || 0}</td>
             <td class="px-3 py-2 text-center font-mono text-slate-300">${p.pqr_count || 0}</td>
@@ -5884,7 +5884,7 @@ function renderProjectDetail() {
     if (titleEl) titleEl.textContent = `${p.project_code} — ${p.project_name}`;
     if (badgesEl) {
         badgesEl.innerHTML = `
-            <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${p.status === "ACTIVE" ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-700/50 text-slate-300"}">${PROJECT_STATUS_LABELS[p.status] || p.status}</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${p.status === "ACTIVE" ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-700/50 text-slate-300"}">${SecurityUtils.escapeHtml(PROJECT_STATUS_LABELS[p.status] || p.status)}</span>
             ${p.client ? `<span class="text-[10px] text-slate-400">${SecurityUtils.escapeHtml(p.client)}</span>` : ""}
             ${p.contract_no ? `<span class="text-[10px] text-slate-500 font-mono">Sözleşme: ${SecurityUtils.escapeHtml(p.contract_no)}</span>` : ""}
         `;
