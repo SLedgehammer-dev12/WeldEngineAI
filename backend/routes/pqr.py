@@ -7,6 +7,7 @@ and registered PQR database archiving (proje bazlı tescil + kanıt belgeleri).
 from fastapi import APIRouter, Body, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from backend.validation import SizeLimitedModel
 from typing import List, Optional, Dict, Any
 import csv
 import io
@@ -117,7 +118,7 @@ def compute_fit_check(layout_coordinates, pipe_od_mm, product_form="pipe"):
     except (ValueError, TypeError) as e:
         return {"status": "UNKNOWN", "message": f"Hesaplanamadı: {e}"}
 
-class SpecimenPlanRequest(BaseModel):
+class SpecimenPlanRequest(SizeLimitedModel):
     standard: str = "API 1104"
     manufacturing_type: str = "Girth Weld"
     application_method: str = "manual"
@@ -135,7 +136,7 @@ class SpecimenPlanRequest(BaseModel):
     welding_process: Optional[str] = "SMAW"
     repair_type: Optional[str] = "full_thickness"  # Section 10: full_thickness|internal_partial|external_partial|cover_pass|back_weld
 
-class SavePQRRequest(BaseModel):
+class SavePQRRequest(SizeLimitedModel):
     pqr_number: str
     pwps_id: Optional[int] = None
     project_id: Optional[int] = None
@@ -169,7 +170,7 @@ class SavePQRRequest(BaseModel):
     certified_date: Optional[str] = "2026-09-13"
 
 
-class RegisterPQRRequest(BaseModel):
+class RegisterPQRRequest(SizeLimitedModel):
     """pWPS + PQR atomik tescili. Testler başarısızsa gerekçeli override zorunludur."""
     project_id: Optional[int] = None
     pwps: SavePWPSRequest
@@ -415,7 +416,7 @@ def evaluate_tensile(
         "note": note
     }
 
-class EvaluateTestRequest(BaseModel):
+class EvaluateTestRequest(SizeLimitedModel):
     test_type: str
     measured_val: Optional[float] = None
     value: Optional[float] = None

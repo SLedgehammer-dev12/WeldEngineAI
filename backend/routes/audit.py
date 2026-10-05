@@ -5,7 +5,7 @@ Provides PDF certificate export and reference PQR document integrity check.
 """
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field
 from typing import Dict, Any, Optional
 import json
 import sqlite3
@@ -14,54 +14,9 @@ from backend.engines.pdf_engine import generate_audit_report_pdf, generate_pwps_
 from backend.database.db import get_db_connection, raise_db_http_error
 from backend.documents import document_summary_for_pqr
 from backend.storage import content_disposition
+from backend.validation import SizeLimitedModel, payload_too_large as _payload_too_large
 
 router = APIRouter(prefix="/api/audit", tags=["Audit"])
-
-MAX_LIST_ITEMS = 500
-MAX_STR_LEN = 5000
-
-
-def _payload_too_large(data: Any, depth: int = 0) -> Optional[str]:
-    """Rekürsif boyut kotası: PDF/audit uçlarında bellek/CPU DoS'u önler."""
-    if depth > 6:
-        return "Payload iç içe geçme derinliği çok fazla."
-    if isinstance(data, str):
-        return f"Metin alanı {MAX_STR_LEN} karakteri aşamaz." if len(data) > MAX_STR_LEN else None
-    if isinstance(data, dict):
-        for value in data.values():
-            err = _payload_too_large(value, depth + 1)
-            if err:
-                return err
-    elif isinstance(data, list):
-        if len(data) > MAX_LIST_ITEMS:
-            return f"Liste en fazla {MAX_LIST_ITEMS} öğe içerebilir."
-        for value in data:
-            err = _payload_too_large(value, depth + 1)
-            if err:
-                return err
-    return None
-
-
-def _payload_too_large(data: Any, depth: int = 0) -> Optional[str]:
-    """Rekürsif boyut kotası: PDF/audit uçlarında bellek/CPU DoS'unu önler."""
-    if depth > 6:
-        return "Payload iç içe geçme derinliği çok fazla."
-    if isinstance(data, str):
-        return f"Metin alanı {MAX_STR_LEN} karakteri aşamaz." if len(data) > MAX_STR_LEN else None
-    if isinstance(data, dict):
-        for value in data.values():
-            err = _payload_too_large(value, depth + 1)
-            if err:
-                return err
-    elif isinstance(data, list):
-        if len(data) > MAX_LIST_ITEMS:
-            return f"Liste en fazla {MAX_LIST_ITEMS} öğe içerebilir."
-        for value in data:
-            err = _payload_too_large(value, depth + 1)
-            if err:
-                return err
-    return None
-
 
 def _attach_document_integrity(audit_res: Dict[str, Any], pqr_data: Dict[str, Any]) -> Dict[str, Any]:
     """Referans PQR'ın test sonuç raporu bütünlüğünü denetim sonucuna ekler."""
@@ -122,42 +77,12 @@ def _attach_document_integrity(audit_res: Dict[str, Any], pqr_data: Dict[str, An
         pass
 
 
-def _payload_too_large(data: Any, depth: int = 0) -> Optional[str]:
-    """Rekürsif boyut kotası: PDF/audit uçlarında bellek/CPU DoS'unu önler."""
-    if depth > 6:
-        return "Payload iç içe geçme derinliği çok fazla."
-    if isinstance(data, str):
-        return f"Metin alanı {MAX_STR_LEN} karakteri aşamaz." if len(data) > MAX_STR_LEN else None
-    if isinstance(data, dict):
-        for value in data.values():
-            err = _payload_too_large(value, depth + 1)
-            if err:
-                return err
-    elif isinstance(data, list):
-        if len(data) > MAX_LIST_ITEMS:
-            return f"Liste en fazla {MAX_LIST_ITEMS} öğe içerebilir."
-        for value in data:
-            err = _payload_too_large(value, depth + 1)
-            if err:
-                return err
-    return None
-
-
-class AuditRequest(BaseModel):
+class AuditRequest(SizeLimitedModel):
     audit_number: str = Field(..., max_length=200)
     wps_data: Dict[str, Any]
     pqr_data: Dict[str, Any]
     auditor_name: Optional[str] = Field(default="IWE Kaynak Koordinatörü", max_length=200)
     project_id: Optional[int] = None
-
-    @field_validator("wps_data", "pqr_data")
-    @classmethod
-    def _validate_payload_size(cls, value):
-        err = _payload_too_large(value)
-        if err:
-            raise ValueError(err)
-        return value
-
 
 @router.post("/run")
 def run_audit(req: AuditRequest):

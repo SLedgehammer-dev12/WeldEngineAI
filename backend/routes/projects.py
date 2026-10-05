@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from backend.validation import SizeLimitedModel
 
 from backend.database.db import get_db_connection, raise_db_http_error
 from backend.database.numbering import next_document_number
@@ -31,7 +32,7 @@ router = APIRouter(prefix="/api/projects", tags=["Projects"])
 VALID_STATUS = {"ACTIVE", "ON_HOLD", "CLOSED"}
 
 
-class ProjectCreate(BaseModel):
+class ProjectCreate(SizeLimitedModel):
     project_code: str
     project_name: str
     client: Optional[str] = None
@@ -44,7 +45,7 @@ class ProjectCreate(BaseModel):
     created_by: Optional[str] = "Kaynak Koordinatörü"
 
 
-class ProjectUpdate(BaseModel):
+class ProjectUpdate(SizeLimitedModel):
     project_code: Optional[str] = None
     project_name: Optional[str] = None
     client: Optional[str] = None
@@ -56,7 +57,7 @@ class ProjectUpdate(BaseModel):
     end_date: Optional[str] = None
 
 
-class MemberCreate(BaseModel):
+class MemberCreate(SizeLimitedModel):
     name: str
     role: Optional[str] = None
     company: Optional[str] = None

@@ -4,6 +4,7 @@ NDT Router - Kabul Kriterleri (API 1104 Kısım 9 / ASME VIII Div.1 App.12)
 
 from fastapi import APIRouter
 from pydantic import BaseModel
+from backend.validation import SizeLimitedModel
 from typing import List, Optional, Dict, Any
 from backend.engines.ndt_engine import evaluate_ndt, evaluate_ndt_batch
 
@@ -16,7 +17,7 @@ class NdtDefect(BaseModel):
     depth_mm: Optional[float] = 0.0
 
 
-class NdtRequest(BaseModel):
+class NdtRequest(SizeLimitedModel):
     method: Optional[str] = "RT"
     standard: Optional[str] = "API 1104"
     thickness_mm: Optional[float] = 8.18

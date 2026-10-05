@@ -5,6 +5,7 @@ Materials and Standards Router
 from fastapi import APIRouter, Query
 from typing import Optional, Dict, Any
 from pydantic import BaseModel
+from backend.validation import SizeLimitedModel
 from backend.database.db import get_materials_catalog, get_strategies_filtered
 from backend.engines.asme_engine import check_asme_ucs66_impact_requirement
 from backend.engines.consumable_engine import build_api1104_heat_input_table, validate_filler_database
@@ -32,7 +33,7 @@ def get_consumables_audit():
     return {"issue_count": len(issues), "issues": issues, "is_consistent": len(issues) == 0}
 
 
-class En1011Request(BaseModel):
+class En1011Request(SizeLimitedModel):
     chemistry: Dict[str, float]
     thickness_mm: float
     hydrogen_class: Optional[str] = "H10"

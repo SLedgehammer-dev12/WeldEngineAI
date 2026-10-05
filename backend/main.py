@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.database.db import init_db, get_db_connection
 from backend.database.migrate import run_migrations
+from backend.validation import MAX_BODY_BYTES
 from backend.routes.materials import router as materials_router
 from backend.routes.pwps import router as pwps_router
 from backend.routes.pqr import router as pqr_router
@@ -62,6 +63,15 @@ async def _api_key_guard(request: Request, call_next):
     if API_KEY and request.url.path.startswith("/api/"):
         if request.headers.get("X-API-Key") != API_KEY:
             return JSONResponse(status_code=401, content={"detail": "Geçersiz veya eksik API anahtarı."})
+    # Global gövde boyutu DoS koruması (Content-Length varsa)
+    if request.method in ("POST", "PUT", "PATCH"):
+        cl = request.headers.get("content-length")
+        if cl:
+            try:
+                if int(cl) > MAX_BODY_BYTES:
+                    return JSONResponse(status_code=413, content={"detail": "İstek gövdesi çok büyük."})
+            except ValueError:
+                pass
     response = await call_next(request)
     # Güvenlik başlıkları (frame-ancestors meta'da yok sayıldığı için HTTP header ile verilir)
     try:

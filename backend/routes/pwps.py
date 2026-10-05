@@ -6,6 +6,7 @@ dynamic heat input, and PQR destructive specimen forecast.
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+from backend.validation import SizeLimitedModel
 from typing import List, Optional, Dict, Any
 import json
 import math
@@ -74,7 +75,7 @@ class PassParam(BaseModel):
     bead_index: Optional[int] = None
     lateral_position_mm: Optional[float] = None
 
-class GeneratePassesRequest(BaseModel):
+class GeneratePassesRequest(SizeLimitedModel):
     standard: str = "API 1104"
     product_form: str = "pipe" # "pipe" or "plate"
     application_method: str = "manual"
@@ -130,7 +131,7 @@ class GeneratePassesRequest(BaseModel):
     mtc_chemistry: Optional[Dict[str, float]] = None
     pass_overrides: Optional[List[Dict[str, Any]]] = None
 
-class RecalculatePassRequest(BaseModel):
+class RecalculatePassRequest(SizeLimitedModel):
     pass_number: int
     pass_name: str
     pass_type: str = "fill" # root, hot, fill, cap
@@ -144,7 +145,7 @@ class RecalculatePassRequest(BaseModel):
     diameter_mm: Optional[float] = None
     layer_thickness_mm: Optional[float] = None
 
-class SavePWPSRequest(BaseModel):
+class SavePWPSRequest(SizeLimitedModel):
     doc_number: str
     standard: str
     product_form: str = "pipe"
@@ -1389,7 +1390,7 @@ def generate_passes(req: GeneratePassesRequest):
         "thermal_recommendations": thermal_pkg
     }
 
-class ThermalRecommendationRequest(BaseModel):
+class ThermalRecommendationRequest(SizeLimitedModel):
     standard: str = "API 1104"
     base_metal: str = "X52"
     wall_thickness_mm: float = 8.18

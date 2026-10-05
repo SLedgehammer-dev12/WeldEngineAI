@@ -59,10 +59,12 @@ PDF=$(grep -rn 'Paragraph(f"' backend/engines/pdf_engine.py 2>/dev/null \
     | grep -v -E "_xml_escape|escape|_p\(|_safe" || true)
 report "interpolated Paragraph without escaping (review)" "$PDF" 0
 
-# 5. Routes possibly missing payload limits (warning)
-LIMITS=$(grep -rn "@router.post\|@router.put" backend/routes/ --include="*.py" 2>/dev/null \
-    | grep -v "_payload_too_large" || true)
-report "route missing _payload_too_large guard" "$LIMITS" 0
+# 5. Route files with POST/PUT but no payload guard (warning)
+LIMITS=$(grep -rl "@router.post\|@router.put" backend/routes/ --include="*.py" 2>/dev/null \
+    | while read -r f; do
+        if ! grep -qE "_payload_too_large|SizeLimitedModel|payload_too_large" "$f"; then echo "$f"; fi
+      done || true)
+report "route file without payload guard (review)" "$LIMITS" 0
 
 # 6. P0 compliance tests (BLOCKING on failure)
 if ! python3 -m pytest tests/test_p0_compliance_fixes.py -q --tb=short; then
