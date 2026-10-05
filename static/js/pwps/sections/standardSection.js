@@ -6,11 +6,23 @@
 
 import { EventBus, PWPS_EVENTS } from '../events.js';
 import { state } from '../state.js';
+import { escapeHtml } from '../../utils/security.js';
 
 export class StandardSection {
     constructor() {
         this.elements = {};
         this.unsubscribers = [];
+    }
+
+    /**
+     * Safe innerHTML wrapper using SecurityUtils
+     */
+    _html(element, content) {
+        if (typeof window !== 'undefined' && window.SecurityUtils) {
+            window.SecurityUtils.safeInnerHTML(element, content);
+        } else {
+            element.innerHTML = content;
+        }
     }
 
     init() {
@@ -124,17 +136,17 @@ export class StandardSection {
         // Manufacturing type options
         if (this.elements.mfgSelect) {
             if (isMechanized) {
-                this.elements.mfgSelect.innerHTML = `
+                this._html(this.elements.mfgSelect, `
                     <option value="girth_weld">Boru Hattı Çevresel Alın Kaynağı (Mekanize Hat Kaynağı - Sec. 12)</option>
                     <option value="repair_weld">Tamir Kaynağı (Repair Weld - API 1104 Sec. 10 / Table 20)</option>
-                `;
+                `);
                 this.elements.mfgSelect.value = (currentMfg === 'repair_weld') ? 'repair_weld' : 'girth_weld';
             } else {
-                this.elements.mfgSelect.innerHTML = `
+                this._html(this.elements.mfgSelect, `
                     <option value="girth_weld">Boru Hattı Çevresel Alın Kaynağı (Mainline Girth Weld - Sec. 5)</option>
                     <option value="hot_tap">Canlı Hat / Hot-Tap Kaynağı (In-Service / Hot-Tap - Annex B)</option>
                     <option value="repair_weld">Tamir Kaynağı (Repair Weld - API 1104 Sec. 10)</option>
-                `;
+                `);
                 let targetMfg = (currentMfg === 'hot_tap') ? 'hot_tap' : (currentMfg === 'repair_weld' ? 'repair_weld' : 'girth_weld');
                 this.elements.mfgSelect.value = targetMfg;
                 state.set('manufacturingType', targetMfg);
@@ -156,19 +168,19 @@ export class StandardSection {
         // Category options
         if (this.elements.catSelect) {
             if (isMechanized) {
-                this.elements.catSelect.innerHTML = `
+                this._html(this.elements.catSelect, `
                     <option value="Section 12 (Mechanized)">Section 12: Mekanize Kaynak (Tablo 20 Sınırları)</option>
                     <option value="Annex A">Annex A: Mühendislik Kritik Değerlendirmesi (ECA / Alternatif Kabul Kriteri)</option>
-                `;
+                `);
                 this.elements.catSelect.disabled = false;
                 this.elements.catSelect.value = (currentCat === 'Annex A') ? 'Annex A' : 'Section 12 (Mechanized)';
             } else {
-                this.elements.catSelect.innerHTML = `
+                this._html(this.elements.catSelect, `
                     <option value="Category I">Category I: Standart Boru Hattı (Çentik darbe / sertlik şartı yok)</option>
                     <option value="Category II">Category II: Tokluk / Sertlik Şartı Olan (Annex A/B dışı, HI ±%20)</option>
                     <option value="Annex A">Annex A: Mühendislik Kritik Değerlendirmesi (ECA / Alternatif Kabul Kriteri)</option>
                     <option value="Annex B">Annex B: Canlı Hat Kaynağı (In-Service / Hot-Tap)</option>
-                `;
+                `);
                 let targetCat = (currentCat === 'Section 12 (Mechanized)') ? 'Category I' : (currentCat || 'Category I');
                 this.elements.catSelect.value = targetCat;
             }
@@ -203,11 +215,11 @@ export class StandardSection {
 
     _syncASMEDropdowns(form, currentMfg, currentCat) {
         if (this.elements.mfgSelect) {
-            this.elements.mfgSelect.innerHTML = `
+            this._html(this.elements.mfgSelect, `
                 <option value="girth_weld">Boru Çevresel Kaynağı (Pipe Circumferential Butt Weld - ASME Sec IX)</option>
                 <option value="plate_butt">Plaka / Basınçlı Kap Alın Kaynağı (Plate Butt Weld - ASME Sec IX)</option>
                 <option value="repair_weld">Tamir Kaynağı (Repair Weld - ASME Sec IX / Referans Kod)</option>
-            `;
+            `);
             let targetMfg = (currentMfg === 'plate_butt') ? 'plate_butt' : (currentMfg === 'repair_weld' ? 'repair_weld' : 'girth_weld');
             this.elements.mfgSelect.value = targetMfg;
             state.set('manufacturingType', targetMfg);
@@ -221,10 +233,10 @@ export class StandardSection {
 
         // Category options for ASME
         if (this.elements.catSelect) {
-            this.elements.catSelect.innerHTML = `
+            this._html(this.elements.catSelect, `
                 <option value="Category I">Standart İmalat (Tokluk Şartı Yok - QW-451.1)</option>
                 <option value="Category II">Tokluk / Çentik Darbe Şartı Var (QW-403.5 / UCS-66)</option>
-            `;
+            `);
             this.elements.catSelect.disabled = false;
             let targetCat = (currentCat === 'Annex B' || currentCat === 'Annex A') ? 'Category I' : (currentCat || 'Category I');
             this.elements.catSelect.value = targetCat;

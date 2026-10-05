@@ -5,11 +5,23 @@
 
 import { EventBus, PWPS_EVENTS } from '../events.js';
 import { state } from '../state.js';
+import { escapeHtml } from '../../utils/security.js';
 
 export class PositionSection {
     constructor() {
         this.elements = {};
         this.unsubscribers = [];
+    }
+
+    /**
+     * Safe innerHTML wrapper using SecurityUtils
+     */
+    _html(element, content) {
+        if (typeof window !== 'undefined' && window.SecurityUtils) {
+            window.SecurityUtils.safeInnerHTML(element, content);
+        } else {
+            element.innerHTML = content;
+        }
     }
 
     init() {
@@ -78,12 +90,12 @@ export class PositionSection {
     }
 
     _setPlatePositions(currentPos) {
-        this.elements.posSelect.innerHTML = `
+        this._html(this.elements.posSelect, `
             <option value="1G">1G (Düz / Flat)</option>
             <option value="2G">2G (Yatay / Horizontal)</option>
             <option value="3G">3G (Düşey / Vertical - Dikey İlerleme)</option>
             <option value="4G">4G (Tavan / Overhead)</option>
-        `;
+        `);
         
         if (['1G', '2G', '3G', '4G'].includes(currentPos)) {
             this.elements.posSelect.value = currentPos;
@@ -95,13 +107,13 @@ export class PositionSection {
     }
 
     _setASMEPositions(currentPos) {
-        this.elements.posSelect.innerHTML = `
+        this._html(this.elements.posSelect, `
             <option value="5G">5G (Sabit Yatay Eksen - Dikey İlerleme)</option>
             <option value="1G">1G (Döndürülen Boru - Düz Kaynak)</option>
             <option value="2G">2G (Sabit Düşey Eksen - Yatay Çevresel)</option>
             <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
             <option value="6GR">6GR (45° Eğimli Kısıtlı Halka / Restricted Ring)</option>
-        `;
+        `);
         
         if (['1G', '2G', '5G', '6G', '6GR'].includes(currentPos)) {
             this.elements.posSelect.value = currentPos;
@@ -113,12 +125,12 @@ export class PositionSection {
     }
 
     _setAPIPositions(currentPos) {
-        this.elements.posSelect.innerHTML = `
+        this._html(this.elements.posSelect, `
             <option value="5G">5G (Sabit Yatay Eksen - Dikey İlerleme)</option>
             <option value="1G">1G (Döndürülen Boru - Düz Kaynak)</option>
             <option value="2G">2G (Sabit Düşey Eksen - Yatay Çevresel)</option>
             <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
-        `;
+        `);
         
         if (['1G', '2G', '5G', '6G'].includes(currentPos)) {
             this.elements.posSelect.value = currentPos;

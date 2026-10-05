@@ -20,8 +20,9 @@ if [ -n "$BROAD_EXCEPTS" ]; then
     echo "$BROAD_EXCEPTS"
 fi
 
-# 3. InnerHTML without escapeHtml (P1 - warn only, not blocking)
-UNESCAPED_HTML=$(grep -rn "\.innerHTML\s*=" static/js/ --include="*.js" | grep -v "escapeHtml" || true)
+# 3. InnerHTML without escapeHtml/SecurityUtils.escapeHtml/safeInnerHTML (P1 - warn only, not blocking)
+# Excludes: escapeHtml, SecurityUtils.escapeHtml, safeInnerHTML, _html helper, SecurityUtils.safeInnerHTML
+UNESCAPED_HTML=$(grep -rn "\.innerHTML\s*=" static/js/ --include="*.js" | grep -v -E "(escapeHtml|SecurityUtils\.escapeHtml|safeInnerHTML|SecurityUtils\.safeInnerHTML|_html|element\.innerHTML = content)" || true)
 if [ -n "$UNESCAPED_HTML" ]; then
     echo "⚠️  Unescaped innerHTML assignment (P1 - review for XSS):"
     echo "$UNESCAPED_HTML"

@@ -66,15 +66,16 @@ def test_projects_list_returns_aggregated_counts():
 
 def test_app_js_key_sinks_are_escaped():
     src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
-    assert "function escapeHtml" in src
+    # Check that SecurityUtils.escapeHtml is used (global from security.js module)
+    assert "SecurityUtils.escapeHtml" in src
     for sink in (
-        "escapeHtml(item.details)",
-        "escapeHtml(item.parameter)",
-        "escapeHtml(item.rule)",
-        "escapeHtml(w.welder_id",
-        "escapeHtml(w.welder_name",
-        "escapeHtml(rem.remediation)",
-        "escapeHtml(rem.action_title",
+        "SecurityUtils.escapeHtml(item.details)",
+        "SecurityUtils.escapeHtml(item.parameter)",
+        "SecurityUtils.escapeHtml(item.rule)",
+        "SecurityUtils.escapeHtml(w.welder_id",
+        "SecurityUtils.escapeHtml(w.welder_name",
+        "SecurityUtils.escapeHtml(rem.remediation)",
+        "SecurityUtils.escapeHtml(rem.action_title",
     ):
         assert sink in src, f"kaçışlanmamış sink: {sink}"
 

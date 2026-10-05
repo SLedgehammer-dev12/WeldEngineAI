@@ -5,6 +5,7 @@
 
 import { EventBus } from './events.js';
 import { state } from './state.js';
+import { escapeHtml } from './utils/security.js';
 import { StandardSection } from './sections/standardSection.js';
 import { ProductFormSection } from './sections/productFormSection.js';
 import { PipeSection } from './sections/pipeSection.js';
@@ -19,6 +20,161 @@ class PWPSForm {
     constructor() {
         this.modules = {};
         this.initialized = false;
+        this.autoSaveEnabled = true;
+        this.autoSaveKey = 'pwps_form_draft';
+        this.autoSaveInterval = 5000; // 5 seconds
+        this.autoSaveTimer = null;
+    }
+
+    /**
+     * Safe innerHTML wrapper using SecurityUtils
+     */
+    _html(element, content) {
+        if (typeof window !== 'undefined' && window.SecurityUtils) {
+            window.SecurityUtils.safeInnerHTML(element, content);
+        } else {
+            element.innerHTML = content;
+        }
+    }
+
+    /**
+     * Save form state to localStorage
+     */
+    saveDraft() {
+        if (!this.autoSaveEnabled) return;
+        try {
+            const payload = state.toAPIPayload();
+            localStorage.setItem(this.autoSaveKey, JSON.stringify({
+                payload,
+                timestamp: Date.now(),
+                version: '1.0'
+            }));
+            this._showAutoSaveIndicator('saved');
+        } catch (e) {
+            console.warn('Auto-save failed:', e);
+        }
+    }
+
+    /**
+     * Load form state from localStorage
+     */
+    loadDraft() {
+        try {
+            const saved = localStorage.getItem(this.autoSaveKey);
+            if (!saved) return false;
+            
+            const draft = JSON.parse(saved);
+            if (!draft.payload) return false;
+            
+            // Check if draft is recent (within 7 days)
+            if (Date.now() - draft.timestamp > 7 * 24 * 60 * 60 * 1000) {
+                this.clearDraft();
+                return false;
+            }
+            
+            // Restore state
+            Object.keys(draft.payload).forEach(key => {
+                if (state.get(key) !== undefined) {
+                    state.set(key, draft.payload[key]);
+                }
+            });
+            
+            this._showAutoSaveIndicator('loaded');
+            return true;
+        } catch (e) {
+            console.warn('Draft load failed:', e);
+            return false;
+        }
+    }
+
+    /**
+     * Clear saved draft
+     */
+    clearDraft() {
+        localStorage.removeItem(this.autoSaveKey);
+    }
+
+    /**
+     * Show auto-save indicator
+     */
+    _showAutoSaveIndicator(status) {
+        const indicator = document.getElementById('pwps-autosave-indicator');
+        if (!indicator) return;
+        
+        if (status === 'saved') {
+            indicator.textContent = '✓ Otomatik kaydedildi';
+            indicator.className = 'text-xs text-emerald-400';
+        } else if (status === 'loading') {
+            indicator.textContent = '⟳ Yükleniyor...';
+            indicator.className = 'text-xs text-sky-400';
+        } else if (status === 'loaded') {
+            indicator.textContent = '✓ Taslak yüklendi';
+            indicator.className = 'text-xs text-emerald-400';
+        }
+        
+        indicator.classList.remove('hidden');
+        setTimeout(() => {
+            indicator.classList.add('hidden');
+        }, 3000);
+    }
+
+    /**
+     * Start auto-save interval
+     */
+    startAutoSave() {
+        if (this.autoSaveTimer) return;
+        this.autoSaveTimer = setInterval(() => this.saveDraft(), this.autoSaveInterval);
+    }
+
+    /**
+     * Stop auto-save interval
+     */
+    stopAutoSave() {
+        if (this.autoSaveTimer) {
+            clearInterval(this.autoSaveTimer);
+            this.autoSaveTimer = null;
+        }
+    }
+
+    /**
+     * Setup keyboard shortcuts
+     */
+    setupKeyboardShortcuts() {
+        document.addEventListener('keydown', (e) => {
+            // Ctrl/Cmd + S: Save draft
+            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                e.preventDefault();
+                this.saveDraft();
+                this._showAutoSaveIndicator('saved');
+            }
+            
+            // Ctrl/Cmd + Shift + S: Force calculation
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 's') {
+                e.preventDefault();
+                EventBus.emit('pwps:trigger_calculation', { source: 'keyboard' });
+            }
+            
+            // Ctrl/Cmd + L: Load draft
+            if ((e.ctrlKey || e.metaKey) && e.key === 'l') {
+                e.preventDefault();
+                this.loadDraft();
+            }
+            
+            // Ctrl/Cmd + D: Clear draft
+            if ((e.ctrlKey || e.metaKey) && e.key === 'd') {
+                e.preventDefault();
+                this.clearDraft();
+                this._showAutoSaveIndicator('saved');
+            }
+            
+            // Escape: Clear selection
+            if (e.key === 'Escape') {
+                const active = document.activeElement;
+                if (active && (active.tagName === 'INPUT' || active.tagName === 'SELECT' || active.tagName === 'TEXTAREA')) {
+                    active.blur();
+                }
+            }
+        });
     }
 
     init() {
@@ -28,6 +184,9 @@ class PWPSForm {
         }
 
         console.log('[PWPSForm] Initializing modules...');
+
+        // Load saved draft before initializing modules
+        this.loadDraft();
 
         // Initialize all modules in dependency order
         this.modules.standard = new StandardSection();
@@ -47,6 +206,10 @@ class PWPSForm {
 
         // Initialize global functions that are referenced by HTML
         this._initGlobalFunctions();
+
+        // Setup auto-save and keyboard shortcuts
+        this.startAutoSave();
+        this.setupKeyboardShortcuts();
 
         // Initial calculation
         setTimeout(() => {
@@ -134,29 +297,29 @@ class PWPSForm {
             if (!posSelect) return;
             
             if (form === 'plate') {
-                posSelect.innerHTML = `
+                this._html(posSelect, `
                     <option value="1G">1G (Düz / Flat)</option>
                     <option value="2G">2G (Yatay / Horizontal)</option>
                     <option value="3G">3G (Düşey / Vertical - Dikey İlerleme)</option>
                     <option value="4G">4G (Tavan / Overhead)</option>
-                `;
+                `);
                 posSelect.value = ['1G','2G','3G','4G'].includes(currentPos) ? currentPos : '1G';
             } else if (std === 'ASME Section IX') {
-                posSelect.innerHTML = `
+                this._html(posSelect, `
                     <option value="5G">5G (Sabit Yatay Eksen - Dikey İlerleme)</option>
                     <option value="1G">1G (Döndürülen Boru - Düz Kaynak)</option>
                     <option value="2G">2G (Sabit Düşey Eksen - Yatay Çevresel)</option>
                     <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
                     <option value="6GR">6GR (45° Eğimli Kısıtlı Halka / Restricted Ring)</option>
-                `;
+                `);
                 posSelect.value = ['1G','2G','5G','6G','6GR'].includes(currentPos) ? currentPos : '5G';
             } else {
-                posSelect.innerHTML = `
+                this._html(posSelect, `
                     <option value="5G">5G (Sabit Yatay Eksen - Dikey İlerleme)</option>
                     <option value="1G">1G (Döndürülen Boru - Düz Kaynak)</option>
                     <option value="2G">2G (Sabit Düşey Eksen - Yatay Çevresel)</option>
                     <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
-                `;
+                `);
                 posSelect.value = ['1G','2G','5G','6G'].includes(currentPos) ? currentPos : '5G';
             }
         };

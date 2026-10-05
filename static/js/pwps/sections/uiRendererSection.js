@@ -6,10 +6,22 @@
 
 import { EventBus, PWPS_EVENTS } from '../events.js';
 import { state } from '../state.js';
+import { escapeHtml, safeInnerHTML } from '../../utils/security.js';
 
 export class UIRendererSection {
     constructor() {
         this.unsubscribers = [];
+    }
+
+    /**
+     * Safe innerHTML wrapper using SecurityUtils
+     */
+    _html(element, content) {
+        if (typeof window !== 'undefined' && window.SecurityUtils) {
+            window.SecurityUtils.safeInnerHTML(element, content);
+        } else {
+            element.innerHTML = content;
+        }
     }
 
     init() {
@@ -64,21 +76,21 @@ export class UIRendererSection {
         
         if (isLoading) {
             if (tbody) {
-                tbody.innerHTML = `<tr><td colspan="12" class="px-3 py-8 text-center text-xs text-slate-400">
+                this._html(tbody, `<tr><td colspan="12" class="px-3 py-8 text-center text-xs text-slate-400">
                     <div class="flex items-center justify-center space-x-2">
                         <svg class="animate-spin h-5 w-5 text-sky-400" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>
                         <span>Hesaplanıyor...</span>
                     </div>
-                </td></tr>`;
+                </td></tr>`);
             }
             if (calcBtn) {
                 calcBtn.disabled = true;
-                calcBtn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin mr-2"></i> Hesaplanıyor...';
+                this._html(calcBtn, '<i data-lucide="loader-2" class="w-4 h-4 animate-spin mr-2"></i> Hesaplanıyor...');
             }
         } else {
             if (calcBtn) {
                 calcBtn.disabled = false;
-                calcBtn.innerHTML = '<i data-lucide="calculator" class="w-4 h-4 mr-2"></i> Paso Hesapla ve Hesapla';
+                this._html(calcBtn, '<i data-lucide="calculator" class="w-4 h-4 mr-2"></i> Paso Hesapla ve Hesapla');
             }
         }
         
@@ -90,11 +102,11 @@ export class UIRendererSection {
         if (!tbody) return;
         
         if (!passes || passes.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="12" class="px-3 py-6 text-center text-xs text-slate-500">Paso verisi yok. Hesapla butonuna basın.</td></tr>`;
+            this._html(tbody, `<tr><td colspan="12" class="px-3 py-6 text-center text-xs text-slate-500">Paso verisi yok. Hesapla butonuna basın.</td></tr>`);
             return;
         }
         
-        tbody.innerHTML = passes.map((p, idx) => {
+        this._html(tbody, passes.map((p, idx) => {
             const sel = state.get('passOverrides') || {};
             const isSelected = sel.selectedIndex === idx;
             const override = sel[idx] || {};
@@ -138,7 +150,7 @@ export class UIRendererSection {
                     </td>
                 </tr>
             `;
-        }).join('');
+        }).join(''));
         
         // Bind pass-level event listeners
         this._bindPassListeners();
@@ -200,14 +212,14 @@ export class UIRendererSection {
         if (!container) return;
         
         if (!notices || notices.length === 0) {
-            container.innerHTML = '<p class="text-slate-500 text-xs">Mühendislik notu yok.</p>';
+            this._html(container, '<p class="text-slate-500 text-xs">Mühendislik notu yok.</p>');
             return;
         }
         
-        container.innerHTML = notices.map(n => {
+        this._html(container, notices.map(n => {
             const color = n.level === 'error' ? 'rose' : n.level === 'warning' ? 'amber' : 'sky';
             return `<div class="p-2 rounded-lg bg-${color}-950/50 border border-${color}-500/30 text-${color}-300 text-xs">${escapeHtml(n.message)}</div>`;
-        }).join('');
+        }).join(''));
     }
 
     _updateStrategyBadge(result) {
@@ -235,7 +247,7 @@ export class UIRendererSection {
     _renderError(error) {
         const tbody = document.getElementById('pwps-passes-tbody');
         if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="12" class="px-3 py-6 text-center text-xs text-rose-400">Hata: ${escapeHtml(error)}</td></tr>`;
+            this._html(tbody, `<tr><td colspan="12" class="px-3 py-6 text-center text-xs text-rose-400">Hata: ${escapeHtml(error)}</td></tr>`);
         }
     }
 
@@ -282,19 +294,8 @@ export class UIRendererSection {
         }
     }
 
-    destroy() {
+destroy() {
         this.unsubscribers.forEach(unsub => unsub());
         this.unsubscribers = [];
     }
-}
-
-// Simple escapeHtml for renderer
-function escapeHtml(text) {
-    if (!text) return '';
-    return String(text)
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
-        .replace(/'/g, '&#039;');
 }

@@ -4,6 +4,17 @@
  * and Independent WPS Compliance Audit Engine (Modül 3).
  */
 
+// SecurityUtils shim - ensures escapeHtml is available even if the ES module
+// (/static/js/utils/security.js) loads after this classic script. The module
+// unconditionally overwrites window.SecurityUtils once loaded.
+window.SecurityUtils = window.SecurityUtils || {
+    escapeHtml: function (value) {
+        return String(value ?? "")
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+};
+
 const state = {
     catalog: null,
     currentPWPS: null,
@@ -1921,7 +1932,7 @@ function renderStrategyNotices(notices) {
     container.innerHTML = notices.map(n => `
         <div class="p-3 rounded-xl bg-amber-950/70 border border-amber-500/80 text-amber-200 text-xs flex items-start space-x-2.5 shadow-sm">
             <i data-lucide="shield-alert" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
-            <span class="leading-relaxed font-semibold">${escapeHtml(n)}</span>
+            <span class="leading-relaxed font-semibold">${SecurityUtils.escapeHtml(n)}</span>
         </div>
     `).join("");
 }
@@ -2100,8 +2111,8 @@ function renderPassTable(passes) {
         }).join("");
 
         if (!hasCurrentFiller && p.filler_metal) {
-            const safeFiller = escapeHtml(p.filler_metal);
-            const safeModel = escapeHtml(p.selected_model || p.filler_metal);
+            const safeFiller = SecurityUtils.escapeHtml(p.filler_metal);
+            const safeModel = SecurityUtils.escapeHtml(p.selected_model || p.filler_metal);
             fillerOptionsHtml = `<option value="${safeFiller}" selected>${safeFiller} (${safeModel})</option>` + fillerOptionsHtml;
         }
 
@@ -2141,7 +2152,7 @@ function renderPassTable(passes) {
         return `
         <tr class="${rowClass}" id="pass-row-${idx}" onclick="selectPassRow(${idx})">
             <td class="px-3 py-2 text-xs font-bold ${nameColor} font-mono whitespace-nowrap">
-                ${escapeHtml(p.pass_name)}
+                ${SecurityUtils.escapeHtml(p.pass_name)}
                 ${passNameBadge}
                 ${thickPassBadge}
             </td>
@@ -2790,7 +2801,7 @@ function applyThermalRecommendationsUI(rec, forceApply = false) {
         const en = rec.en1011_2;
         if (en) {
             if (en.is_stainless) {
-                html += `<br/><span class="text-amber-300/90">EN 1011-2: ${escapeHtml(en.note || "Östenitik paslanmaz - CET uygulanmaz.")}</span>`;
+                html += `<br/><span class="text-amber-300/90">EN 1011-2: ${SecurityUtils.escapeHtml(en.note || "Östenitik paslanmaz - CET uygulanmaz.")}</span>`;
             } else if (en.cet != null) {
                 const t85 = en.t8_5 || {};
                 const src = en.chemistry_source === "mtc" ? "MTC" : "Standart Varsayılan";
@@ -2799,7 +2810,7 @@ function applyThermalRecommendationsUI(rec, forceApply = false) {
         }
         const ph = rec.postheat;
         if (ph && (ph.postheat_recommended || ph.consider_postheat)) {
-            html += `<br/><span class="text-amber-300/90">Postheat: ${escapeHtml(ph.summary || "")}</span>`;
+            html += `<br/><span class="text-amber-300/90">Postheat: ${SecurityUtils.escapeHtml(ph.summary || "")}</span>`;
         }
         ratEl.innerHTML = html;
         if (typeof updateChemSourceBadge === "function") {
@@ -3443,23 +3454,23 @@ function renderGapAnalysisModal() {
     tbody.innerHTML = items.map((item) => `
         <tr class="hover:bg-slate-800/40 transition-colors">
             <td class="px-3 py-2 text-slate-200">
-                <span class="font-bold text-sky-400 block">${escapeHtml(item.clause)}</span>
+                <span class="font-bold text-sky-400 block">${SecurityUtils.escapeHtml(item.clause)}</span>
             </td>
             <td class="px-3 py-2">
                 <span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${item.origin.includes('Kullanıcı') ? 'bg-sky-950 text-sky-300 border border-sky-800' : (item.origin.includes('Akıllı') ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-indigo-950 text-indigo-300 border border-indigo-800')}">
-                    ${escapeHtml(item.origin)}
+                    ${SecurityUtils.escapeHtml(item.origin)}
                 </span>
             </td>
             <td class="px-3 py-2 text-slate-300 font-sans text-xs">
-                ${escapeHtml(item.val)}
+                ${SecurityUtils.escapeHtml(item.val)}
             </td>
             <td class="px-3 py-2 text-slate-400 text-[11px]">
-                ${escapeHtml(item.req)}
+                ${SecurityUtils.escapeHtml(item.req)}
             </td>
             <td class="px-3 py-2 text-center">
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${item.isCompliant ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-700/60' : 'bg-amber-950/80 text-amber-300 border border-amber-700/60'}">
                     <span class="w-1.5 h-1.5 rounded-full ${item.isCompliant ? 'bg-emerald-400' : 'bg-amber-400'} mr-1.5"></span>
-                    ${escapeHtml(item.status)}
+                    ${SecurityUtils.escapeHtml(item.status)}
                 </span>
             </td>
         </tr>
@@ -4590,7 +4601,7 @@ async function evaluatePQRTests() {
         if (isOverallPass) {
             feedbackEl.innerHTML = `<span class="text-emerald-400 font-semibold">✓ Tüm mekanik testler ilgili standart kabul sınırları dahilindedir.</span>`;
         } else {
-            feedbackEl.innerHTML = `<span class="text-rose-400 font-semibold">✗ Standart Kabul İhlali:</span><br/>` + failures.map(f => `• ${escapeHtml(f)}`).join("<br/>");
+            feedbackEl.innerHTML = `<span class="text-rose-400 font-semibold">✗ Standart Kabul İhlali:</span><br/>` + failures.map(f => `• ${SecurityUtils.escapeHtml(f)}`).join("<br/>");
         }
     }
 
@@ -4629,12 +4640,6 @@ function pqrStatusBadge(status) {
     if (status === "CONDITIONAL") return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono font-bold">ŞARTLI</span>`;
     if (status === "CERTIFIED") return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono font-bold">CERTIFIED</span>`;
     return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-700/40 text-slate-300 font-mono font-bold">${status || "-"}</span>`;
-}
-
-function escapeHtml(value) {
-    return String(value ?? "")
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 function collectPQRFormPayload(pqrNo, projectId) {
@@ -4767,7 +4772,7 @@ async function refreshRegisterTestSummary() {
     const rows = entries.map(([key, v]) => {
         const ok = v && v.status !== "FAIL";
         return `<div class="flex items-center justify-between">
-            <span>${escapeHtml(key)}</span>
+            <span>${SecurityUtils.escapeHtml(key)}</span>
             <span class="${ok ? "text-emerald-400" : "text-rose-400"} font-bold">${ok ? "KABUL" : "RED"}</span>
         </div>`;
     }).join("");
@@ -4814,7 +4819,7 @@ function renderRegisterFileList() {
     }
     listEl.innerHTML = state.registerFiles.map((f, idx) => `
         <div class="flex items-center gap-2">
-            <span class="flex-1 truncate text-[11px] text-slate-300 font-mono" title="${escapeHtml(f.name)}">${escapeHtml(f.name)} <span class="text-slate-500">(${(f.size / 1024).toFixed(0)} KB)</span></span>
+            <span class="flex-1 truncate text-[11px] text-slate-300 font-mono" title="${SecurityUtils.escapeHtml(f.name)}">${SecurityUtils.escapeHtml(f.name)} <span class="text-slate-500">(${(f.size / 1024).toFixed(0)} KB)</span></span>
             <select data-reg-file-type="${idx}" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
                 ${Object.entries(PQR_DOC_TYPE_LABELS).map(([code, label]) =>
                     `<option value="${code}" ${code === "other" ? "selected" : ""}>${label}</option>`).join("")}
@@ -4947,20 +4952,20 @@ function renderPQRArchiveTable() {
     }
     tbody.innerHTML = rows.map(p => `
         <tr class="border-b border-slate-800 hover:bg-slate-800/40 text-xs cursor-pointer" data-pqr-detail="${p.id}">
-            <td class="px-3 py-2 font-mono font-bold text-sky-400">${escapeHtml(p.pqr_number)}</td>
-            <td class="px-3 py-2 text-slate-300">${p.project_code ? `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${escapeHtml(p.project_code)}</span>` : `<span class="text-slate-600">Genel</span>`}</td>
-            <td class="px-3 py-2 font-mono text-slate-400">${escapeHtml(p.pwps_number || "-")}</td>
-            <td class="px-3 py-2 text-slate-300">${escapeHtml(p.standard)}</td>
+            <td class="px-3 py-2 font-mono font-bold text-sky-400">${SecurityUtils.escapeHtml(p.pqr_number)}</td>
+            <td class="px-3 py-2 text-slate-300">${p.project_code ? `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${SecurityUtils.escapeHtml(p.project_code)}</span>` : `<span class="text-slate-600">Genel</span>`}</td>
+            <td class="px-3 py-2 font-mono text-slate-400">${SecurityUtils.escapeHtml(p.pwps_number || "-")}</td>
+            <td class="px-3 py-2 text-slate-300">${SecurityUtils.escapeHtml(p.standard)}</td>
             <td class="px-3 py-2 font-mono">${p.pipe_od_mm} mm</td>
             <td class="px-3 py-2 font-mono">${p.wall_thickness_mm} mm</td>
-            <td class="px-3 py-2 font-semibold text-emerald-400">${escapeHtml(p.base_metal_1)}</td>
-            <td class="px-3 py-2 font-mono text-slate-400">${escapeHtml(p.position)}</td>
+            <td class="px-3 py-2 font-semibold text-emerald-400">${SecurityUtils.escapeHtml(p.base_metal_1)}</td>
+            <td class="px-3 py-2 font-mono text-slate-400">${SecurityUtils.escapeHtml(p.position)}</td>
             <td class="px-3 py-2">${pqrStatusBadge(p.status)}</td>
             <td class="px-3 py-2">
                 ${docStatusBadge(p.doc_status)}
                 <span class="text-[10px] text-slate-500 font-mono ml-1">${p.doc_count || 0} dosya</span>
             </td>
-            <td class="px-3 py-2 text-slate-400">${escapeHtml(p.certified_by || "-")}</td>
+            <td class="px-3 py-2 text-slate-400">${SecurityUtils.escapeHtml(p.certified_by || "-")}</td>
             <td class="px-3 py-2 text-right">
                 <button class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 text-[10px] font-semibold border border-slate-700" data-pqr-detail="${p.id}">Detay</button>
             </td>
@@ -4989,13 +4994,13 @@ function renderMissingDocs() {
     listEl.innerHTML = items.map(p => `
         <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950 border border-amber-500/30">
             <div class="flex items-center gap-2">
-                <span class="font-mono font-bold text-sky-400 text-xs">${escapeHtml(p.pqr_number)}</span>
+                <span class="font-mono font-bold text-sky-400 text-xs">${SecurityUtils.escapeHtml(p.pqr_number)}</span>
                 ${pqrStatusBadge(p.status)}
                 ${docStatusBadge(p.doc_status)}
-                ${p.project_code ? `<span class="text-[10px] font-mono text-slate-400">${escapeHtml(p.project_code)}</span>` : ""}
+                ${p.project_code ? `<span class="text-[10px] font-mono text-slate-400">${SecurityUtils.escapeHtml(p.project_code)}</span>` : ""}
             </div>
             <div class="flex items-center gap-3">
-                <span class="text-[10px] text-amber-300">Eksik: ${escapeHtml((p.missing_docs_labels || p.missing_docs || []).join(", ") || "Rapor yok")}</span>
+                <span class="text-[10px] text-amber-300">Eksik: ${SecurityUtils.escapeHtml((p.missing_docs_labels || p.missing_docs || []).join(", ") || "Rapor yok")}</span>
                 <button class="px-2 py-1 rounded bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 text-[10px] font-bold border border-amber-500/40" data-pqr-detail="${p.id}">Belge Ekle</button>
             </div>
         </div>
@@ -5020,7 +5025,7 @@ function populateAuditPQRSelect() {
     const previous = sel.value;
 
     sel.innerHTML = list.length
-        ? list.map(p => `<option value="${p.id}">${escapeHtml(p.pqr_number)} | ${escapeHtml(p.standard)} - ${escapeHtml(p.base_metal_1)} (OD: ${p.pipe_od_mm}mm, t: ${p.wall_thickness_mm}mm, ${escapeHtml(p.application_method)})</option>`).join("")
+        ? list.map(p => `<option value="${p.id}">${SecurityUtils.escapeHtml(p.pqr_number)} | ${SecurityUtils.escapeHtml(p.standard)} - ${SecurityUtils.escapeHtml(p.base_metal_1)} (OD: ${p.pipe_od_mm}mm, t: ${p.wall_thickness_mm}mm, ${SecurityUtils.escapeHtml(p.application_method)})</option>`).join("")
         : `<option value="">Kayıt yok</option>`;
 
     sel.onchange = (e) => {
@@ -5052,7 +5057,7 @@ async function populateAuditPWPSSelect() {
         const res = await fetch(url);
         const rows = await res.json();
         sel.innerHTML = `<option value="">Tescilli pWPS seçiniz…</option>` + rows.map(w =>
-            `<option value="${w.id}">${escapeHtml(w.doc_number)} | ${escapeHtml(w.base_metal_1)} (${escapeHtml(w.welding_process)}, ${w.wall_thickness_mm} mm) ${w.status === "REGISTERED" ? "✓" : ""}</option>`
+            `<option value="${w.id}">${SecurityUtils.escapeHtml(w.doc_number)} | ${SecurityUtils.escapeHtml(w.base_metal_1)} (${SecurityUtils.escapeHtml(w.welding_process)}, ${w.wall_thickness_mm} mm) ${w.status === "REGISTERED" ? "✓" : ""}</option>`
         ).join("");
     } catch (e) {
         console.error("pWPS listesi alınamadı:", e);
@@ -5069,12 +5074,12 @@ function renderPQRBenchmarkCard(p) {
 
     card.innerHTML = `
         <div class="space-y-1.5 text-xs">
-            <div class="flex justify-between"><span class="text-slate-400">Standart & Kategori:</span> <span class="font-bold text-sky-400 font-mono">${escapeHtml(p.standard)} (${escapeHtml(p.category)})</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Uygulama Yöntemi:</span> <span class="font-bold text-slate-200 capitalize">${escapeHtml(p.application_method)}</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Ana Malzeme Kalitesi:</span> <span class="font-bold text-emerald-400">${escapeHtml(p.base_metal_1)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Standart & Kategori:</span> <span class="font-bold text-sky-400 font-mono">${SecurityUtils.escapeHtml(p.standard)} (${SecurityUtils.escapeHtml(p.category)})</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Uygulama Yöntemi:</span> <span class="font-bold text-slate-200 capitalize">${SecurityUtils.escapeHtml(p.application_method)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Ana Malzeme Kalitesi:</span> <span class="font-bold text-emerald-400">${SecurityUtils.escapeHtml(p.base_metal_1)}</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Boru Çapı (OD) & Kalınlık:</span> <span class="font-mono text-slate-200">${p.pipe_od_mm} mm / ${p.wall_thickness_mm} mm</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Kaynak Yöntemi:</span> <span class="font-mono text-slate-200">${escapeHtml(p.welding_process)}</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Pozisyon / Yön:</span> <span class="font-mono text-slate-200">${escapeHtml(p.position)} / ${escapeHtml(p.progression)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Kaynak Yöntemi:</span> <span class="font-mono text-slate-200">${SecurityUtils.escapeHtml(p.welding_process)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Pozisyon / Yön:</span> <span class="font-mono text-slate-200">${SecurityUtils.escapeHtml(p.position)} / ${SecurityUtils.escapeHtml(p.progression)}</span></div>
             <div class="flex justify-between items-center"><span class="text-slate-400">Belge Bütünlüğü:</span> <span>${docStatusBadge(p.doc_status)} <span class="text-[10px] text-slate-500 font-mono ml-1">${p.doc_count || 0} dosya</span></span></div>
             ${p.backgouged_root ? `<div class="flex justify-between"><span class="text-slate-400">Kök İşlemi:</span> <span class="font-mono text-amber-300">QW-405.3 Kök Arkadan Oyuldu</span></div>` : ''}
             ${p.backing_used ? `<div class="flex justify-between"><span class="text-slate-400">Altlık:</span> <span class="font-mono text-amber-300">QW-402.4 Altlıklı</span></div>` : ''}
@@ -5251,7 +5256,7 @@ function renderAuditResults(result) {
         <div>
             <span class="text-xs uppercase tracking-wider font-bold block opacity-80">Denetim Sonucu</span>
             <span class="text-xl font-black">${isPass ? 'ONAYLANDI (PASS)' : 'REDDEDİLDİ (FAIL)'}</span>
-            <p class="text-xs mt-1 text-slate-300">${escapeHtml(result.summary_text)}</p>
+            <p class="text-xs mt-1 text-slate-300">${SecurityUtils.escapeHtml(result.summary_text)}</p>
         </div>
         <div class="text-right font-mono">
             <span class="text-2xl font-black">${result.violations_count}</span>
@@ -5281,8 +5286,8 @@ function renderAuditResults(result) {
                             <i data-lucide="${icon}" class="w-4 h-4 mr-1.5"></i> Referans PQR Belge Bütünlüğü
                         </div>
                         <div class="text-sm font-bold mt-1">${di.status_label || di.status}</div>
-                        ${missingTxt ? `<p class="text-[11px] mt-1">Eksik belgeler: ${escapeHtml(missingTxt)}</p>` : ""}
-                        <p class="text-[10px] mt-1 opacity-70">${di.pqr_number ? "PQR: " + escapeHtml(di.pqr_number) + " · " : ""}${di.doc_count || 0} belge yüklü · ISO 3834-2 belge teyidi</p>
+                        ${missingTxt ? `<p class="text-[11px] mt-1">Eksik belgeler: ${SecurityUtils.escapeHtml(missingTxt)}</p>` : ""}
+                        <p class="text-[10px] mt-1 opacity-70">${di.pqr_number ? "PQR: " + SecurityUtils.escapeHtml(di.pqr_number) + " · " : ""}${di.doc_count || 0} belge yüklü · ISO 3834-2 belge teyidi</p>
                     </div>
                     ${!isTam ? `<button id="btn-integrity-open-pqr" class="px-3 py-1.5 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 text-amber-100 text-[11px] font-bold border border-amber-500/50 whitespace-nowrap">Belgeleri Yönet</button>` : ""}
                 </div>
@@ -5326,23 +5331,23 @@ function renderAuditResults(result) {
                         <div class="space-y-1.5 flex-1">
                             <div class="flex items-center space-x-2">
                                 <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${badgeClass}">
-                                    ${escapeHtml(rem.parameter)}
+                                    ${SecurityUtils.escapeHtml(rem.parameter)}
                                 </span>
-                                <span class="text-[11px] font-mono text-sky-400 font-semibold">${escapeHtml(rem.rule)}</span>
+                                <span class="text-[11px] font-mono text-sky-400 font-semibold">${SecurityUtils.escapeHtml(rem.rule)}</span>
                             </div>
                             <p class="text-xs text-slate-300">
-                                <span class="text-slate-400 font-semibold">İhlal / Kök Neden:</span> ${escapeHtml(rem.issue || rem.details || '')}
+                                <span class="text-slate-400 font-semibold">İhlal / Kök Neden:</span> ${SecurityUtils.escapeHtml(rem.issue || rem.details || '')}
                             </p>
                             <div class="text-xs text-amber-300 flex items-start pt-1">
                                 <i data-lucide="lightbulb" class="w-3.5 h-3.5 mr-1.5 mt-0.5 text-amber-400 shrink-0"></i>
-                                <span><strong class="text-amber-200 font-bold">Mevzuat / Çözüm:</strong> ${escapeHtml(rem.remediation)}</span>
+                                <span><strong class="text-amber-200 font-bold">Mevzuat / Çözüm:</strong> ${SecurityUtils.escapeHtml(rem.remediation)}</span>
                             </div>
                         </div>
                         <div class="shrink-0 pt-2 md:pt-0">
                             ${rem.can_auto_fix ? `
                                 <button type="button" data-fix-idx="${idx}" class="btn-single-autofix px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-md shadow-emerald-600/20 flex items-center space-x-1.5 cursor-pointer">
                                     <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                                    <span>${escapeHtml(rem.action_title || 'Otomatik Uyumla')}</span>
+                                    <span>${SecurityUtils.escapeHtml(rem.action_title || 'Otomatik Uyumla')}</span>
                                 </button>
                             ` : `
                                 <span class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-400 text-xs font-mono border border-slate-700 block text-center">
@@ -5381,14 +5386,14 @@ function renderAuditResults(result) {
         const statusLabel = isSkip ? "ATLANDI / BİLGİ EKSİK" : item.status;
         return `
             <tr class="border-b border-slate-800 text-xs">
-                <td class="px-3 py-2.5 font-bold text-slate-200">${escapeHtml(item.parameter)}</td>
-                <td class="px-3 py-2.5 font-mono text-sky-400">${escapeHtml(item.rule)}</td>
+                <td class="px-3 py-2.5 font-bold text-slate-200">${SecurityUtils.escapeHtml(item.parameter)}</td>
+                <td class="px-3 py-2.5 font-mono text-sky-400">${SecurityUtils.escapeHtml(item.rule)}</td>
                 <td class="px-3 py-2.5">
                     <span class="px-2 py-0.5 rounded border text-[10px] font-mono font-bold ${badgeColor}">
-                        ${escapeHtml(statusLabel)}
+                        ${SecurityUtils.escapeHtml(statusLabel)}
                     </span>
                 </td>
-                <td class="px-3 py-2.5 text-slate-300">${escapeHtml(item.details)}</td>
+                <td class="px-3 py-2.5 text-slate-300">${SecurityUtils.escapeHtml(item.details)}</td>
             </tr>
         `;
     }).join("");
@@ -5397,8 +5402,8 @@ function renderAuditResults(result) {
     const qrDiv = document.getElementById("audit-qualified-ranges-grid");
     qrDiv.innerHTML = Object.entries(result.qualified_ranges).map(([k, v]) => `
         <div class="p-3 rounded-lg bg-slate-900/80 border border-slate-800">
-            <span class="text-[11px] text-slate-400 uppercase font-bold tracking-wider block">${escapeHtml(String(k).replace('_', ' '))}</span>
-            <span class="text-xs font-mono font-bold text-sky-300 mt-0.5 block">${escapeHtml(v)}</span>
+            <span class="text-[11px] text-slate-400 uppercase font-bold tracking-wider block">${SecurityUtils.escapeHtml(String(k).replace('_', ' '))}</span>
+            <span class="text-xs font-mono font-bold text-sky-300 mt-0.5 block">${SecurityUtils.escapeHtml(v)}</span>
         </div>
     `).join("");
 
@@ -5524,34 +5529,101 @@ async function downloadAuditReportPDF() {
 }
 
 // Navigation & Theme
+let _previousTab = null;
+
 function setupTabNavigation() {
     const tabs = document.querySelectorAll(".nav-tab");
     tabs.forEach(tab => {
-        tab.addEventListener("click", () => {
+        tab.addEventListener("click", async () => {
+            const targetId = tab.getAttribute("data-target");
+            
+            // Handle 3D resource cleanup when leaving 3D tabs
+            if (_previousTab && _previousTab !== targetId) {
+                await dispose3DResources(_previousTab);
+            }
+            
             tabs.forEach(t => {
                 t.classList.remove("border-sky-500", "text-sky-400", "bg-sky-500/10");
                 t.classList.add("border-transparent", "text-slate-400");
             });
             tab.classList.remove("border-transparent", "text-slate-400");
             tab.classList.add("border-sky-500", "text-sky-400", "bg-sky-500/10");
-
-            const targetId = tab.getAttribute("data-target");
+            
             document.querySelectorAll(".tab-pane").forEach(pane => pane.classList.add("hidden"));
             const activePane = document.getElementById(targetId);
             if (activePane) activePane.classList.remove("hidden");
-
-            if (targetId === "pane-pqr" && pipe3D) {
-                // Ensure 3D viewport is triggered to render and resized properly
-                setTimeout(() => {
-                    pipe3D.resize();
-                    triggerPQRPlanCalculation();
-                }, 50);
+            
+            // Lazy-load 3D resources when entering 3D tabs
+            if (targetId === "pane-pqr") {
+                await ensure3DLoaded();
+                if (pipe3D) {
+                    setTimeout(() => {
+                        pipe3D.resize();
+                        triggerPQRPlanCalculation();
+                    }, 50);
+                }
             }
             if (targetId === "pane-pwps" && pos3D) {
                 setTimeout(() => pos3D.resize(), 50);
             }
+            
+            _previousTab = targetId;
         });
     });
+}
+
+/**
+ * Dispose 3D resources when leaving a 3D tab
+ */
+async function dispose3DResources(fromTabId) {
+    // Dispose pipe3D (PQR tab) - uses destroy() which releases WebGL context
+    if (fromTabId === "pane-pqr" && pipe3D) {
+        if (typeof pipe3D.destroy === 'function') {
+            pipe3D.destroy();
+        }
+        pipe3D = null;
+        window.pipe3D = null;
+    }
+    
+    // Dispose pos3D (PWPS tab) - uses destroy() which releases WebGL context
+    if (fromTabId === "pane-pwps" && pos3D) {
+        if (typeof pos3D.destroy === 'function') {
+            pos3D.destroy();
+        }
+        pos3D = null;
+        window.pos3D = null;
+    }
+    
+    // jointSim doesn't need disposal (it's SVG-based)
+}
+
+/**
+ * Ensure Three.js and 3D modules are loaded
+ */
+async function ensure3DLoaded() {
+    if (typeof window.loadThreeJS === 'function') {
+        await window.loadThreeJS();
+    }
+    
+    // Initialize pipe3D if not already initialized
+    if (!pipe3D && document.getElementById("pipe-3d-container")) {
+        const { loadThreeJS } = await import('/static/js/utils/threejs-loader.js');
+        await loadThreeJS();
+        
+        pipe3D = new PipeSpecimen3D("pipe-3d-container");
+        pipe3D.init();
+        window.pipe3D = pipe3D;
+    }
+    
+    // Initialize pos3D if not already initialized
+    if (!pos3D && document.getElementById("position-3d-container")) {
+        const { loadThreeJS } = await import('/static/js/utils/threejs-loader.js');
+        await loadThreeJS();
+        
+        pos3D = new PositionVisualizer3D("position-3d-container");
+        pos3D.init();
+        window.pos3D = pos3D;
+    }
 }
 
 async function loadWpqList() {
@@ -5566,7 +5638,7 @@ async function loadWpqList() {
         }
         tbody.innerHTML = rows.map(w => `
             <tr class="border-b border-slate-800/70 text-xs hover:bg-slate-800/40">
-                <td class="px-3 py-2"><span class="font-bold text-slate-200">${escapeHtml(w.welder_id || "-")}</span><span class="block text-[10px] text-slate-500">${escapeHtml(w.welder_name || "")}</span></td>
+                <td class="px-3 py-2"><span class="font-bold text-slate-200">${SecurityUtils.escapeHtml(w.welder_id || "-")}</span><span class="block text-[10px] text-slate-500">${SecurityUtils.escapeHtml(w.welder_name || "")}</span></td>
                 <td class="px-3 py-2 text-slate-300">${w.standard || "-"}</td>
                 <td class="px-3 py-2 font-mono text-slate-300">${w.welding_process || "-"}</td>
                 <td class="px-3 py-2 font-mono text-sky-300">${w.position || "-"}</td>
@@ -5696,7 +5768,7 @@ function populateProjectSelect(selectId, emptyLabel) {
     if (!sel) return;
     const previous = sel.value;
     sel.innerHTML = `<option value="">${emptyLabel}</option>` + (state.projects || []).map(p =>
-        `<option value="${p.id}">${escapeHtml(p.project_code)} — ${escapeHtml(p.project_name)}</option>`
+        `<option value="${p.id}">${SecurityUtils.escapeHtml(p.project_code)} — ${SecurityUtils.escapeHtml(p.project_name)}</option>`
     ).join("");
     if (previous && (state.projects || []).some(p => String(p.id) === String(previous))) {
         sel.value = previous;
@@ -5721,9 +5793,9 @@ function renderProjectsTable() {
     }
     tbody.innerHTML = rows.map(p => `
         <tr class="border-b border-slate-800 hover:bg-slate-800/40 text-xs">
-            <td class="px-3 py-2 font-mono font-bold text-sky-400">${escapeHtml(p.project_code)}</td>
-            <td class="px-3 py-2 text-slate-200">${escapeHtml(p.project_name)}${p.client ? `<span class="block text-[10px] text-slate-500">${escapeHtml(p.client)}</span>` : ""}</td>
-            <td class="px-3 py-2 text-slate-300">${escapeHtml(p.client || "-")}</td>
+            <td class="px-3 py-2 font-mono font-bold text-sky-400">${SecurityUtils.escapeHtml(p.project_code)}</td>
+            <td class="px-3 py-2 text-slate-200">${SecurityUtils.escapeHtml(p.project_name)}${p.client ? `<span class="block text-[10px] text-slate-500">${SecurityUtils.escapeHtml(p.client)}</span>` : ""}</td>
+            <td class="px-3 py-2 text-slate-300">${SecurityUtils.escapeHtml(p.client || "-")}</td>
             <td class="px-3 py-2">
                 <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${p.status === "ACTIVE" ? "bg-emerald-500/20 text-emerald-300" : (p.status === "CLOSED" ? "bg-slate-700/50 text-slate-300" : "bg-amber-500/20 text-amber-300")}">${PROJECT_STATUS_LABELS[p.status] || p.status}</span>
             </td>
@@ -5844,8 +5916,8 @@ function renderProjectDetail() {
     if (badgesEl) {
         badgesEl.innerHTML = `
             <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${p.status === "ACTIVE" ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-700/50 text-slate-300"}">${PROJECT_STATUS_LABELS[p.status] || p.status}</span>
-            ${p.client ? `<span class="text-[10px] text-slate-400">${escapeHtml(p.client)}</span>` : ""}
-            ${p.contract_no ? `<span class="text-[10px] text-slate-500 font-mono">Sözleşme: ${escapeHtml(p.contract_no)}</span>` : ""}
+            ${p.client ? `<span class="text-[10px] text-slate-400">${SecurityUtils.escapeHtml(p.client)}</span>` : ""}
+            ${p.contract_no ? `<span class="text-[10px] text-slate-500 font-mono">Sözleşme: ${SecurityUtils.escapeHtml(p.contract_no)}</span>` : ""}
         `;
     }
     if (!bodyEl) return;
@@ -5872,17 +5944,17 @@ function renderProjectDetail() {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
                     <h4 class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Proje Bilgileri</h4>
-                    <div class="flex justify-between"><span class="text-slate-400">Lokasyon:</span><span class="text-slate-200">${escapeHtml(p.location || "-")}</span></div>
-                    <div class="flex justify-between"><span class="text-slate-400">Başlangıç:</span><span class="font-mono text-slate-200">${escapeHtml(p.start_date || "-")}</span></div>
-                    <div class="flex justify-between"><span class="text-slate-400">Bitiş:</span><span class="font-mono text-slate-200">${escapeHtml(p.end_date || "-")}</span></div>
-                    <div class="flex justify-between"><span class="text-slate-400">Oluşturan:</span><span class="text-slate-200">${escapeHtml(p.created_by || "-")}</span></div>
-                    ${p.description ? `<p class="text-slate-400 pt-1 border-t border-slate-800">${escapeHtml(p.description)}</p>` : ""}
+                    <div class="flex justify-between"><span class="text-slate-400">Lokasyon:</span><span class="text-slate-200">${SecurityUtils.escapeHtml(p.location || "-")}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Başlangıç:</span><span class="font-mono text-slate-200">${SecurityUtils.escapeHtml(p.start_date || "-")}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Bitiş:</span><span class="font-mono text-slate-200">${SecurityUtils.escapeHtml(p.end_date || "-")}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Oluşturan:</span><span class="text-slate-200">${SecurityUtils.escapeHtml(p.created_by || "-")}</span></div>
+                    ${p.description ? `<p class="text-slate-400 pt-1 border-t border-slate-800">${SecurityUtils.escapeHtml(p.description)}</p>` : ""}
                 </div>
                 <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
                     <h4 class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Son Kayıtlar</h4>
                     ${(p.pqr_records || []).slice(0, 5).map(r => `
                         <div class="flex items-center justify-between">
-                            <span class="font-mono text-sky-400">${escapeHtml(r.pqr_number)}</span>
+                            <span class="font-mono text-sky-400">${SecurityUtils.escapeHtml(r.pqr_number)}</span>
                             <span class="flex items-center gap-1">${pqrStatusBadge(r.status)} ${docStatusBadge(r.doc_status)}</span>
                         </div>
                     `).join("") || `<div class="text-slate-500">PQR kaydı yok.</div>`}
@@ -5902,10 +5974,10 @@ function renderProjectDetail() {
                 <tbody>
                 ${(p.pwps_records || []).map(w => `
                     <tr class="border-b border-slate-800/70">
-                        <td class="px-3 py-2 font-mono text-sky-400">${escapeHtml(w.doc_number)}</td>
-                        <td class="px-3 py-2 text-slate-300">${escapeHtml(w.standard)}</td>
-                        <td class="px-3 py-2 text-emerald-300">${escapeHtml(w.base_metal_1)}</td>
-                        <td class="px-3 py-2 font-mono text-slate-300">${escapeHtml(w.welding_process)}</td>
+                        <td class="px-3 py-2 font-mono text-sky-400">${SecurityUtils.escapeHtml(w.doc_number)}</td>
+                        <td class="px-3 py-2 text-slate-300">${SecurityUtils.escapeHtml(w.standard)}</td>
+                        <td class="px-3 py-2 text-emerald-300">${SecurityUtils.escapeHtml(w.base_metal_1)}</td>
+                        <td class="px-3 py-2 font-mono text-slate-300">${SecurityUtils.escapeHtml(w.welding_process)}</td>
                         <td class="px-3 py-2">${pqrStatusBadge(w.status)}</td>
                         <td class="px-3 py-2 text-right"><a class="text-sky-300 underline" href="/api/pwps/${w.id}" target="_blank" rel="noopener noreferrer">Görüntüle</a></td>
                     </tr>
@@ -5926,11 +5998,11 @@ function renderProjectDetail() {
                 <tbody>
                 ${(p.pqr_records || []).map(r => `
                     <tr class="border-b border-slate-800/70">
-                        <td class="px-3 py-2 font-mono text-sky-400">${escapeHtml(r.pqr_number)}</td>
-                        <td class="px-3 py-2 font-mono text-slate-400">${escapeHtml(r.pwps_number || "-")}</td>
+                        <td class="px-3 py-2 font-mono text-sky-400">${SecurityUtils.escapeHtml(r.pqr_number)}</td>
+                        <td class="px-3 py-2 font-mono text-slate-400">${SecurityUtils.escapeHtml(r.pwps_number || "-")}</td>
                         <td class="px-3 py-2">${pqrStatusBadge(r.status)}</td>
                         <td class="px-3 py-2">${docStatusBadge(r.doc_status)}</td>
-                        <td class="px-3 py-2 text-slate-400">${escapeHtml(r.certified_by || "-")}</td>
+                        <td class="px-3 py-2 text-slate-400">${SecurityUtils.escapeHtml(r.certified_by || "-")}</td>
                         <td class="px-3 py-2 text-right"><button class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 text-[10px] font-semibold border border-slate-700" data-project-pqr-open="${r.id}">Detay</button></td>
                     </tr>
                 `).join("") || `<tr><td colspan="6" class="px-3 py-4 text-center text-slate-500">PQR kaydı yok.</td></tr>`}
@@ -5950,11 +6022,11 @@ function renderProjectDetail() {
                 <tbody>
                 ${(p.audit_records || []).map(a => `
                     <tr class="border-b border-slate-800/70">
-                        <td class="px-3 py-2 font-mono text-slate-300">${escapeHtml(a.audit_number)}</td>
-                        <td class="px-3 py-2 font-mono text-slate-400">${escapeHtml(a.wps_number)}</td>
-                        <td class="px-3 py-2 font-mono text-sky-400">${escapeHtml(a.pqr_number)}</td>
-                        <td class="px-3 py-2 font-mono text-slate-200">${escapeHtml(a.status)}</td>
-                        <td class="px-3 py-2 ${a.overall_compliance === "COMPLIANT" ? "text-emerald-400" : "text-rose-400"} font-bold">${escapeHtml(a.overall_compliance)}</td>
+                        <td class="px-3 py-2 font-mono text-slate-300">${SecurityUtils.escapeHtml(a.audit_number)}</td>
+                        <td class="px-3 py-2 font-mono text-slate-400">${SecurityUtils.escapeHtml(a.wps_number)}</td>
+                        <td class="px-3 py-2 font-mono text-sky-400">${SecurityUtils.escapeHtml(a.pqr_number)}</td>
+                        <td class="px-3 py-2 font-mono text-slate-200">${SecurityUtils.escapeHtml(a.status)}</td>
+                        <td class="px-3 py-2 ${a.overall_compliance === "COMPLIANT" ? "text-emerald-400" : "text-rose-400"} font-bold">${SecurityUtils.escapeHtml(a.overall_compliance)}</td>
                     </tr>
                 `).join("") || `<tr><td colspan="5" class="px-3 py-4 text-center text-slate-500">Denetim kaydı yok.</td></tr>`}
                 </tbody>
@@ -5979,8 +6051,8 @@ function renderProjectDetail() {
                 ${(p.members || []).map(m => `
                     <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
                         <div>
-                            <span class="text-slate-200 font-semibold">${escapeHtml(m.name)}</span>
-                            <span class="text-slate-500 ml-2 text-[10px]">${escapeHtml(m.role || "")} ${m.company ? "· " + escapeHtml(m.company) : ""} ${m.email ? "· " + escapeHtml(m.email) : ""}</span>
+                            <span class="text-slate-200 font-semibold">${SecurityUtils.escapeHtml(m.name)}</span>
+                            <span class="text-slate-500 ml-2 text-[10px]">${SecurityUtils.escapeHtml(m.role || "")} ${m.company ? "· " + SecurityUtils.escapeHtml(m.company) : ""} ${m.email ? "· " + SecurityUtils.escapeHtml(m.email) : ""}</span>
                         </div>
                         <button class="text-rose-400 hover:text-rose-300 text-[10px] font-bold" data-project-member-delete="${m.id}">Sil</button>
                     </div>
@@ -6007,8 +6079,8 @@ function renderProjectDetail() {
                 ${(p.documents || []).map(d => `
                     <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
                         <div>
-                            <span class="text-slate-200 font-semibold">${escapeHtml(d.title)}</span>
-                            <span class="text-slate-500 ml-2 text-[10px] font-mono">${escapeHtml(d.doc_no || "")} ${d.revision ? "Rev." + escapeHtml(d.revision) : ""} · ${escapeHtml(d.file_name || "")} · ${((d.size_bytes || 0) / 1024).toFixed(0)} KB</span>
+                            <span class="text-slate-200 font-semibold">${SecurityUtils.escapeHtml(d.title)}</span>
+                            <span class="text-slate-500 ml-2 text-[10px] font-mono">${SecurityUtils.escapeHtml(d.doc_no || "")} ${d.revision ? "Rev." + SecurityUtils.escapeHtml(d.revision) : ""} · ${SecurityUtils.escapeHtml(d.file_name || "")} · ${((d.size_bytes || 0) / 1024).toFixed(0)} KB</span>
                         </div>
                         <div class="flex items-center gap-2">
                             <a class="text-sky-300 text-[10px] font-bold underline" href="/api/projects/${p.id}/documents/${d.id}/download" target="_blank" rel="noopener noreferrer">İndir</a>
@@ -6127,7 +6199,7 @@ async function loadStorageUsage() {
         const res = await fetch("/api/projects/storage/usage");
         const d = await res.json();
         box.innerHTML = `
-            <div>Kök: <span class="text-slate-300">${escapeHtml(d.upload_root)}</span></div>
+            <div>Kök: <span class="text-slate-300">${SecurityUtils.escapeHtml(d.upload_root)}</span></div>
             <div>Dosya: <span class="text-slate-200 font-bold">${d.file_count}</span></div>
             <div>Boyut: <span class="text-slate-200 font-bold">${d.total_mb} MB</span></div>
             <div>Dosya limiti: <span class="text-slate-300">${d.max_file_size_mb} MB</span></div>
@@ -6251,8 +6323,8 @@ function renderPQRDetail() {
         badgesEl.innerHTML = `
             ${pqrStatusBadge(p.status)}
             ${docStatusBadge(checklist?.status || "EKSIK")}
-            <span class="text-[10px] text-slate-400 font-mono">${escapeHtml(p.standard)} · ${escapeHtml(p.category || "")}</span>
-            ${p.registration_note ? `<span class="text-[10px] text-rose-300">${escapeHtml(p.registration_note)}</span>` : ""}
+            <span class="text-[10px] text-slate-400 font-mono">${SecurityUtils.escapeHtml(p.standard)} · ${SecurityUtils.escapeHtml(p.category || "")}</span>
+            ${p.registration_note ? `<span class="text-[10px] text-rose-300">${SecurityUtils.escapeHtml(p.registration_note)}</span>` : ""}
         `;
     }
     if (infoEl) {
@@ -6270,7 +6342,7 @@ function renderPQRDetail() {
         infoEl.innerHTML = info.map(([k, v]) => `
             <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
                 <div class="text-[10px] text-slate-500 uppercase tracking-wider">${k}</div>
-                <div class="text-slate-200 font-mono text-[11px]">${escapeHtml(v)}</div>
+                <div class="text-slate-200 font-mono text-[11px]">${SecurityUtils.escapeHtml(v)}</div>
             </div>
         `).join("");
     }
@@ -6286,11 +6358,11 @@ function renderPQRDetail() {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     ${(checklist.required_items || []).map(i => `
                         <div class="flex items-center justify-between text-[11px]">
-                            <span class="${i.provided ? "text-slate-300" : "text-amber-300"}">${i.provided ? "✓" : "✗"} ${escapeHtml(i.label)}</span>
+                            <span class="${i.provided ? "text-slate-300" : "text-amber-300"}">${i.provided ? "✓" : "✗"} ${SecurityUtils.escapeHtml(i.label)}</span>
                         </div>
                     `).join("")}
                 </div>
-                ${(checklist.missing_labels || []).length ? `<div class="mt-2 text-[10px] text-amber-300">Eksik: ${escapeHtml(checklist.missing_labels.join(", "))}</div>` : ""}
+                ${(checklist.missing_labels || []).length ? `<div class="mt-2 text-[10px] text-amber-300">Eksik: ${SecurityUtils.escapeHtml(checklist.missing_labels.join(", "))}</div>` : ""}
             `;
         }
     }
@@ -6302,9 +6374,9 @@ function renderPQRDetail() {
             docsEl.innerHTML = docs.map(d => `
                 <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-900 border border-slate-800 ${d.is_deleted ? "opacity-50" : ""}">
                     <div class="min-w-0">
-                        <div class="text-slate-200 font-semibold truncate">${escapeHtml(d.doc_type_label || d.doc_type)} ${d.revision ? `<span class="text-slate-500 font-mono text-[10px]">Rev.${escapeHtml(d.revision)}</span>` : ""}</div>
-                        <div class="text-[10px] text-slate-500 font-mono truncate">${escapeHtml(d.file_name)} · ${((d.size_bytes || 0) / 1024).toFixed(0)} KB · SHA-256: ${escapeHtml((d.sha256 || "").slice(0, 12))}… ${d.uploaded_by ? "· " + escapeHtml(d.uploaded_by) : ""}</div>
-                        ${d.is_deleted ? `<div class="text-[10px] text-rose-400">Silindi ${d.deleted_at ? "· " + escapeHtml(d.deleted_at) : ""} ${d.delete_reason ? "· " + escapeHtml(d.delete_reason) : ""}</div>` : ""}
+                        <div class="text-slate-200 font-semibold truncate">${SecurityUtils.escapeHtml(d.doc_type_label || d.doc_type)} ${d.revision ? `<span class="text-slate-500 font-mono text-[10px]">Rev.${SecurityUtils.escapeHtml(d.revision)}</span>` : ""}</div>
+                        <div class="text-[10px] text-slate-500 font-mono truncate">${SecurityUtils.escapeHtml(d.file_name)} · ${((d.size_bytes || 0) / 1024).toFixed(0)} KB · SHA-256: ${SecurityUtils.escapeHtml((d.sha256 || "").slice(0, 12))}… ${d.uploaded_by ? "· " + SecurityUtils.escapeHtml(d.uploaded_by) : ""}</div>
+                        ${d.is_deleted ? `<div class="text-[10px] text-rose-400">Silindi ${d.deleted_at ? "· " + SecurityUtils.escapeHtml(d.deleted_at) : ""} ${d.delete_reason ? "· " + SecurityUtils.escapeHtml(d.delete_reason) : ""}</div>` : ""}
                     </div>
                     ${!d.is_deleted ? `
                         <div class="flex items-center gap-2">
@@ -6319,7 +6391,7 @@ function renderPQRDetail() {
         const replaceSel = document.getElementById("pqr-detail-upload-replaces");
         if (replaceSel) {
             replaceSel.innerHTML = `<option value="">Revizyon kaynağı yok</option>` + docs.filter(d => !d.is_deleted).map(d =>
-                `<option value="${d.id}">${escapeHtml(d.doc_type_label || d.doc_type)} — ${escapeHtml(d.file_name)}</option>`
+                `<option value="${d.id}">${SecurityUtils.escapeHtml(d.doc_type_label || d.doc_type)} — ${SecurityUtils.escapeHtml(d.file_name)}</option>`
             ).join("");
         }
     }

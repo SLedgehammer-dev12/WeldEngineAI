@@ -30,8 +30,7 @@
     </script>
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest" integrity="sha384-0a82d367a5d5b362087c8836614c0551a8d67b8b26bc3625175f3da0bbc58f7ec8e458d69ff724b2f2dd2f02a9abd76a" crossorigin="anonymous"></script>
-    <!-- Three.js CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-088dc42c1554cfd5d03bef7bc7a9f03033e8b0f4795efb315b6b9aecdd577b281e875231b60aad0a419f418f5659d1ee" crossorigin="anonymous"></script>
+    <!-- Three.js will be loaded lazily via threejs-loader.js when needed -->
     <!-- Custom CSS -->
     <link rel="stylesheet" href="/static/css/app.css?v=3.4">
 </head>
@@ -112,7 +111,10 @@
                         <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center">
                             <i data-lucide="sliders" class="w-4 h-4 mr-2 text-sky-400"></i> Prosedür Parametreleri
                         </h2>
-                        <span class="text-[10px] text-slate-500 font-mono">Dinamik Dropdown</span>
+                        <div class="flex items-center space-x-2">
+                            <span id="pwps-autosave-indicator" class="hidden text-[10px] text-slate-500 font-mono transition-opacity"></span>
+                            <span class="text-[10px] text-slate-500 font-mono">Dinamik Dropdown</span>
+                        </div>
                     </div>
 
                     <!-- Standard Selection -->
@@ -2444,9 +2446,10 @@
     <script src="/static/js/position_3d.js?v=4.0"></script>
     <script src="/static/js/pipe_3d.js?v=3.8"></script>
     <script src="/static/js/pqr_forecast_3d.js?v=1.0"></script>
+    <script type="module" src="/static/js/utils/threejs-loader.js"></script>
     <!-- PWPS Modular Form Controller -->
     <script type="module" src="/static/js/pwps/pwps.js?v=1.0"></script>
-    <script src="/static/js/app.js?v=3.9"></script>
+    <script src="/static/js/app.js?v=3.10"></script>
     <script>
         // Initialize Lucide Icons on start
         if (window.lucide) {
