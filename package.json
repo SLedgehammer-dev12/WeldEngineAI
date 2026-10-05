@@ -1,0 +1,13 @@
+{
+  "name": "weldengineai-build",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Build tooling (Tailwind CSS) for WeldEngineAI",
+  "scripts": {
+    "build:css": "tailwindcss -i ./static/css/input.css -o ./static/css/tailwind.css --minify",
+    "watch:css": "tailwindcss -i ./static/css/input.css -o ./static/css/tailwind.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

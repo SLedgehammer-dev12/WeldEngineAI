@@ -38,3 +38,6 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
+
+# Node build tooling
+node_modules/

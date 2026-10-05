@@ -41,6 +41,31 @@ git config core.hooksPath .githooks
 
 Script'leri elle de çalıştırabilirsiniz, örn. `bash .opencode/hooks/security-scan.sh`.
 
+## Arayüz varlıkları (self-host)
+
+Tüm frontend varlıkları **self-host** edilir; harici CDN yoktur ve CSP
+`script-src`/`style-src` yalnızca `'self' 'unsafe-inline'` içerir
+(`'unsafe-eval'` ve harici origin yok):
+
+| Varlık | Yol | Kaynak |
+|---|---|---|
+| Tailwind CSS | `static/css/tailwind.css` | derlenmiş (Tailwind CLI) |
+| Fontlar | `static/css/fonts.css` + `static/fonts/*.woff2` | Google Fonts (yerelleştirildi) |
+| Lucide | `static/vendor/lucide.min.js` | lucide 0.462.0 |
+| Three.js | `static/vendor/three.min.js` | three.js r128 |
+
+Tailwind çıktısı repoda commit'lidir; `python3 run.py` Node olmadan çalışır.
+Tailwind sınıflarını (`static/index.html` / `static/js`) değiştirdikten sonra CSS'i
+**yeniden derleyin**:
+
+```bash
+npm install          # yalnızca ilk seferde
+npm run build:css    # static/css/tailwind.css üretir
+```
+
+Dinamik üretilen sınıflar (ör. `text-${color}-300`) `tailwind.config.js`
+`safelist` bölümüne eklenmelidir.
+
 ## Ortam değişkenleri
 
 | Değişken | Varsayılan | Açıklama |
