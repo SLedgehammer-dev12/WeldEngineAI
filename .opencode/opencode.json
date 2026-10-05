@@ -1,0 +1,111 @@
+{
+  "version": "1.0",
+  "project": "wps-platform",
+  "description": "Welding Engineering Platform - API 1104 & ASME IX",
+  "agents": {
+    "orchestrator": {
+      "type": "orchestrator",
+      "description": "Runs the 6-step iterative improvement loop",
+      "model": "nemotron-3-ultra-free",
+      "tools": ["read", "write", "edit", "bash", "glob", "grep", "task", "todowrite"],
+      "loop": {
+        "steps": ["analyze", "justify", "propose", "ask", "implement", "verify"],
+        "max_iterations": 10
+      }
+    },
+    "welding-standards": {
+      "type": "specialist",
+      "description": "Domain expert for ASME IX, API 1104, EN 1011, B31.8",
+      "model": "nemotron-3-ultra-free",
+      "tools": ["read", "grep", "glob", "bash", "webfetch"],
+      "skills": ["thermal-validation", "test-oracle", "api-contract"]
+    },
+    "security-auditor": {
+      "type": "specialist",
+      "description": "Security-focused code review (P0-P2 issues)",
+      "model": "nemotron-3-ultra-free",
+      "tools": ["read", "grep", "glob", "bash", "webfetch"],
+      "skills": ["security-scan", "api-contract"]
+    },
+    "refactoring-engineer": {
+      "type": "specialist",
+      "description": "Code quality, architecture, SOLID principles",
+      "model": "nemotron-3-ultra-free",
+      "tools": ["read", "write", "edit", "bash", "grep", "glob"],
+      "skills": ["code-quality", "test-oracle"]
+    },
+    "test-engineer": {
+      "type": "specialist",
+      "description": "Test strategy, coverage, oracle tests",
+      "model": "nemotron-3-ultra-free",
+      "tools": ["read", "write", "edit", "bash", "grep", "glob"],
+      "skills": ["test-oracle", "thermal-validation", "code-quality"]
+    },
+    "ux-engineer": {
+      "type": "specialist",
+      "description": "Frontend/UX: Alpine.js, Tailwind, 3D, accessibility",
+      "model": "nemotron-3-ultra-free",
+      "tools": ["read", "write", "edit", "bash", "grep", "glob"],
+      "skills": ["code-quality", "api-contract"]
+    }
+  },
+  "skills": {
+    "thermal-validation": {
+      "trigger": "auto",
+      "paths": [
+        "backend/engines/thermal_engine.py",
+        "backend/engines/heat_input.py",
+        "backend/engines/audit_engine.py"
+      ],
+      "command": "bash .opencode/hooks/thermal-validation.sh"
+    },
+    "security-scan": {
+      "trigger": "auto",
+      "paths": [
+        "backend/**/*.py",
+        "static/js/**/*.js"
+      ],
+      "command": "bash .opencode/hooks/security-scan.sh"
+    },
+    "code-quality": {
+      "trigger": "auto",
+      "paths": [
+        "backend/**/*.py",
+        "static/js/**/*.js"
+      ],
+      "command": "bash .opencode/hooks/code-quality.sh"
+    },
+    "test-oracle": {
+      "trigger": "manual",
+      "paths": [
+        "backend/engines/thermal_engine.py"
+      ],
+      "command": "python3 -m pytest tests/test_thermal_oracle.py -q"
+    },
+    "api-contract": {
+      "trigger": "auto",
+      "paths": [
+        "backend/routes/**/*.py",
+        "backend/main.py"
+      ],
+      "command": "bash .opencode/hooks/api-contract.sh"
+    },
+    "dependency-audit": {
+      "trigger": "weekly",
+      "paths": [
+        "requirements.txt"
+      ],
+      "command": "bash .opencode/hooks/dependency-audit.sh"
+    }
+  },
+  "hooks": {
+    "pre-commit": ".opencode/hooks/pre-commit",
+    "pre-push": ".opencode/hooks/pre-push",
+    "ci": ".opencode/hooks/ci-checks.sh"
+  },
+  "permissions": {
+    "default": "read",
+    "write_on_approval": true,
+    "orchestrator_write": false
+  }
+}
