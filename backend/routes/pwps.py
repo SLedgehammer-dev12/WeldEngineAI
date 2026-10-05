@@ -939,19 +939,29 @@ def _evaluate_inservice_burn_through(
     return burn_through_eval
 
 
-def _max_bead_width_mm(diameter_mm: Any) -> float:
-    """Maks. tek paso (weave) genişliği = 5× elektrot çapı; 6–16 mm aralığına sınırlı.
+# Tek paso (weave) genişliği üst sınırı — MÜHENDİSLİK TARAMA VARSAYIMI.
+# NOT: ASME Section IX ve API 1104 sayısal bir weave/bead genişliği sınırı
+# VERMEZ; bunlar proje şartnamesi / saha pratiği değerleridir (yaygın: tek paso
+# weave <= 3–5× elektrot çapı; mutlak üst sınır ~16 mm). Nihai değer proje
+# WPS/şartnamesine göre teyit edilmelidir. Essential Variable olanlar ayrıdır:
+# QW-410.9 (tek/çok paso per side) ve QW-409 (ısı girdisi).
+MAX_BEAD_DIA_FACTOR = 5.0   # weave <= 5× elektrot çapı (muhafazakâr şartnameler 3× kullanır)
+MAX_BEAD_WIDTH_MM = 16.0    # mutlak üst sınır (bazı projeler 12.5 mm / 0.5 in kullanır)
+MIN_BEAD_WIDTH_MM = 6.0     # taban (ince elektrotta paso sayısını sınırlar)
 
-    Yaygın kaynak pratiği tek pasoda aşırı salınımı (weave) sınırlar: geniş
-    salınım tane irileşmesi, tokluk düşüşü ve ısı girdisi kontrolünü zorlaştırır.
-    Proje üst sınırı 16 mm kabul edilir; ince elektrotta (GTAW/GMAW) sınır daha
-    dardır (5×çap).
+
+def _max_bead_width_mm(diameter_mm: Any) -> float:
+    """Maks. tek paso (weave) genişliği — tarama değeri (bkz. üstteki sabitler).
+
+    ASME IX / API 1104 sayısal sınır vermez; proje şartnamesi/saha pratiği
+    temel alınır. Bu varsayım aşırı weave'i (tane irileşmesi, tokluk düşüşü,
+    ısı girdisi kontrolü) sınırlar ve yalnızca yönlendiricidir.
     """
     try:
         dia = float(diameter_mm)
     except (TypeError, ValueError):
         dia = 3.2
-    return max(6.0, min(16.0, 5.0 * dia))
+    return max(MIN_BEAD_WIDTH_MM, min(MAX_BEAD_WIDTH_MM, MAX_BEAD_DIA_FACTOR * dia))
 
 
 def _groove_width_at_height(height_mm: float, bevel_half_deg: float, root_gap_mm: float) -> float:
@@ -1028,7 +1038,8 @@ def _apply_split_pass_model(req: GeneratePassesRequest, passes: List[Any], notic
             f"Split-Pass (Çoklu Paso / Katman): Maks. tek paso genişliği (5×elektrot çapı, ≤16 mm) "
             f"aşıldığından {split_layers} dolgu/kapak katmanı yan yana paso ile doldurulur. "
             f"Toplam yan yana paso: {total_beads}; en geniş katman ağızı ≈ {max_w:.1f} mm. "
-            f"Paso sırası soldan sağa (bindirme ~1/3); ASME QW-410.9 ve QW-409 (ısı girdisi dağılımı) etkilenir."
+            f"Paso sırası soldan sağa (bindirme ~1/3); ASME QW-410.9 ve QW-409 (ısı girdisi dağılımı) etkilenir. "
+            f"(Tek paso genişliği eşiği tarama değeridir; proje WPS/şartnamesine göre teyit edilmelidir.)"
         )
 
 
