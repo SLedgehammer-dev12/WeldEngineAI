@@ -206,6 +206,27 @@ def _get_pqr_row_or_404(conn, pqr_id: int) -> Dict[str, Any]:
     return dict(row)
 
 
+def _parse_pqr_json_columns(d: Dict[str, Any]) -> Dict[str, Any]:
+    """Parse TEXT JSON columns into dicts and derive filler class/group.
+
+    DB stores qualified_range_data / filler_metal_data / test_results_data as
+    JSON text. Downstream consumers (PDF generators, API responses) expect
+    dicts; leaving them as strings also breaks PDF filler-group resolution
+    because the PDF engine XML-escapes the payload before json.loads().
+    """
+    for json_col in ("qualified_range_data", "filler_metal_data", "test_results_data"):
+        if isinstance(d.get(json_col), str) and d[json_col]:
+            try:
+                d[json_col] = json.loads(d[json_col])
+            except (json.JSONDecodeError, TypeError):
+                pass
+    if isinstance(d.get("filler_metal_data"), dict):
+        fm = d["filler_metal_data"]
+        d["filler_group"] = fm.get("group", fm.get("api_group", 1))
+        d["filler_metal_class"] = fm.get("class", fm.get("classification", "E6010"))
+    return d
+
+
 def _upsert_pwps_record(cursor, req: SavePWPSRequest, project_id: Optional[int]) -> Optional[int]:
     cursor.execute("""
     INSERT INTO pwps_records (
@@ -1168,16 +1189,7 @@ def list_pqrs(
     finally:
         conn.close()
     for d in rows:
-        for json_col in ["qualified_range_data", "filler_metal_data", "test_results_data"]:
-            if d.get(json_col):
-                try:
-                    d[json_col] = json.loads(d[json_col])
-                except (json.JSONDecodeError, TypeError):
-                    pass
-        if isinstance(d.get("filler_metal_data"), dict):
-            fm = d["filler_metal_data"]
-            d["filler_group"] = fm.get("group", fm.get("api_group", 1))
-            d["filler_metal_class"] = fm.get("class", fm.get("classification", "E6010"))
+        _parse_pqr_json_columns(d)
         d["doc_status_label"] = d.get("doc_status_label") or None
     return rows
 
@@ -1202,17 +1214,7 @@ def get_pqr(pqr_id: str):
     if not row:
         raise HTTPException(status_code=404, detail="PQR kaydı bulunamadı.")
     d = dict(row)
-    for json_col in ["qualified_range_data", "filler_metal_data", "test_results_data"]:
-        if d.get(json_col):
-            try:
-                d[json_col] = json.loads(d[json_col])
-            except (json.JSONDecodeError, TypeError):
-                pass
-    if isinstance(d.get("filler_metal_data"), dict):
-        fm = d["filler_metal_data"]
-        d["filler_group"] = fm.get("group", fm.get("api_group", 1))
-        d["filler_metal_class"] = fm.get("class", fm.get("classification", "E6010"))
-    return d
+    return _parse_pqr_json_columns(d)
 
 @router.get("/{pqr_id}/pdf")
 def download_pqr_pdf(pqr_id: str):
@@ -1227,15 +1229,7 @@ def download_pqr_pdf(pqr_id: str):
     if not row:
         raise HTTPException(status_code=404, detail="PQR kaydı bulunamadı.")
     
-    pqr_data = dict(row)
-    if pqr_data.get("filler_metal_data"):
-        try:
-            fm_parsed = json.loads(pqr_data["filler_metal_data"])
-            pqr_data["filler_metal_class"] = fm_parsed.get("class") or fm_parsed.get("classification") or "E7018"
-            pqr_data["filler_group"] = fm_parsed.get("group") or fm_parsed.get("api_group") or 3
-        except (json.JSONDecodeError, TypeError):
-            pqr_data["filler_metal_class"] = "E7018"
-            pqr_data["filler_group"] = 3
+    pqr_data = _parse_pqr_json_columns(dict(row))
 
     std = str(pqr_data.get("standard", "API 1104"))
 
