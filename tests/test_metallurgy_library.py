@@ -115,7 +115,7 @@ def test_split_pass_thick_wall():
     # ince cidarda split-pass olmamalı
     r2 = client.post("/api/pwps/generate-passes", json={
         "standard": "API 1104", "product_form": "pipe", "welding_process": "SMAW",
-        "category": "Category I", "wall_thickness_mm": 12.0, "bevel_angle": 30.0,
+        "category": "Category I", "wall_thickness_mm": 8.0, "bevel_angle": 30.0,
         "base_metal_1": "X65", "selected_brand": "AS Kaynak", "position": "5G",
     })
     assert not any((p.get("bead_count") or 1) > 1 for p in r2.json()["passes"])

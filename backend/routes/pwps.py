@@ -127,6 +127,11 @@ class GeneratePassesRequest(SizeLimitedModel):
     selected_brand: Optional[str] = "Lincoln Electric"
     custom_fillers: Optional[Dict[str, str]] = None
     target_pass_count: Optional[int] = None
+    # Tek paso (weave) genişliği kuralları — proje şartnamesine göre ayarlanabilir.
+    # None ise modül varsayılanları (factor=3, cap=16mm, floor=6mm) kullanılır.
+    bead_dia_factor: Optional[float] = None   # weave <= factor x elektrot çapı
+    max_bead_width_mm: Optional[float] = None # mutlak üst sınır
+    min_bead_width_mm: Optional[float] = None # taban
     side_bend_substitution: Optional[bool] = False
     ambient_temp_c: Optional[float] = 20.0
     mtc_ce: Optional[float] = None
@@ -945,23 +950,33 @@ def _evaluate_inservice_burn_through(
 # weave <= 3–5× elektrot çapı; mutlak üst sınır ~16 mm). Nihai değer proje
 # WPS/şartnamesine göre teyit edilmelidir. Essential Variable olanlar ayrıdır:
 # QW-410.9 (tek/çok paso per side) ve QW-409 (ısı girdisi).
-MAX_BEAD_DIA_FACTOR = 5.0   # weave <= 5× elektrot çapı (muhafazakâr şartnameler 3× kullanır)
+MAX_BEAD_DIA_FACTOR = 3.0   # weave <= 3× elektrot çapı (muhafazakâr şartname varsayılanı; 5×'e çıkarılabilir)
 MAX_BEAD_WIDTH_MM = 16.0    # mutlak üst sınır (bazı projeler 12.5 mm / 0.5 in kullanır)
 MIN_BEAD_WIDTH_MM = 6.0     # taban (ince elektrotta paso sayısını sınırlar)
 
 
-def _max_bead_width_mm(diameter_mm: Any) -> float:
+def _max_bead_width_mm(
+    diameter_mm: Any,
+    factor: Optional[float] = None,
+    cap_mm: Optional[float] = None,
+    floor_mm: Optional[float] = None,
+) -> float:
     """Maks. tek paso (weave) genişliği — tarama değeri (bkz. üstteki sabitler).
 
     ASME IX / API 1104 sayısal sınır vermez; proje şartnamesi/saha pratiği
-    temel alınır. Bu varsayım aşırı weave'i (tane irileşmesi, tokluk düşüşü,
-    ısı girdisi kontrolü) sınırlar ve yalnızca yönlendiricidir.
+    temel alınır. `factor`, `cap_mm`, `floor_mm` ile proje bazlı geçersiz
+    kılınabilir; None ise modül varsayılanları kullanılır. Bu varsayım aşırı
+    weave'i (tane irileşmesi, tokluk düşüşü, ısı girdisi kontrolü) sınırlar ve
+    yalnızca yönlendiricidir.
     """
     try:
         dia = float(diameter_mm)
     except (TypeError, ValueError):
         dia = 3.2
-    return max(MIN_BEAD_WIDTH_MM, min(MAX_BEAD_WIDTH_MM, MAX_BEAD_DIA_FACTOR * dia))
+    f = MAX_BEAD_DIA_FACTOR if factor is None else max(1.0, float(factor))
+    cap = MAX_BEAD_WIDTH_MM if cap_mm is None else max(1.0, float(cap_mm))
+    floor = MIN_BEAD_WIDTH_MM if floor_mm is None else max(0.5, float(floor_mm))
+    return max(floor, min(cap, f * dia))
 
 
 def _groove_width_at_height(height_mm: float, bevel_half_deg: float, root_gap_mm: float) -> float:
@@ -1018,7 +1033,12 @@ def _apply_split_pass_model(req: GeneratePassesRequest, passes: List[Any], notic
             continue
 
         w = _groove_width_at_height(y_mid, bevel_half, gap)
-        w_max = _max_bead_width_mm(getattr(p, "diameter_mm", 3.2))
+        w_max = _max_bead_width_mm(
+            getattr(p, "diameter_mm", 3.2),
+            factor=req.bead_dia_factor,
+            cap_mm=req.max_bead_width_mm,
+            floor_mm=req.min_bead_width_mm,
+        )
         if w <= w_max:
             continue
 

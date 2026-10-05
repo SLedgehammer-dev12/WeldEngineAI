@@ -1614,7 +1614,11 @@ async function triggerPWPSCalculation() {
         selected_brand: brand,
         side_bend_substitution: Boolean(document.getElementById("pwps-side-bend-sub")?.checked || document.getElementById("pqr-side-bend-sub")?.checked),
         ambient_temp_c: parseFloat(document.getElementById("pwps-ambient-temp")?.value) || 20.0,
-        mtc_chemistry: (typeof getChemOverrides === "function") ? getChemOverrides() : null
+        mtc_chemistry: (typeof getChemOverrides === "function") ? getChemOverrides() : null,
+        // Katman / çoklu paso eşikleri (proje şartnamesi; boş/0 -> arka uç varsayılanı)
+        bead_dia_factor: parseFloat(document.getElementById("pwps-bead-dia-factor")?.value) || null,
+        max_bead_width_mm: parseFloat(document.getElementById("pwps-max-bead-width")?.value) || null,
+        min_bead_width_mm: parseFloat(document.getElementById("pwps-min-bead-width")?.value) || null
     };
 
     updateHeatInputToleranceBadge(std, cat);

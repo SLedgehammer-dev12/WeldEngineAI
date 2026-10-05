@@ -35,7 +35,7 @@ def _gen(**kw):
 
 
 def test_layer_index_assigned_and_thin_wall_single_bead():
-    d = _gen(wall_thickness_mm=12.0)
+    d = _gen(wall_thickness_mm=8.0)
     passes = d["passes"]
     assert [p.get("layer_index") for p in passes] == list(range(1, len(passes) + 1))
     assert all((p.get("bead_count") or 1) == 1 for p in passes)
@@ -48,10 +48,24 @@ def test_thick_wall_split_pass_positions_are_symmetric():
     for p in multi:
         n = p["bead_count"]
         pos = p["bead_positions_mm"]
-        assert n == 2 and len(pos) == n
+        assert n >= 2 and len(pos) == n
         assert abs(sum(pos)) < 0.05           # simetrik (merkeze göre)
-        assert p["bead_span_mm"] > 16.0        # tetik eşiği aşılmış
+        assert p["bead_span_mm"] > 12.0        # tetik eşiği (3×4mm) aşılmış
     assert any("Split-Pass" in n for n in d["notices"])
+
+
+def test_bead_width_is_configurable():
+    # Varsayılan factor=3 (muhafazakâr) daha çok paso üretir; factor=5 daha az.
+    strict = _gen(wall_thickness_mm=20.0)                       # default factor 3
+    loose = _gen(wall_thickness_mm=20.0, bead_dia_factor=5.0)   # daha geniş weave izni
+    strict_total = sum((p.get("bead_count") or 1) for p in strict["passes"])
+    loose_total = sum((p.get("bead_count") or 1) for p in loose["passes"])
+    assert strict_total > loose_total
+
+    # Mutlak üst sınır override (cap < factor×dia): daha çok paso.
+    capped = _gen(wall_thickness_mm=20.0, max_bead_width_mm=8.0)  # min(8, 3×4)=8
+    capped_total = sum((p.get("bead_count") or 1) for p in capped["passes"])
+    assert capped_total > strict_total
 
 
 def test_wide_groove_scales_to_three_beads_and_caps_at_four():

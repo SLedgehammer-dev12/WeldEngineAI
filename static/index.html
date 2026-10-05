@@ -432,6 +432,32 @@
                         </div>
                     </div>
 
+                    <!-- Katman / Çoklu Paso (Split-Pass) Kuralları -->
+                    <div class="p-3 rounded-xl bg-slate-950/80 border border-amber-800/40 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-amber-400 flex items-center">
+                                <i data-lucide="layers-3" class="w-3.5 h-3.5 mr-1.5 text-amber-400"></i>
+                                Katman / Çoklu Paso Kuralları
+                            </span>
+                            <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800" title="ASME IX / API 1104 sayısal sınır vermez; bu değerler proje şartnamesi/saha pratiğidir">Tarama Değeri</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[10px] font-bold text-slate-400 block mb-1" title="Tek paso (weave) genişliği <= faktör × elektrot çapı (varsayılan 3.0 muhafazakâr; 5.0'a çıkarılabilir)">Weave Faktörü (×dia)</label>
+                                <input type="number" step="0.5" min="1" max="8" id="pwps-bead-dia-factor" value="3.0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold text-slate-400 block mb-1" title="Mutlak maksimum tek paso genişliği (mm)">Maks. Paso Gen. (mm)</label>
+                                <input type="number" step="0.5" min="4" max="40" id="pwps-max-bead-width" value="16" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold text-slate-400 block mb-1" title="Taban sınır (mm); ince elektrotta paso sayısını sınırlar">Taban (mm)</label>
+                                <input type="number" step="0.5" min="2" max="12" id="pwps-min-bead-width" value="6" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                            </div>
+                        </div>
+                        <p class="text-[9px] text-amber-200/70 leading-relaxed">Tek paso genişliği eşiği aşılırsa katman yan yana pasolara bölünür (Split-Pass). Standart dayanak: ASME QW-410.9 / QW-409. Eşik tarama değeridir; proje WPS/şartnamesine göre ayarlayın.</p>
+                    </div>
+
                     <!-- Consumable Strategy -->
                     <div class="p-3 rounded-xl bg-slate-950/80 border border-sky-800/40 space-y-2.5">
                         <div class="flex items-center justify-between">
