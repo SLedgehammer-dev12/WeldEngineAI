@@ -1752,10 +1752,10 @@ async function triggerPWPSCalculation() {
             const banner = document.getElementById("pwps-burn-risk-banner");
             if (data.burn_through_risk && data.burn_through_risk.risk_level === "CRITICAL_BURN_THROUGH_RISK") {
                 banner.className = "p-3 rounded-lg bg-red-900/60 border border-red-500 text-red-200 text-xs mt-3 block";
-                banner.innerHTML = `<strong>KRİTİK DELİNME (BURN-THROUGH) RİSKİ:</strong> ${data.burn_through_risk.warning}`;
+                banner.innerHTML = `<strong>KRİTİK DELİNME (BURN-THROUGH) RİSKİ:</strong> ${SecurityUtils.escapeHtml(data.burn_through_risk.warning)}`;
             } else if (data.burn_through_risk && data.burn_through_risk.risk_level === "HYDROGEN_CRACKING_RISK") {
                 banner.className = "p-3 rounded-lg bg-amber-900/60 border border-amber-500 text-amber-200 text-xs mt-3 block";
-                banner.innerHTML = `<strong>HIZLI SOĞUMA / ÇATLAK RİSKİ:</strong> ${data.burn_through_risk.warning}`;
+                banner.innerHTML = `<strong>HIZLI SOĞUMA / ÇATLAK RİSKİ:</strong> ${SecurityUtils.escapeHtml(data.burn_through_risk.warning)}`;
             } else if (banner) {
                 banner.className = "hidden";
             }
@@ -1957,9 +1957,9 @@ function renderConsumableTechCard(strategy, brand, passes, activePassIndex = 0) 
     const modelTitle = document.getElementById("tech-card-model-title");
     if (modelTitle) {
         modelTitle.innerHTML = `
-            <span class="text-sky-400 font-mono font-bold mr-1">[${selectedPass.pass_name}]</span>
-            ${passBrand} - ${passModel} 
-            <span class="text-slate-400 font-normal ml-1">(${selectedPass.filler_metal} - Ø${selectedPass.diameter_mm}mm)</span>
+            <span class="text-sky-400 font-mono font-bold mr-1">[${SecurityUtils.escapeHtml(selectedPass.pass_name)}]</span>
+            ${SecurityUtils.escapeHtml(passBrand)} - ${SecurityUtils.escapeHtml(passModel)} 
+            <span class="text-slate-400 font-normal ml-1">(${SecurityUtils.escapeHtml(selectedPass.filler_metal)} - Ø${SecurityUtils.escapeHtml(selectedPass.diameter_mm)}mm)</span>
         `;
     }
 
@@ -1999,7 +1999,7 @@ function renderConsumableTechCard(strategy, brand, passes, activePassIndex = 0) 
     if (impactEl) {
         if (mp.impact_toughness && mp.impact_toughness.length > 0) {
             impactEl.innerHTML = mp.impact_toughness.map(item => 
-                `<div>${item.joules} J @ ${item.temp_c}°C</div>`
+                `<div>${SecurityUtils.escapeHtml(item.joules)} J @ ${SecurityUtils.escapeHtml(item.temp_c)}°C</div>`
             ).join("");
         } else {
             impactEl.innerHTML = `<div>40 J @ -30°C</div>`;
@@ -2791,7 +2791,7 @@ async function refreshUcs66Box() {
         const j = await r.json();
         const need = j.requires_impact_test ? "DARBE TESTİ GEREKİR" : "MUAF";
         box.className = `text-[10px] font-mono leading-relaxed rounded-lg p-2 border ${j.requires_impact_test ? "bg-red-950/40 border-red-500/50 text-red-200" : "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"}`;
-        box.innerHTML = `<strong>UCS-66 (${j.governing_code || "UCS-66"} / Eğri ${j.curve || "?"}): ${need}</strong> — eşik ${j.threshold_temp_celsius}°C, MDMT ${j.mdmt_celsius}°C.<br/><span class="text-amber-200/90">${j.engineering_disclaimer || ""}</span><br/><span class="text-slate-400">${j.reason || ""}</span>`;
+        box.innerHTML = `<strong>UCS-66 (${SecurityUtils.escapeHtml(j.governing_code || "UCS-66")} / Eğri ${SecurityUtils.escapeHtml(j.curve || "?")}): ${need}</strong> — eşik ${SecurityUtils.escapeHtml(j.threshold_temp_celsius)}°C, MDMT ${SecurityUtils.escapeHtml(j.mdmt_celsius)}°C.<br/><span class="text-amber-200/90">${SecurityUtils.escapeHtml(j.engineering_disclaimer || "")}</span><br/><span class="text-slate-400">${SecurityUtils.escapeHtml(j.reason || "")}</span>`;
     } catch (e) {
         box.className = "text-[10px] font-mono leading-relaxed bg-amber-950/30 border border-amber-500/40 rounded-lg p-2 text-amber-200/90";
         box.innerText = "Mühendislik Ön Tarama Şerhi: UCS-66 basitleştirilmiş modeldir (0.8°C/mm lineer). Nihai onay için resmi UCS-66 eğrileri + UCS-68(c) + UG-84 proje mühendisliğince doğrulanmalıdır.";
@@ -3877,24 +3877,24 @@ function renderPQRDestructiveTable(plan) {
     const coords = plan.layout_coordinates || [];
     listEl.innerHTML = coords.map(c => `
         <div class="flex flex-col p-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 hover:border-sky-500/50 cursor-pointer border border-slate-800 text-xs space-y-1.5 shadow-sm transition-all" 
-             onclick="openSpecimenModalById('${c.id}')" title="3D CAD İnceleme İçin Tıklayın">
+             onclick="openSpecimenModalById('${SecurityUtils.escapeAttr(c.id)}')" title="3D CAD İnceleme İçin Tıklayın">
             <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-2">
-                    <span class="w-3 h-3 rounded-full flex-shrink-0" style="background-color: ${c.color}"></span>
-                    <span class="font-bold text-slate-200">${c.type}</span>
+                    <span class="w-3 h-3 rounded-full flex-shrink-0" style="background-color: ${SecurityUtils.escapeAttr(c.color)}"></span>
+                    <span class="font-bold text-slate-200">${SecurityUtils.escapeHtml(c.type)}</span>
                 </div>
                 <div class="flex items-center space-x-2 font-mono">
-                    <span class="text-sky-400 font-bold">${c.clock}</span>
-                    <span class="text-slate-500 text-[10px]">(${c.angle_deg}°)</span>
+                    <span class="text-sky-400 font-bold">${SecurityUtils.escapeHtml(c.clock)}</span>
+                    <span class="text-slate-500 text-[10px]">(${SecurityUtils.escapeHtml(c.angle_deg)}°)</span>
                 </div>
             </div>
             <div class="flex items-center justify-between pt-1 border-t border-slate-800/60">
                 ${getSpecimenShapeBadge(c.type)}
-                <span class="text-[9px] text-slate-500 font-mono">ID: ${c.id || 'SP'}</span>
+                <span class="text-[9px] text-slate-500 font-mono">ID: ${SecurityUtils.escapeHtml(c.id || 'SP')}</span>
             </div>
             ${c.dimensions && c.dimensions.display_str ? `
             <div class="text-[10px] text-amber-300/80 font-mono flex items-center justify-between pt-0.5">
-                <span>📐 ${c.dimensions.display_str}</span>
+                <span>📐 ${SecurityUtils.escapeHtml(c.dimensions.display_str)}</span>
                 <span class="text-[9px] text-sky-400 underline">3D İncele &rarr;</span>
             </div>` : ''}
         </div>
@@ -3909,13 +3909,13 @@ function renderPQRDestructiveTable(plan) {
             <div class="grid grid-cols-2 gap-3 text-xs">
                 <div class="p-3 rounded bg-sky-950/40 border border-sky-800">
                     <span class="text-slate-400 block text-[11px]">Nitelendirilen Et Kalınlığı:</span>
-                    <span class="text-sky-300 font-bold font-mono text-sm">${tRng.display_range}</span>
-                    <span class="text-[10px] text-slate-500 block mt-1">${tRng.rule_basis}</span>
+                    <span class="text-sky-300 font-bold font-mono text-sm">${SecurityUtils.escapeHtml(tRng.display_range)}</span>
+                    <span class="text-[10px] text-slate-500 block mt-1">${SecurityUtils.escapeHtml(tRng.rule_basis)}</span>
                 </div>
                 <div class="p-3 rounded bg-indigo-950/40 border border-indigo-800">
                     <span class="text-slate-400 block text-[11px]">Nitelendirilen Boru Dış Çapı:</span>
-                    <span class="text-indigo-300 font-bold font-mono text-sm">${dRng.display_range}</span>
-                    <span class="text-[10px] text-slate-500 block mt-1">${dRng.rule_basis}</span>
+                    <span class="text-indigo-300 font-bold font-mono text-sm">${SecurityUtils.escapeHtml(dRng.display_range)}</span>
+                    <span class="text-[10px] text-slate-500 block mt-1">${SecurityUtils.escapeHtml(dRng.rule_basis)}</span>
                 </div>
             </div>
         `;
@@ -3933,7 +3933,7 @@ function openSpecimenModal(sp, allMatching = null, allLayoutCoords = null, activ
     const summaryBadge = document.getElementById("modal-sp-summary-badge");
     
     const countStr = (allMatching && allMatching.length > 0) ? `${allMatching.length} Adet Numune` : "1 Adet Numune";
-    if (titleEl) titleEl.innerHTML = `<span class="w-3 h-3 rounded-full mr-2 inline-block" style="background-color: ${sp.color || '#10b981'}"></span> ${sp.type} <span class="text-xs text-slate-500 font-mono ml-2">(${sp.id || 'SP'})</span>`;
+    if (titleEl) titleEl.innerHTML = `<span class="w-3 h-3 rounded-full mr-2 inline-block" style="background-color: ${SecurityUtils.escapeAttr(sp.color || '#10b981')}"></span> ${SecurityUtils.escapeHtml(sp.type)} <span class="text-xs text-slate-500 font-mono ml-2">(${SecurityUtils.escapeHtml(sp.id || 'SP')})</span>`;
     if (subEl) subEl.textContent = `${sp.standard_ref || 'Standart Numune Test Spesifikasyonu'} • ${sp.clock || ''}`;
     if (summaryBadge) summaryBadge.textContent = countStr;
 
@@ -3984,14 +3984,14 @@ function openSpecimenModal(sp, allMatching = null, allLayoutCoords = null, activ
         locList.innerHTML = specimensToShow.map(m => `
             <div class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-indigo-500/20 hover:border-indigo-400 hover:bg-slate-850 cursor-pointer transition-all flex items-center justify-between group"
                  id="modal-loc-item-${m.id}"
-                 onclick="focusModalSpecimenLocation('${m.id}')"
+                 onclick="focusModalSpecimenLocation('${SecurityUtils.escapeAttr(m.id)}')"
                  title="Kupon 3D görünümünde bu numuneye odaklan">
                 <div class="flex items-center space-x-2">
-                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${m.color || '#38bdf8'}"></span>
-                    <span class="font-bold text-slate-200 group-hover:text-sky-300">${m.id}</span>
-                    <span class="text-indigo-300 font-mono text-[10px]">${m.clock || (m.angle_deg != null ? m.angle_deg + '°' : '')}</span>
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${SecurityUtils.escapeAttr(m.color || '#38bdf8')}"></span>
+                    <span class="font-bold text-slate-200 group-hover:text-sky-300">${SecurityUtils.escapeHtml(m.id)}</span>
+                    <span class="text-indigo-300 font-mono text-[10px]">${SecurityUtils.escapeHtml(m.clock || (m.angle_deg != null ? m.angle_deg + '°' : ''))}</span>
                 </div>
-                <span class="text-[10px] text-slate-400 font-mono group-hover:text-slate-300">${m.extraction_location || ''}</span>
+                <span class="text-[10px] text-slate-400 font-mono group-hover:text-slate-300">${SecurityUtils.escapeHtml(m.extraction_location || '')}</span>
             </div>
         `).join("");
     }
@@ -4302,8 +4302,8 @@ function openPQRForecastSpecimenInspector(testKey) {
                     ${_fids.filter(fid => _fnLegend[fid]).map(fid => {
                         const _lg = _fnLegend[fid];
                         return `<div class="flex items-start text-[11px] leading-relaxed">
-                            <span class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-300 font-mono font-bold text-[11px] mr-2 shrink-0">${_lg.mark || "*"}</span>
-                            <span><b class="text-amber-200 font-mono">${_lg.table || ""}:</b> <span class="text-slate-300">${_lg.text || ""}</span></span>
+                            <span class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-300 font-mono font-bold text-[11px] mr-2 shrink-0">${SecurityUtils.escapeHtml(_lg.mark || "*")}</span>
+                            <span><b class="text-amber-200 font-mono">${SecurityUtils.escapeHtml(_lg.table || "")}:</b> <span class="text-slate-300">${SecurityUtils.escapeHtml(_lg.text || "")}</span></span>
                         </div>`;
                     }).join("")}
                 </div>`;
@@ -5311,7 +5311,7 @@ function renderAuditResults(result) {
                         <div class="text-xs uppercase tracking-wider font-bold opacity-80 flex items-center">
                             <i data-lucide="${icon}" class="w-4 h-4 mr-1.5"></i> Referans PQR Belge Bütünlüğü
                         </div>
-                        <div class="text-sm font-bold mt-1">${di.status_label || di.status}</div>
+                        <div class="text-sm font-bold mt-1">${SecurityUtils.escapeHtml(di.status_label || di.status)}</div>
                         ${missingTxt ? `<p class="text-[11px] mt-1">Eksik belgeler: ${SecurityUtils.escapeHtml(missingTxt)}</p>` : ""}
                         <p class="text-[10px] mt-1 opacity-70">${di.pqr_number ? "PQR: " + SecurityUtils.escapeHtml(di.pqr_number) + " · " : ""}${di.doc_count || 0} belge yüklü · ISO 3834-2 belge teyidi</p>
                     </div>
