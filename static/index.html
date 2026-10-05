@@ -1,0 +1,2455 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!--
+      Güvenlik: object/base/frame kısıtlanır. Tailwind Play CDN ve mevcut satır-içi
+      olay yöneticileriyle uyumluluk için script/style 'unsafe-inline'/'unsafe-eval'
+      gereklidir. Üretimde CSP'yi sıkılaştırmak için CDN'ler self-host edilip
+      SRI + nonce'a geçilmelidir.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'">
+    <title>Kaynak Mühendisliği Akıllı pWPS, PQR Rehberi ve WPS Denetim Platformu</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com" integrity="sha384-38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b" crossorigin="anonymous"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            850: '#111827',
+                            950: '#070b14',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest" integrity="sha384-0a82d367a5d5b362087c8836614c0551a8d67b8b26bc3625175f3da0bbc58f7ec8e458d69ff724b2f2dd2f02a9abd76a" crossorigin="anonymous"></script>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-088dc42c1554cfd5d03bef7bc7a9f03033e8b0f4795efb315b6b9aecdd577b281e875231b60aad0a419f418f5659d1ee" crossorigin="anonymous"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/app.css?v=3.4">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-sky-500 selection:text-white">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-slate-900/80 backdrop-blur border-b border-slate-800 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                    <i data-lucide="flame" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white flex items-center space-x-2">
+                        <span>WeldEngine<span class="text-sky-400">AI</span></span>
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-sky-300 font-mono font-normal">v2.0</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400">API 1104 (22. Baskı) & ASME Sec. VIII / IX (2023) Mühendislik Platformu</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <div class="hidden md:flex items-center space-x-2 text-xs font-mono">
+                    <span class="px-2.5 py-1 rounded bg-sky-950/80 border border-sky-800 text-sky-300">API 1104: 2021 (22nd Ed.)</span>
+                    <span class="px-2.5 py-1 rounded bg-indigo-950/80 border border-indigo-800 text-indigo-300">ASME IX: 2023</span>
+                </div>
+                <!-- Theme Toggle Button -->
+                <button id="btn-theme-toggle" class="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold transition-all">
+                    <i data-lucide="moon" id="theme-icon" class="w-4 h-4 text-sky-400 inline"></i>
+                    <span id="theme-text">Karanlık Mod</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Tab Navigation -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-800/80">
+            <nav class="flex space-x-2 overflow-x-auto py-2">
+                <button data-target="pane-pwps" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-sky-500 text-sky-400 bg-sky-500/10 flex items-center space-x-2 whitespace-nowrap transition-all">
+                    <i data-lucide="file-edit" class="w-4 h-4"></i>
+                    <span>MODÜL 1: Akıllı pWPS Oluşturucu</span>
+                </button>
+                <button data-target="pane-pqr" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
+                    <i data-lucide="box" class="w-4 h-4"></i>
+                    <span>MODÜL 2: PQR 3D Numune & Test Rehberi</span>
+                </button>
+                <button data-target="pane-audit" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>MODÜL 3: Bağımsız WPS Denetim Motoru</span>
+                </button>
+                <button data-target="pane-projects" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
+                    <i data-lucide="folder-kanban" class="w-4 h-4"></i>
+                    <span>Projeler</span>
+                    <span id="nav-projects-badge" class="hidden text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono font-bold">0</span>
+                </button>
+                <button data-target="pane-archive" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
+                    <i data-lucide="database" class="w-4 h-4"></i>
+                    <span>Onaylı PQR Arşivi</span>
+                    <span id="nav-missing-docs-badge" class="hidden text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono font-bold">0</span>
+                </button>
+                <button data-target="pane-wpq" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
+                    <i data-lucide="user-check" class="w-4 h-4"></i>
+                    <span>Kaynakçı Kalifikasyonu (WPQ)</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
+
+        <!-- ==================== PANE 1: pWPS OLUŞTURUCU ==================== -->
+        <div id="pane-pwps" class="tab-pane space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Left Column: Parameters Input -->
+                <div class="lg:col-span-4 bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                        <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center">
+                            <i data-lucide="sliders" class="w-4 h-4 mr-2 text-sky-400"></i> Prosedür Parametreleri
+                        </h2>
+                        <span class="text-[10px] text-slate-500 font-mono">Dinamik Dropdown</span>
+                    </div>
+
+                    <!-- Standard Selection -->
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">Standart ve Kapsam</label>
+                        <select id="pwps-standard" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
+                            <option value="API 1104">API 1104 (22. Baskı - Boru Hatları)</option>
+                            <option value="ASME Section IX">ASME BPVC Section IX (2023 - Kaynak Nitelendirme Kodu / QW-482)</option>
+                        </select>
+                    </div>
+
+                    <!-- Manufacturing / Application Type (Hat Kaynağı vs Hot-Tap) -->
+                    <div>
+                        <label class="text-[11px] font-bold text-amber-400 block mb-1 flex items-center justify-between">
+                            <span>İmalat / Kaynak Türü (Weld Type)</span>
+                            <span id="pwps-mfg-badge" class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-mono border border-amber-800">API 1104 Sec. 5</span>
+                        </label>
+                        <select id="pwps-manufacturing-type" class="w-full bg-slate-950 border border-amber-500/50 rounded-lg px-3 py-2 text-xs text-amber-200 font-semibold focus:border-amber-400">
+                            <option value="girth_weld">Boru Hattı Çevresel Alın Kaynağı (Mainline Girth Weld - Sec 5 / 12)</option>
+                            <option value="hot_tap">Canlı Hat / Hot-Tap Kaynağı (In-Service / Hot-Tap - Annex B)</option>
+                        </select>
+                    </div>
+
+                    <!-- Hot-Tap Fitting Type & Thickness (ASME B31.8 / API 1104 Annex B) -->
+                    <div id="pwps-hot-tap-fitting-group" class="hidden p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/50 space-y-2.5">
+                        <div>
+                            <label class="text-[11px] font-bold text-amber-300 block mb-1">
+                                Hot-Tap Fitting Seçimi (Annex B Geometrisi)
+                            </label>
+                            <select id="pwps-hot-tap-fitting" class="w-full bg-slate-900 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 font-semibold focus:border-amber-400">
+                                <option value="split_tee">Split-Tee (Tam Saran T-Manşon - Şekil I-1.1-3(a) & I-1.1-4)</option>
+                                <option value="reinforcement_pad">Reinforcement Pad (Dairesel Takviye Pedi - Şekil I-1.1-2(a))</option>
+                                <option value="saddle">Welding Saddle (Takviye Semeri - Şekil I-1.1-2(b))</option>
+                                <option value="full_encirclement_sleeve">Full Encirclement Sleeve (Tip B Basınç Taşıyan Kovan - §851.4)</option>
+                                <option value="reinforcing_sleeve">Reinforcing Sleeve (Tip A Açık Uçlu Takviye Kovanı - §851.4)</option>
+                            </select>
+                        </div>
+
+                        <!-- Fitting Wall Thickness Input (tf mm) -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-[11px] font-bold text-amber-300">
+                                    Fitting Et Kalınlığı (<span class="font-mono text-amber-400">t<sub>f</sub></span> mm)
+                                </label>
+                                <span id="pwps-fitting-leg-calc" class="text-[10px] text-amber-300/80 font-mono">ASME I-1.1-4 Leg: ~8.2-11.5mm</span>
+                            </div>
+                            <div class="relative">
+                                <input type="number" id="pwps-fitting-thickness" step="0.1" min="2.0" max="60.0" value="9.5"
+                                       class="w-full bg-slate-900 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 font-mono font-bold focus:border-amber-400 pl-3 pr-10">
+                                <span class="absolute right-2.5 top-1.5 text-[11px] text-amber-400/70 font-semibold pointer-events-none">mm</span>
+                            </div>
+                            <div class="text-[10px] text-amber-200/80 mt-1 space-y-0.5" id="pwps-fitting-hint-box">
+                                <span class="block">✓ ASME B31.8 Şekil I-1.1-4: Köşe kaynak bacak boyu <strong>Leg = 1.0t<sub>h</sub> + gap ile 1.4t<sub>h</sub> + gap</strong>.</span>
+                                <span class="block">✓ Fitting et kalınlığı t<sub>f</sub> > 1.4t<sub>h</sub> ise uçta <strong>min 45° pah kırma (taper)</strong> zorunludur.</span>
+                            </div>
+                        </div>
+
+                        <!-- Branch Wall Thickness (B mm, Branch Groove 2D gerçek oran) -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-[11px] font-bold text-amber-300">
+                                    Branşman Et Kalınlığı (<span class="font-mono text-amber-400">B</span> mm)
+                                </label>
+                                <span class="text-[10px] text-amber-300/80 font-mono">H ile gerçek oran</span>
+                            </div>
+                            <div class="relative">
+                                <input type="number" id="pwps-branch-thickness" step="0.1" min="2.0" max="60.0" value="9.5"
+                                       class="w-full bg-slate-900 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 font-mono font-bold focus:border-amber-400 pl-3 pr-10">
+                                <span class="absolute right-2.5 top-1.5 text-[11px] text-amber-400/70 font-semibold pointer-events-none">mm</span>
+                            </div>
+                            <div class="text-[10px] text-amber-200/80 mt-1 space-y-0.5">
+                                <span class="block">✓ Branch Groove kesitinde branşman duvarı ana boru (H) ile <strong>gerçek oranda</strong> çizilir.</span>
+                            </div>
+                        </div>
+
+                        <!-- Branch Diameter (NPS + OD mm, 3D orantı) -->
+                        <div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="text-[11px] font-bold text-amber-300 block mb-1">Branşman Çapı (NPS)</label>
+                                    <select id="pwps-branch-nps-select" class="w-full bg-slate-900 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 font-semibold focus:border-amber-400">
+                                        <!-- JS ile dolar -->
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-[11px] font-bold text-amber-300 block mb-1">Branşman OD (mm)</label>
+                                    <div class="relative">
+                                        <input type="number" id="pwps-branch-od" step="0.1" min="10" max="1200" value="114.3"
+                                               class="w-full bg-slate-900 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 font-mono font-bold focus:border-amber-400 pl-3 pr-10">
+                                        <span class="absolute right-2.5 top-1.5 text-[11px] text-amber-400/70 font-semibold pointer-events-none">mm</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-[10px] text-amber-200/80 mt-1 space-y-0.5">
+                                <span class="block">✓ 3D Pozisyon &amp; Torç görünümünde branşman, ana boru çapına <strong>orantılı</strong> çizilir.</span>
+                                <span class="block">✓ Kural: branşmanOD ≤ headerOD (girdi otomatik kelepçelenir).</span>
+                            </div>
+                        </div>
+
+                        <!-- Sleeve Required Thickness (t_req, Fig I-1.1-4 end face) -->
+                        <div id="pwps-sleeve-req-group">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-[11px] font-bold text-amber-300">
+                                    Kovan Hesap Cidarı (<span class="font-mono text-amber-400">t<sub>req</sub></span> mm)
+                                </label>
+                                <span class="text-[10px] text-amber-300/80 font-mono">I-1.1-4 end face</span>
+                            </div>
+                            <div class="relative">
+                                <input type="number" id="pwps-sleeve-req-thickness" step="0.1" min="0" max="60.0" value=""
+                                       placeholder="Boşsa th kullanılır"
+                                       class="w-full bg-slate-900 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 font-mono font-bold focus:border-amber-400 pl-3 pr-10">
+                                <span class="absolute right-2.5 top-1.5 text-[11px] text-amber-400/70 font-semibold pointer-events-none">mm</span>
+                            </div>
+                            <div class="text-[10px] text-amber-200/80 mt-1 space-y-0.5">
+                                <span class="block">✓ End face = 1.4 × t<sub>req</sub> (max). Boş bırakılırsa boru cidarı (t<sub>h</sub>) kullanılır.</span>
+                            </div>
+                        </div>
+
+
+                    </div>
+
+                    <!-- Repair Weld Group (API 1104 Section 10 / ASME repair) -->
+                    <div id="pwps-repair-group" class="hidden p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/50 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-[11px] font-bold text-emerald-300 block">Tamir Kaynağı (Repair Weld) Parametreleri</label>
+                            <span id="pwps-repair-method-badge" class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 font-mono border border-emerald-800">Tablo 9/10/11</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[10px] text-emerald-200/90 block mb-1">Tamir Tipi (Table 11)</label>
+                                <select id="pwps-repair-type" class="w-full bg-slate-900 border border-emerald-500/60 rounded-lg px-2 py-1.5 text-xs text-emerald-100 font-semibold">
+                                    <option value="full_thickness">Tam Kalınlık (Full-thickness)</option>
+                                    <option value="internal_partial">İç Kısmi Kalınlık (Internal partial)</option>
+                                    <option value="external_partial">Dış Kısmi Kalınlık (External partial)</option>
+                                    <option value="cover_pass">Kapak Pasosu (Cover pass)</option>
+                                    <option value="back_weld">Arka/Kök Kaynağı (Back weld)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-emerald-200/90 block mb-1">Tamir Paso Biçimi</label>
+                                <select id="pwps-repair-beads" class="w-full bg-slate-900 border border-emerald-500/60 rounded-lg px-2 py-1.5 text-xs text-emerald-100 font-semibold">
+                                    <option value="multiple">Çoklu Paso (Multiple bead)</option>
+                                    <option value="single">Tek Paso (Single bead)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[10px] text-emerald-200/90 block mb-1">Kazı Yeri (10.3.4.4)</label>
+                                <select id="pwps-repair-excavation" class="w-full bg-slate-900 border border-emerald-500/60 rounded-lg px-2 py-1.5 text-xs text-emerald-100 font-semibold">
+                                    <option value="centerline">Dikiş Merkezi (Centerline)</option>
+                                    <option value="fusion_line">Ergime Hattı (Fusion line)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-emerald-200/90 block mb-1">Tamir Alanı Boyu (mm)</label>
+                                <input type="number" id="pwps-repair-length" step="1" min="0" value="100" class="w-full bg-slate-900 border border-emerald-500/60 rounded-lg px-2 py-1.5 text-xs text-emerald-100 font-mono">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-emerald-200/90 block mb-1">Orijinal Üretim Kaynağı Yöntemi</label>
+                            <select id="pwps-base-weld-method" class="w-full bg-slate-900 border border-emerald-500/60 rounded-lg px-2 py-1.5 text-xs text-emerald-100 font-semibold">
+                                <option value="manual">Manuel</option>
+                                <option value="semiautomatic">Yarı-Otomatik</option>
+                                <option value="mechanized">Mekanize</option>
+                                <option value="automatic">Otomatik</option>
+                            </select>
+                        </div>
+                        <label class="flex items-center space-x-2 text-[11px] text-emerald-200 cursor-pointer">
+                            <input type="checkbox" id="pwps-repair-of-repair" class="rounded bg-slate-900 border-emerald-700 text-emerald-500 focus:ring-0">
+                            <span>Çifte Tamir (Repair of a Repair) — şirket onayı gerekir</span>
+                        </label>
+                        <p class="text-[10px] text-emerald-200/80">API 1104 Section 10: Tablo 9 Essential Variables (process/filler <b>veya uygulama yöntemi</b>, tamir tipi, tek/çoklu paso, kazı yeri, pah ±%25); Tablo 11 kupon adetleri. Mekanize/otomatikte çap ve ısı girdisi (Tablo 20) ek Essential Variable'dır.</p>
+                    </div>
+
+                    <!-- Application Method (CRITICAL: Manual vs Semiautomatic vs Mechanized) -->
+                    <div>
+                        <label class="text-[11px] font-bold text-sky-400 block mb-1">
+                            Uygulama Yöntemi (Method of Application)
+                        </label>
+                        <select id="pwps-application-method" class="w-full bg-slate-950 border border-sky-500/50 rounded-lg px-3 py-2 text-xs text-sky-200 focus:border-sky-400 font-semibold">
+                            <option value="manual">Manuel (Manual)</option>
+                            <option value="semiautomatic">Yarı-Otomatik (Semiautomatic)</option>
+                            <option value="mechanized">Mekanize (Mechanized)</option>
+                            <option value="automatic">Otomatik (Automatic)</option>
+                        </select>
+                        <span class="text-[10px] text-slate-400 mt-0.5 block" id="pwps-app-method-hint">
+                            *Manuel/Yarı-otomatikte torç kaynakçı elindedir. Mekanizede torç mekanik araba/traktörle ilerletilir (API 1104 Sec. 12'de çap Essential Variable'dır).
+                        </span>
+                    </div>
+
+                    <!-- Product Form: Boru (Pipe) vs Plaka (Plate) -->
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">
+                            Ürün Formu (Product Form)
+                        </label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="flex items-center space-x-2 px-3 py-2 rounded-lg bg-slate-950 border border-sky-500/80 cursor-pointer transition-colors" id="label-prod-pipe">
+                                <input type="radio" name="pwps-product-form" value="pipe" checked class="text-sky-500 focus:ring-0">
+                                <span class="text-xs font-bold text-sky-300 flex items-center">
+                                    <i data-lucide="circle-dot" class="w-3.5 h-3.5 mr-1.5 text-sky-400"></i> Boru (Pipe)
+                                </span>
+                            </label>
+                            <label class="flex items-center space-x-2 px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer transition-colors" id="label-prod-plate">
+                                <input type="radio" name="pwps-product-form" value="plate" class="text-sky-500 focus:ring-0">
+                                <span class="text-xs font-semibold text-slate-400 flex items-center">
+                                    <i data-lucide="square" class="w-3.5 h-3.5 mr-1.5 text-indigo-400"></i> Plaka (Plate)
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Category / Toughness -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-[11px] font-bold text-slate-400 block">Kategori ve Tokluk Durumu</label>
+                            <span id="pwps-cat-lock-badge" class="hidden text-[9px] text-amber-300 font-mono bg-amber-950/80 px-1.5 py-0.5 rounded border border-amber-700/60 flex items-center">
+                                <i data-lucide="lock" class="w-2.5 h-2.5 mr-1 inline text-amber-400"></i> Annex B'de Kilitli (Hot-Tap)
+                            </span>
+                        </div>
+                        <select id="pwps-category" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 transition-all disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-900/90 disabled:border-amber-500/50 disabled:text-amber-200">
+                            <option value="Category I">Category I: Standart Boru Hattı (Çentik darbe / sertlik şartı yok)</option>
+                            <option value="Category II">Category II: Tokluk / Sertlik Şartı Olan (Annex A/B dışı, HI ±%20)</option>
+                            <option value="Annex A">Annex A: Mühendislik Kritik Değerlendirmesi (ECA / Alternatif Kabul Kriteri)</option>
+                            <option value="Annex B">Annex B: Canlı Hat Kaynağı (In-Service / Hot-Tap)</option>
+                        </select>
+                    </div>
+
+                    <!-- Pipe Dimensions Group (ASME B36.10 Dropdowns & OD/WT) -->
+                    <div id="pwps-pipe-group" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[11px] font-bold text-slate-400 block mb-1">Boru Çapı (NPS)</label>
+                                <select id="pwps-nps-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 font-semibold">
+                                    <!-- Filled by JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-bold text-slate-400 block mb-1">Schedule / Et Kalınlığı</label>
+                                <select id="pwps-sch-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200">
+                                    <!-- Filled by JS -->
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Numeric OD & Thickness display / custom edit -->
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[10px] text-slate-500 block mb-0.5">Dış Çap (OD mm)</label>
+                                <input type="number" step="0.1" id="pwps-od" value="219.1" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 font-mono">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-500 block mb-0.5">Boru Et Kalınlığı (t mm)</label>
+                                <input type="number" step="0.01" id="pwps-thickness" value="8.18" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 font-mono">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Plate Dimensions Group (Only Thickness) -->
+                    <div id="pwps-plate-group" class="hidden space-y-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-indigo-300 block mb-1">
+                                Plaka Et Kalınlığı (t mm / in)
+                            </label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <input type="number" step="0.1" min="1" max="150" id="pwps-plate-thickness" value="12.0" class="w-full bg-slate-950 border border-indigo-500/60 rounded-lg px-3 py-2 text-xs text-indigo-200 font-mono font-bold focus:border-indigo-400">
+                                    <span class="text-[10px] text-slate-500 block mt-0.5">Metrik (mm)</span>
+                                </div>
+                                <div>
+                                    <input type="text" readonly id="pwps-plate-thickness-in" value='0.472"' class="w-full bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-400 font-mono">
+                                    <span class="text-[10px] text-slate-500 block mt-0.5">İnç (in)</span>
+                                </div>
+                            </div>
+                            <span class="text-[10px] text-slate-400 block mt-1">*Plaka kaynağında boru çapı ve Schedule devre dışıdır; doğrudan plaka et kalınlığı girilir.</span>
+                        </div>
+                    </div>
+
+                    <!-- Position Selection (Progression is managed per-pass in the table for vertical positions) -->
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">Kaynak Pozisyonu</label>
+                        <select id="pwps-position" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 font-mono font-bold">
+                            <option value="5G">5G (Sabit Yatay Eksen - Dikey İlerleme)</option>
+                            <option value="1G">1G (Döndürülen Boru - Düz Kaynak)</option>
+                            <option value="2G">2G (Sabit Düşey Eksen - Yatay Çevresel / Horizontal Groove)</option>
+                            <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
+                            <option value="6GR">6GR (45° Eğimli Kısıtlı Halka / Restricted Ring)</option>
+                        </select>
+                        <span class="text-[10px] text-slate-500 block mt-1">*İlerleme yönü (Downhill/Uphill) ve üretici marka seçimi paso tablosunda paso bazında yönetilir.</span>
+                    </div>
+
+                    <!-- Base Metal -->
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">Ana Malzeme (Base Metal)</label>
+                        <select id="pwps-base-metal-1" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
+                            <!-- Filled by JS -->
+                        </select>
+                    </div>
+
+                    <!-- Welding Process & Joint Design -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Kaynak Prosesi</label>
+                            <select id="pwps-process" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200">
+                                <option value="SMAW">SMAW (Elektrot)</option>
+                                <option value="GTAW">GTAW (TIG)</option>
+                                <option value="GMAW">GMAW (MIG/MAG)</option>
+                                <option value="FCAW">FCAW (Özlü Tel)</option>
+                                <option value="SAW">SAW (Tozaltı Kaynağı)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1" title="Tek taraflı eğim açısı (Bevel Angle); toplam kaynak ağzı açısı (Included/Groove Angle) 2x olarak hesaplanır">Yarım Açı (Bevel Angle) (°)</label>
+                            <input type="number" id="pwps-bevel-angle" value="30" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 font-mono">
+                            <span id="pwps-bevel-angle-hint" class="text-[9px] text-sky-400 font-mono block mt-0.5">Toplam Ağız Açısı = 60.0°</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Kök Boşluğu (mm)</label>
+                            <input type="number" step="0.1" id="pwps-root-gap" value="1.6" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Kök Yüzü (mm)</label>
+                            <input type="number" step="0.1" id="pwps-root-face" value="1.6" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 font-mono">
+                        </div>
+                    </div>
+
+                    <!-- Consumable Strategy -->
+                    <div class="p-3 rounded-xl bg-slate-950/80 border border-sky-800/40 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-sky-400 flex items-center">
+                                <i data-lucide="layers" class="w-3.5 h-3.5 mr-1.5 text-sky-400"></i>
+                                Sarf Malzeme Seçim Motoru & Stratejisi
+                            </span>
+                            <span id="pwps-strategy-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800">Akıllı Öneri</span>
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-1">Dolgu Stratejisi & Elektrot Türü</label>
+                            <div class="flex items-center space-x-1.5">
+                                <select id="pwps-consumable-strategy" class="flex-1 min-w-0 bg-slate-900 border border-sky-600/60 rounded-lg px-2.5 py-2 text-xs text-sky-200 font-semibold focus:border-sky-400">
+                                    <option value="auto">⚡ Otomatik Akıllı Öneri (Standart & Kategoriye Göre)</option>
+                                </select>
+                                <button type="button" id="btn-strategy-info" title="Seçili senaryonun mühendislik kartını aç" class="shrink-0 w-9 h-9 rounded-lg bg-sky-600/20 hover:bg-sky-600/40 border border-sky-500/40 text-sky-300 text-base font-bold transition-all flex items-center justify-center">ℹ️</button>
+                            </div>
+                            <span class="text-[9px] text-slate-500 block mt-1">*Liste standart + kaynak prosesine göre filtrelenir. Her paso satırında üretici marka ve elektrot modeli bağımsız seçilebilir.</span>
+                        </div>
+                        <div id="pwps-temper-bead-group" class="hidden p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/50 space-y-1.5">
+                            <label class="flex items-center justify-between text-xs text-amber-200 cursor-pointer">
+                                <span class="font-bold flex items-center">🔥 Temper Bead (HAZ Tavlama Pasosu)</span>
+                                <select id="pwps-enable-temper-bead" class="bg-slate-900 border border-amber-500/60 rounded-lg px-2 py-1 text-xs text-amber-200 font-semibold focus:border-amber-400">
+                                    <option value="auto" selected>Otomatik (senaryoya göre)</option>
+                                    <option value="on">Dahil Et</option>
+                                    <option value="off">Dahil Etme (standart Cap)</option>
+                                </select>
+                            </label>
+                            <p class="text-[10px] text-amber-200/80">Ayak ucundan 1.0–2.5 mm içeride, yalnızca kapak üzerine; ana boruya ark değdirme yasaktır. CE &gt; %0.43 veya Pcm &gt; %0.20 ise otomatik önerilir.</p>
+                        </div>
+                    </div>
+
+                    <!-- Expandable Standard Mandatory Parameters Accordion -->
+                    <div class="border border-slate-800 rounded-xl bg-slate-950/60 overflow-hidden">
+                        <button type="button" id="btn-toggle-std-vars" class="w-full flex items-center justify-between px-3 py-2 bg-slate-900/80 hover:bg-slate-800/60 text-left transition-colors">
+                            <span class="text-[11px] font-bold text-sky-400 flex items-center">
+                                <i data-lucide="clipboard-list" class="w-3.5 h-3.5 mr-1.5 text-sky-400"></i>
+                                Standart Zorunlu Değişkenleri (WPS / pWPS)
+                            </span>
+                            <div class="flex items-center space-x-1.5">
+                                <span id="std-vars-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">API/ASME Uyumlu</span>
+                                <i data-lucide="chevron-down" id="std-vars-chevron" class="w-3.5 h-3.5 text-slate-400 transition-transform"></i>
+                            </div>
+                        </button>
+
+                        <div id="std-vars-content" class="hidden p-3 space-y-2.5 border-t border-slate-800/80 bg-slate-950/90 text-xs">
+                            <!-- Ambient Site Air Temperature & Auto Thermal Engine Suggestion -->
+                            <div class="p-2.5 rounded-xl bg-sky-950/40 border border-sky-800/60 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-[10px] font-bold text-sky-300 flex items-center space-x-1.5">
+                                        <i data-lucide="thermometer-snowflake" class="w-3.5 h-3.5 text-sky-400"></i>
+                                        <span>Saha Ortam Sıcaklığı (°C)</span>
+                                    </label>
+                                    <span id="ambient-temp-hint" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">Ilıman Saha (≥16°C)</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <input type="number" id="pwps-ambient-temp" value="20" min="-40" max="60" step="1" class="w-20 bg-slate-900 border border-sky-700/80 rounded px-2 py-1 text-xs text-sky-100 font-mono font-bold focus:border-sky-400">
+                                    <button type="button" id="btn-apply-thermal-rec" class="flex-1 py-1.5 px-2.5 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 border border-sky-500/40 text-[10px] text-sky-200 font-bold transition-all flex items-center justify-center space-x-1.5 shadow-sm">
+                                        <i data-lucide="sparkles" class="w-3 h-3 text-amber-300"></i>
+                                        <span>Akıllı Termal Öneriyi Uygula</span>
+                                    </button>
+                                </div>
+                                <div id="pwps-thermal-rationale" class="text-[9.5px] text-slate-400 font-mono leading-tight bg-slate-900/60 p-1.5 rounded border border-slate-800/60">
+                                    API 1104 5.4.2.9 & EN 1011-2: CE_IIW, et kalınlığı ve hava sıcaklığına göre ön ısıtma ve interpass otomatik hesaplanır.
+                                </div>
+
+                                <!-- EN 1011-2 Chemical Composition (MTC / Standard Default) -->
+                                <div class="mt-2 pt-2 border-t border-sky-800/50 space-y-1.5">
+                                    <button type="button" id="btn-toggle-chem" class="w-full flex items-center justify-between text-left">
+                                        <span class="text-[10px] font-bold text-sky-300 flex items-center">
+                                            <i data-lucide="flask-conical" class="w-3.5 h-3.5 mr-1.5 text-sky-400"></i>
+                                            Kimyasal Kompozisyon (EN 1011-2 / MTC)
+                                        </span>
+                                        <span class="flex items-center space-x-1.5">
+                                            <span id="chem-source-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-600">Standart Varsayılan</span>
+                                            <i data-lucide="chevron-down" id="chem-chevron" class="w-3.5 h-3.5 text-slate-400 transition-transform"></i>
+                                        </span>
+                                    </button>
+                                    <div id="chem-panel" class="hidden space-y-1.5">
+                                        <div id="chem-fields" class="grid grid-cols-3 gap-1.5"></div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <button type="button" id="btn-reset-chem" class="text-[9px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all">Standart Değerlere Dön</button>
+                                            <button type="button" id="btn-refresh-thermal" class="text-[9px] px-2 py-1 rounded bg-sky-600/30 hover:bg-sky-600/50 text-sky-200 border border-sky-500/40 font-bold transition-all">Termal Yenile</button>
+                                        </div>
+                                        <p class="text-[9px] text-slate-500 leading-tight">Boş bırakılan alanlar seçilen malzemenin standart bazlı (API 5L / ASME II-D) varsayılan kompozisyonundan alınır. MTC değeri girilirse hesaplamada MTC geçerlidir.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Preheat & Interpass -->
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="text-[10px] font-semibold text-slate-400 block mb-0.5">Min. Ön Isıtma (°C)</label>
+                                    <input type="number" id="pwps-preheat-temp" value="20" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-semibold text-slate-400 block mb-0.5">Maks. Pasolar Arası (°C)</label>
+                                    <input type="number" id="pwps-interpass-temp" value="250" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                                </div>
+                            </div>
+
+                            <!-- Time Between Passes & Lineup Clamp (API 1104 §5.2.10 & §5.2.11) -->
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-semibold text-amber-400 block">Kök - Sıcak Paso Arası Azami Süre (API 1104 §5.2.10)</label>
+                                <input type="text" id="pwps-time-between-passes" value="Maks. 5 dakika (Root to Hot Pass)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                            </div>
+
+                            <!-- Lineup Clamp & Removal Condition (API 1104 §5.2.11) -->
+                            <div class="space-y-1.5" id="lineup-clamp-wrapper">
+                                <label class="text-[10px] font-semibold text-sky-400 flex items-center justify-between">
+                                    <span>Hizalama Kelepçesi ve Sökülme Şartı (API 1104 §5.2.11)</span>
+                                    <span class="text-[9px] text-slate-400 font-normal">Lineup Clamp</span>
+                                </label>
+                                <select id="pwps-clamp-type" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-slate-200">
+                                    <option value="external" selected>Dış Kelepçe (External Clamp)</option>
+                                    <option value="internal">İç Kelepçe (Internal Clamp)</option>
+                                    <option value="none">Ağızlama Ekipmanı Yok (No Clamp / Alignment Equipment)</option>
+                                    <option value="other">Diğer (Other - Özel Şart)</option>
+                                </select>
+
+                                <!-- Clamp Removal Condition Display Box -->
+                                <div id="pwps-clamp-condition-box" class="p-2 rounded-lg bg-slate-900/90 border border-slate-800 text-[11px] space-y-1">
+                                    <div class="flex items-center space-x-1.5 text-amber-400 font-semibold text-[10px]">
+                                        <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-amber-400"></i>
+                                        <span>Standart Sökülme Şartı:</span>
+                                    </div>
+                                    <p id="pwps-clamp-condition-text" class="text-amber-200/90 font-mono text-[11px] bg-amber-950/30 p-1.5 rounded border border-amber-900/40">
+                                        kök paso min %50 tamamlanmadan sökülemez
+                                    </p>
+                                    <!-- Dynamic 'Other' Text Input -->
+                                    <div id="pwps-clamp-other-wrap" class="hidden pt-1 space-y-1">
+                                        <label class="text-[10px] text-slate-400 block">Özel Kelepçe ve Sökülme Açıklaması:</label>
+                                        <input type="text" id="pwps-clamp-other-text" placeholder="Örn: Özel hidrolik merkezleme aparatı; 4 paso bitmeden sökülmez" class="w-full bg-slate-950 border border-amber-500/60 rounded px-2 py-1 text-xs text-amber-100 placeholder-slate-500 focus:outline-none focus:border-amber-400">
+                                    </div>
+                                </div>
+                                <input type="hidden" id="pwps-lineup-clamp" value="Dış Kelepçe; kök paso min %50 tamamlanmadan sökülemez">
+                            </div>
+
+                            <!-- Shielding Gas & Flow Rate (API 1104 §5.2.13 / ASME QW-408) -->
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="text-[10px] font-semibold text-slate-400 block mb-0.5">Koruyucu Gaz Bileşimi</label>
+                                    <input type="text" id="pwps-shielding-gas" value="N/A (SMAW Örtülü Elektrot)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-semibold text-slate-400 block mb-0.5">Gaz Debisi (L/dk)</label>
+                                    <input type="number" step="0.5" id="pwps-gas-flow" value="0.0" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                                </div>
+                            </div>
+
+                            <!-- Cleaning & Technique (ASME QW-410 / API 1104 §5.2.12) -->
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-semibold text-slate-400 block">Temizleme ve Taşlama (API 1104 §5.2.12 / QW-410)</label>
+                                <input type="text" id="pwps-cleaning" value="Mekanik disk taşlama (kök) ve tel fırçalama (pasolar arası)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="text-[10px] font-semibold text-slate-400 block mb-0.5">Paso Tekniği (QW-410.1)</label>
+                                    <select id="pwps-technique" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                                        <option value="String & Weave">Düz Çekme & Salınımlı</option>
+                                        <option value="String Bead">Yalnızca Düz Çekme</option>
+                                        <option value="Weave Bead">Salınımlı</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-semibold text-slate-400 block mb-0.5">PWHT / Isıl İşlem</label>
+                                    <input type="text" id="pwps-pwht" value="Yok (As-Welded / None)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                                </div>
+                            </div>
+
+                            <!-- UCS-66 MDMT + Sertlik rozetleri (ASME/NACE) -->
+                            <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-700/60 space-y-2" id="pwps-ucs66-wrapper">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="text-[10px] font-semibold text-slate-400 block mb-0.5">MDMT Tasarım Sıcaklığı (°C)</label>
+                                        <input type="number" id="pwps-mdmt-temp" value="-20" step="1" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] font-semibold text-slate-400 block mb-0.5">Sertlik Limiti (HV10)</label>
+                                        <div id="pwps-hardness-badges" class="flex flex-wrap gap-1 pt-1">
+                                            <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">STD ≤350 HV10</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="pwps-ucs66-box" class="text-[10px] font-mono leading-relaxed bg-amber-950/30 border border-amber-500/40 rounded-lg p-2 text-amber-200/90">
+                                    UCS-66 ön tarama: MDMT girip termal öneriyi uygulayın (ASME işlerde zorunlu şerh burada görünür).
+                                </div>
+                            </div>
+
+                            <!-- ASME Section IX QW-451.1 Note 5 Side Bend Substitution Option -->
+                            <div class="p-2.5 rounded-lg bg-indigo-950/40 border border-indigo-500/40 space-y-1.5" id="pwps-asme-opts-wrapper">
+                                <label class="flex items-center space-x-2 text-xs text-indigo-200 cursor-pointer">
+                                    <input type="checkbox" id="pwps-side-bend-sub" class="rounded bg-slate-900 border-indigo-700 text-indigo-500 focus:ring-0">
+                                    <span class="font-semibold">QW-451.1 Not 5: Yan Eğme İkamesi</span>
+                                </label>
+                                <p class="text-[10px] text-slate-400">
+                                    10 mm ≤ t &lt; 19 mm aralığında yüz/kök eğme yerine 4 adet yan eğme (side bend) testi ikame edilir.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="pt-2 space-y-2">
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-400 block mb-1">Proje (opsiyonel)</label>
+                            <select id="pwps-project-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="">Genel / Proje Dışı</option>
+                            </select>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button id="btn-save-pwps" class="flex-1 py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-all shadow-md shadow-sky-600/20 flex items-center justify-center space-x-1.5">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                <span>pWPS Kaydet</span>
+                            </button>
+                            <button id="btn-download-pwps-pdf" class="py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all flex items-center justify-center space-x-1.5">
+                                <i data-lucide="file-down" class="w-4 h-4"></i>
+                                <span>PDF İndir</span>
+                            </button>
+                        </div>
+                        <button id="btn-show-gap-analysis" type="button" class="w-full py-1.5 px-3 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-semibold border border-indigo-500/30 transition-all flex items-center justify-center space-x-1.5">
+                            <i data-lucide="check-check" class="w-4 h-4 text-indigo-400"></i>
+                            <span>Standart Form Karşılaştırma & Eksiklik Raporu</span>
+                        </button>
+                    </div>
+
+                    <div id="pwps-burn-risk-banner" class="hidden"></div>
+                </div>
+
+                <!-- Middle & Right Columns: Dual Visualizers (2D & 3D) & Live Gauge & Passes -->
+                <div class="lg:col-span-8 space-y-6">
+                    
+                    <!-- Visualizers Header Card: 2D Joint + 3D Position + Heat Input Gauge (Dikey / Alt Alta, Büyütülmüş) -->
+                    <div class="flex flex-col gap-4 w-full bg-slate-900/90 rounded-2xl border border-slate-800 p-5">
+
+                        <!-- 2D Joint Simulator SVG (Tam genişlik, büyütülmüş) -->
+                        <div class="flex flex-col w-full">
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center">
+                                    <i data-lucide="crosshair" class="w-4 h-4 mr-1.5 text-sky-400"></i> 2D Kaynak Ağzı & Pasolar
+                                </h3>
+                                <div class="flex items-center space-x-1.5">
+                                    <div id="hot-tap-view-tabs" class="hidden flex items-center space-x-1">
+                                        <label class="text-[9px] text-slate-400 font-bold hidden sm:inline" for="hot-tap-weld-select">Kaynak:</label>
+                                        <select id="hot-tap-weld-select" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-600 text-white shadow border border-amber-500 focus:outline-none cursor-pointer max-w-[220px]">
+                                            <option value="fillet">Fillet Weld (Çevresel Köşe)</option>
+                                            <option value="longitudinal">Longitudinal Groove Seam (Boyuna Alın)</option>
+                                        </select>
+                                    </div>
+                                    <button type="button" id="btn-expand-2d" title="2D görüntüyü tam ekranda aç" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-sky-900 text-slate-300 hover:text-sky-300 text-[10px] font-bold border border-slate-700 hover:border-sky-700 transition-all flex items-center space-x-1">
+                                        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                                        <span class="hidden sm:inline">Büyüt</span>
+                                    </button>
+                                    <span id="joint-sim-badge" class="text-[10px] text-slate-400">2D Kesit</span>
+                                </div>
+                            </div>
+                            <div id="joint-simulator-svg-container" class="bg-slate-950/80 rounded-xl p-3 border border-slate-800 flex items-center justify-center flex-1 min-h-[380px]">
+                                <!-- Dynamic SVG rendered here -->
+                            </div>
+                            <p class="text-[10px] text-slate-500 mt-1.5 flex items-center"><i data-lucide="zoom-in" class="w-3 h-3 mr-1 text-sky-500"></i>Büyüt düğmesiyle tam ekran inceleyebilirsiniz.</p>
+                        </div>
+
+                        <!-- 3D Position & Torch Schematic (Alt satır, tam genişlik, büyütülmüş) -->
+                        <div class="flex flex-col w-full">
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="text-xs font-bold text-sky-300 uppercase tracking-wider flex items-center">
+                                    <i data-lucide="box" class="w-4 h-4 mr-1.5 text-sky-400"></i> 3D Pozisyon & Torç
+                                </h3>
+                                <div class="flex items-center space-x-1.5">
+                                    <button type="button" id="btn-expand-3d" title="3D görüntüyü tam ekranda aç" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-sky-900 text-slate-300 hover:text-sky-300 text-[10px] font-bold border border-slate-700 hover:border-sky-700 transition-all flex items-center space-x-1">
+                                        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                                        <span class="hidden sm:inline">Büyüt</span>
+                                    </button>
+                                    <span id="pos-3d-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800">5G Sabit</span>
+                                </div>
+                            </div>
+                            <div class="relative bg-slate-950/90 rounded-xl border border-slate-800 flex-1 min-h-[420px] overflow-hidden">
+                                <div id="position-3d-container" class="w-full h-full min-h-[420px]">
+                                    <!-- Dynamic 3D Three.js canvas rendered here -->
+                                </div>
+                                <div id="pos-3d-seq-legend" class="hidden absolute top-2 left-2 rounded-lg bg-slate-950/85 border border-amber-500/40 backdrop-blur px-2 py-1.5 space-y-1 text-[10px] font-mono">
+                                    <div class="text-amber-300 font-bold text-[9px] uppercase tracking-wider">Fig B.8 Kaynak Sırası (önerilen)</div>
+                                    <button type="button" data-seq-view="branch" class="flex items-center space-x-1.5 w-full text-left hover:bg-slate-800/80 rounded px-1 py-0.5 transition-colors">
+                                        <span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[10px] font-bold" style="background:#065f46">1</span>
+                                        <span class="text-slate-200">Branşman oluk</span>
+                                    </button>
+                                    <button type="button" data-seq-view="fillet" class="flex items-center space-x-1.5 w-full text-left hover:bg-slate-800/80 rounded px-1 py-0.5 transition-colors">
+                                        <span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[10px] font-bold" style="background:#0284c7">2</span>
+                                        <span class="text-slate-200">Semer dış çevre</span>
+                                    </button>
+                                    <button type="button" data-seq-view="longitudinal" class="flex items-center space-x-1.5 w-full text-left hover:bg-slate-800/80 rounded px-1 py-0.5 transition-colors">
+                                        <span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[10px] font-bold" style="background:#b45309">3</span>
+                                        <span class="text-slate-200">Etek üstü–branşman</span>
+                                    </button>
+                                </div>
+                                <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none px-2 py-1 bg-slate-950/70 backdrop-blur rounded border border-slate-800/80 text-[9px] text-slate-400 font-mono">
+                                    <span><i data-lucide="move" class="w-3 h-3 inline mr-1 text-sky-400"></i>3D Döndür</span>
+                                    <span id="pos-3d-progression-label" class="text-emerald-400 font-bold">Aşağı</span>
+                                </div>
+                            </div>
+                            <p class="text-[10px] text-slate-500 mt-1.5 flex items-center"><i data-lucide="zoom-in" class="w-3 h-3 mr-1 text-sky-500"></i>Büyüt düğmesiyle tam ekran inceleyebilirsiniz. Sürükleyerek döndürme kart içinde çalışır.</p>
+                        </div>
+
+                        <!-- Live Heat Input Radial Gauge (Col 3) -->
+                        <div class="md:col-span-3 flex flex-col items-center justify-center bg-slate-950/60 rounded-xl p-4 border border-slate-800">
+                            <canvas id="heat-gauge-canvas" width="200" height="135" class="w-full max-w-[190px] h-auto"></canvas>
+                            <div class="text-center mt-2">
+                                <span class="text-[10px] text-slate-400 block font-mono">Formül: (60·V·A)/(1000·S)</span>
+                                <span id="heat-input-gauge-tolerance-badge" class="text-[10px] text-emerald-400 font-bold block mt-0.5">API Cat II / ASME-CVN Sınırı: ±%20</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Strategy Notice Banner (Dynamic, e.g. Annex B HICC Alert) -->
+                    <div id="pwps-strategy-notices-container" class="hidden space-y-2"></div>
+
+                    <!-- Commercial Model Technical Specifications Card (Mekanik & Elektriksel Föy) -->
+                    <div id="pwps-consumable-tech-card" class="bg-gradient-to-r from-slate-900 via-slate-900 to-sky-950/40 rounded-2xl border border-sky-800/40 p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+                            <div class="flex items-center space-x-2">
+                                <span class="p-1.5 rounded-lg bg-sky-950 text-sky-400 border border-sky-800">
+                                    <i data-lucide="award" class="w-4 h-4"></i>
+                                </span>
+                                <div>
+                                    <h4 id="tech-card-model-title" class="text-xs font-bold text-sky-200">
+                                        Üretim Bekleniyor —
+                                    </h4>
+                                    <span id="tech-card-strategy-subtitle" class="text-[10px] text-slate-400">
+                                        Parametre seçimi bekleniyor
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span id="tech-card-hydrogen-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                                    Bekleniyor
+                                </span>
+                                <span id="tech-card-position-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                                    --
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Grid: Mechanical & Electrical Properties -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                            <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800/80">
+                                <span class="text-[10px] text-slate-400 block mb-0.5">Akma Dayanımı (Re)</span>
+                                <span id="tech-card-yield" class="font-mono font-bold text-emerald-400 text-sm">-- MPa</span>
+                                <span class="text-[9px] text-slate-500 block">Min. Akma</span>
+                            </div>
+                            <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800/80">
+                                <span class="text-[10px] text-slate-400 block mb-0.5">Çekme Dayanımı (Rm)</span>
+                                <span id="tech-card-tensile" class="font-mono font-bold text-sky-400 text-sm">-- MPa</span>
+                                <span class="text-[9px] text-slate-500 block">Kopma Dayanımı</span>
+                            </div>
+                            <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800/80">
+                                <span class="text-[10px] text-slate-400 block mb-0.5">Uzama (A5)</span>
+                                <span id="tech-card-elongation" class="font-mono font-bold text-amber-400 text-sm">-- %</span>
+                                <span class="text-[9px] text-slate-500 block">Süneklik / Elastisite</span>
+                            </div>
+                            <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800/80">
+                                <span class="text-[10px] text-slate-400 block mb-0.5">Çentik Darbe Tokluğu</span>
+                                <div id="tech-card-impact" class="font-mono font-bold text-indigo-300 text-xs space-y-0.5">
+                                    <div>-- J @ --°C</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Manufacturer Operating Envelope Note -->
+                        <div class="flex items-center justify-between pt-1 text-[10px] text-slate-400 border-t border-slate-800/60">
+                            <span class="flex items-center">
+                                <i data-lucide="zap" class="w-3 h-3 mr-1 text-amber-400"></i>
+                                Polarite: <strong id="tech-card-polarity" class="text-amber-300 ml-1 font-mono">--</strong>
+                            </span>
+                            <span class="text-slate-500 italic">
+                                *Isı girdisi bu modelin üretici test föyündeki nominal parametrelerle dinamik hesaplanmıştır.
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Passes Table Card (Excel-Style Data Grid with Boundary Enforcement) -->
+                    <div class="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                            <div class="flex items-center space-x-2.5">
+                                <h3 class="text-sm font-bold text-white flex items-center">
+                                    <i data-lucide="layers" class="w-4 h-4 mr-2 text-sky-400"></i> Akıllı Paso Dizilimi & Sınır Kontrollü Parametre Düzenleme
+                                </h3>
+                                <span id="pwps-pass-count-badge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-sky-950 text-sky-300 border border-sky-700/60 shadow-sm">
+                                    4 Paso
+                                </span>
+                                <span id="pwps-weld-seam-badge" class="hidden text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700/60 shadow-sm">
+                                </span>
+                            </div>
+
+                            <!-- Pass Count Modifier Controls -->
+                            <div class="flex items-center space-x-2">
+                                <div class="flex items-center bg-slate-950 border border-slate-700 rounded-lg p-0.5 shadow-inner">
+                                    <button type="button" onclick="removePass()" class="px-2.5 py-1 text-xs text-rose-300 hover:text-white hover:bg-rose-950/80 rounded font-semibold transition-colors flex items-center space-x-1" title="Son dolgu pasosunu çıkar (-)">
+                                        <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                                        <span class="hidden sm:inline">Paso Çıkar</span>
+                                    </button>
+                                    <span class="text-slate-700 px-0.5">|</span>
+                                    <button type="button" onclick="addFillPass()" class="px-2.5 py-1 text-xs text-emerald-300 hover:text-white hover:bg-emerald-950/80 rounded font-semibold transition-colors flex items-center space-x-1" title="Araya yeni dolgu pasosunu ekle (+)">
+                                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                        <span class="hidden sm:inline">Paso Ekle</span>
+                                    </button>
+                                </div>
+
+                                <button type="button" onclick="resetPassesToAuto()" class="px-2.5 py-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg border border-slate-700 transition-colors flex items-center space-x-1 shadow-sm" title="Et kalınlığına göre standart otomatik paso sayısını ve dizilimini sıfırla">
+                                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-400"></i>
+                                    <span>Otomatik Sıfırla</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full min-w-[1060px] text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-800 text-[11px] text-slate-400 uppercase tracking-wider bg-slate-950/60">
+                                        <th class="px-3 py-2.5">Paso Adı</th>
+                                        <th class="px-2 py-2.5" title="Bu pasonun kaynak ağzında doldurduğu katman derinliği">Katman (mm)</th>
+                                        <th class="px-2 py-2.5">Yöntem</th>
+                                        <th class="px-2 py-2.5" id="th-pass-progression">İlerleme Yönü</th>
+                                        <th class="px-2 py-2.5">Üretici / Marka</th>
+                                        <th class="px-3 py-2.5">Elektrot / Ticari Model</th>
+                                        <th class="px-2 py-2.5">Çap (mm)</th>
+                                        <th class="px-2 py-2.5">Kutup</th>
+                                        <th class="px-2 py-2.5" title="Kaynak akımı (A) ve üretici çalışma aralığı">Akım (A) [Aralık]</th>
+                                        <th class="px-2 py-2.5" title="Ark gerilimi (V) ve üretici çalışma aralığı">Gerilim (V) [Aralık]</th>
+                                        <th class="px-2 py-2.5">Hız (mm/dk)</th>
+                                        <th class="px-2 py-2.5" title="API 1104 Essential Variable: ±%20 Ark Enerjisi ve Isı Girdisi İşletme Aralığı (kJ/mm)">Isı Girdisi Aralığı (kJ/mm)</th>
+                                        <th class="px-2 py-2.5 text-center">İşlem</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pwps-passes-tbody">
+                                    <tr>
+                                        <td colspan="13" class="px-3 py-6 text-center text-xs text-slate-400">
+                                            <span class="font-mono">Paso dizilimi yükleniyor…</span>
+                                            <span class="block mt-1 text-[11px] text-slate-500">Bu yazı kalıyorsa JavaScript çalışmıyor (sayfayı sert yenileyin: Ctrl+Shift+R) veya arka uca ulaşılamıyor (<span class="font-mono">python3 run.py</span> → http://127.0.0.1:8055).</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Automatic PQR Specimen Forecast Card -->
+                    <div class="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <h3 class="text-xs font-bold text-sky-300 uppercase tracking-wider flex items-center">
+                                <i data-lucide="clipboard-check" class="w-4 h-4 mr-2"></i> Bu pWPS'e Göre Sahada Yapılacak Deneme Kaynağı İçin PQR Tahmin Kartı
+                            </h3>
+                            <span class="text-[10px] text-slate-500 font-mono">Otomatik Standart Motoru</span>
+                        </div>
+                        <div id="pwps-pqr-forecast-content">
+                            <!-- Forecast content populated by JS -->
+                        </div>
+
+                        <!-- Module 1 First Glance 3D Specimen & Coupon Preview -->
+                        <div id="pwps-3d-first-glance-section" class="hidden pt-3 border-t border-slate-800 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-amber-300 flex items-center">
+                                    <i data-lucide="eye" class="w-4 h-4 mr-1.5 text-amber-400"></i> Hızlı Önizleme (First Glance 3D): <span id="pwps-3d-specimen-title" class="ml-1 text-white font-mono"></span>
+                                </span>
+                                <div class="flex items-center space-x-2">
+                                    <button type="button" id="btn-first-glance-full-cad" class="text-sky-400 hover:text-sky-300 text-xs font-semibold px-2 py-0.5 rounded bg-sky-950 hover:bg-sky-900 border border-sky-800 flex items-center transition-colors shadow">
+                                        <i data-lucide="maximize-2" class="w-3 h-3 mr-1"></i> Tam Ekran CAD
+                                    </button>
+                                    <button type="button" id="btn-close-first-glance" class="text-slate-400 hover:text-white text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 transition-colors">Kapat ✕</button>
+                                </div>
+                            </div>
+                            <div id="pwps-3d-footnote-legend" class="hidden text-xs"></div>
+                            <!-- View mode tabs & Controls -->
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 p-1.5 rounded-lg border border-slate-800">
+                                <div class="flex items-center space-x-1">
+                                    <button type="button" id="btn-fg-tab-coupon" class="px-2.5 py-1 rounded text-[11px] font-bold transition-all bg-sky-500/20 text-sky-400 border border-sky-500/30 flex items-center shadow-sm cursor-pointer">
+                                        <i data-lucide="box" class="w-3 h-3 mr-1"></i> 3D Deneme Kuponu & Numune Yerleşimi
+                                    </button>
+                                    <button type="button" id="btn-fg-tab-single" class="px-2.5 py-1 rounded text-[11px] font-bold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-transparent flex items-center cursor-pointer">
+                                        <i data-lucide="scan" class="w-3 h-3 mr-1"></i> Tekil Numune CAD Detayı
+                                    </button>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <div id="pwps-3d-fg-slider-wrap" class="flex items-center space-x-1.5 text-[10px] text-slate-400 font-mono">
+                                        <span>Patlatma:</span>
+                                        <input type="range" id="pwps-3d-fg-explode-slider" min="0" max="100" value="35" class="w-20 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-400">
+                                    </div>
+                                    <span id="pwps-3d-fitting-badge" class="px-2 py-0.5 rounded bg-slate-950 border border-amber-500/40 text-[10px] font-mono text-amber-300">
+                                        Fitting Kuponu
+                                    </span>
+                                </div>
+                            </div>
+                            <!-- Coupon 3D Viewer Wrap -->
+                            <div id="pwps-3d-fg-coupon-wrap" class="relative">
+                                <div id="pwps-3d-first-glance-coupon-container" class="w-full h-[300px] bg-slate-950 rounded-xl overflow-hidden border border-sky-500/30 relative">
+                                    <!-- Three.js Fitting Coupon canvas mounts here -->
+                                </div>
+                            </div>
+                            <!-- Single Specimen CAD Viewer Wrap -->
+                            <div id="pwps-3d-fg-single-wrap" class="hidden relative">
+                                <div id="pwps-3d-first-glance-container" class="w-full h-[300px] bg-slate-950 rounded-xl overflow-hidden border border-amber-500/30 relative">
+                                    <!-- Three.js Single Specimen canvas mounts here -->
+                                </div>
+                            </div>
+                            <p class="text-[10px] text-slate-400 italic">
+                                *Pozisyon & Torç tabanlı kupon görünümü: numuneler gerçek kaynak dikiş hatları (çevresel alın, boyuna dikiş veya branşman çevresi) üzerinde transverse oryantasyonda patlatmalı olarak konumlandırılmıştır.
+                            </p>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ==================== PANE 2: PQR NUMUNE REHBERİ ==================== -->
+        <div id="pane-pqr" class="tab-pane hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Left: PQR Configuration -->
+                <div class="lg:col-span-4 bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                        <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center">
+                            <i data-lucide="file-check" class="w-4 h-4 mr-2 text-indigo-400"></i> PQR Kalifikasyon Konfigürasyonu
+                        </h2>
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">Standart</label>
+                        <select id="pqr-standard" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
+                            <option value="API 1104">API 1104 (22. Baskı - Table 3 / 22)</option>
+                            <option value="ASME Section IX">ASME Section IX (2023 - Table QW-451.1 Kalifikasyonu)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-bold text-sky-400 block mb-1">Uygulama Yöntemi (Method of Application)</label>
+                        <select id="pqr-application-method" class="w-full bg-slate-950 border border-sky-500/50 rounded-lg px-3 py-2 text-xs text-sky-200">
+                            <option value="manual">Manuel (Manual)</option>
+                            <option value="semiautomatic">Yarı-Otomatik (Semiautomatic)</option>
+                            <option value="mechanized">Mekanize (Mechanized)</option>
+                            <option value="automatic">Otomatik (Automatic)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">Tokluk / Kategori & Kaynak Türü</label>
+                        <select id="pqr-category" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
+                            <option value="Category I">Category I: Tokluk Aranmıyor (Hat Kaynağı - Sec. 5/12)</option>
+                            <option value="Category II">Category II: Tokluk Şartı Var (Charpy CVN Setleri Eklenir)</option>
+                            <option value="Annex B">Annex B: Canlı Hat / Hot-Tap (Tablo B.1 / Şekil B.1-B.2)</option>
+                        </select>
+                    </div>
+
+                    <!-- PQR Weld Type (Manufacturing / Repair) -->
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">İmalat / Kaynak Türü (Weld Type)</label>
+                        <select id="pqr-manufacturing-type" class="w-full bg-slate-950 border border-amber-500/40 rounded-lg px-3 py-2 text-xs text-amber-200 font-semibold">
+                            <option value="girth_weld">Boru Hattı Çevresel Alın Kaynağı (Girth Weld)</option>
+                            <option value="plate_butt">Plaka / Basınçlı Kap Alın Kaynağı (Plate Butt - ASME)</option>
+                            <option value="hot_tap">Canlı Hat / Hot-Tap Kaynağı (Annex B)</option>
+                            <option value="repair_weld">Tamir Kaynağı (Repair Weld — API 1104 Sec.10 / ASME)</option>
+                        </select>
+                    </div>
+
+                    <!-- PQR Repair Weld group (API 1104 Section 10) -->
+                    <div id="pqr-repair-group" class="hidden p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/50 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-[11px] font-bold text-emerald-300 block">Tamir Kaynağı Parametreleri</label>
+                            <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 font-mono border border-emerald-800">Tablo 9/10/11</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[10px] text-emerald-200/90 block mb-1">Tamir Tipi</label>
+                                <select id="pqr-repair-type" class="w-full bg-slate-900 border border-emerald-500/60 rounded-lg px-2 py-1.5 text-xs text-emerald-100 font-semibold">
+                                    <option value="full_thickness">Tam Kalınlık</option>
+                                    <option value="internal_partial">İç Kısmi Kalınlık</option>
+                                    <option value="external_partial">Dış Kısmi Kalınlık</option>
+                                    <option value="cover_pass">Kapak Pasosu</option>
+                                    <option value="back_weld">Arka/Kök Kaynağı</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-emerald-200/90 block mb-1">Paso Biçimi</label>
+                                <select id="pqr-repair-beads" class="w-full bg-slate-900 border border-emerald-500/60 rounded-lg px-2 py-1.5 text-xs text-emerald-100 font-semibold">
+                                    <option value="multiple">Çoklu Paso</option>
+                                    <option value="single">Tek Paso</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="pqr-hot-tap-fitting-group" class="hidden p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/50 space-y-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-amber-300 block mb-1">Hot-Tap Fitting Tipi (Annex B Geometrisi)</label>
+                            <select id="pqr-hot-tap-fitting" class="w-full bg-slate-950 border border-amber-500/50 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 font-semibold">
+                                <option value="split_tee">Split-Tee (Tam Saran T-Manşon - Şekil I-1.1-3(a) & I-1.1-4)</option>
+                                <option value="reinforcement_pad">Reinforcement Pad (Dairesel Takviye Pedi - Şekil I-1.1-2(a))</option>
+                                <option value="saddle">Welding Saddle (Takviye Semeri - Şekil I-1.1-2(b))</option>
+                                <option value="full_encirclement_sleeve">Full Encirclement Sleeve (Tip B Basınç Taşıyan Kovan - §851.4)</option>
+                                <option value="reinforcing_sleeve">Reinforcing Sleeve (Tip A Açık Uçlu Takviye Kovanı - §851.4)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-amber-300 block mb-1">Fitting Et Kalınlığı (t<sub>f</sub> mm)</label>
+                            <div class="relative">
+                                <input type="number" id="pqr-fitting-thickness" step="0.1" min="2.0" max="60.0" value="9.5"
+                                       class="w-full bg-slate-950 border border-amber-500/50 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 font-mono font-bold pl-3 pr-10">
+                                <span class="absolute right-2.5 top-1.5 text-[11px] text-amber-400/70 font-semibold pointer-events-none">mm</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="pqr-product-form-group">
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">Kupon Formu (Product Form)</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" id="pqr-btn-pipe" class="py-1.5 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center space-x-1.5 transition-all bg-sky-500/20 border-sky-500 text-sky-200">
+                                <i data-lucide="cylinder" class="w-3.5 h-3.5"></i>
+                                <span>Boru (Pipe)</span>
+                            </button>
+                            <button type="button" id="pqr-btn-plate" class="py-1.5 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center space-x-1.5 transition-all bg-slate-950 border-slate-700 text-slate-400 hover:text-slate-200">
+                                <i data-lucide="square" class="w-3.5 h-3.5"></i>
+                                <span>Plaka (Plate)</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Boru Çapı (NPS)</label>
+                            <select id="pqr-nps-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200">
+                                <!-- Filled by JS -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Schedule</label>
+                            <select id="pqr-sch-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200">
+                                <!-- Filled by JS -->
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] text-slate-500 block mb-0.5">Dış Çap (OD mm)</label>
+                            <input type="number" step="0.1" id="pqr-od" value="219.1" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-500 block mb-0.5">Et Kalınlığı (t mm)</label>
+                            <input type="number" step="0.01" id="pqr-thickness" value="8.18" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 font-mono">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">Ana Malzeme</label>
+                        <select id="pqr-base-metal-1" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
+                            <!-- Filled by JS -->
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Kaynak Prosesi</label>
+                            <select id="pqr-process" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="SMAW">SMAW (Örtülü Elektrot)</option>
+                                <option value="GTAW">GTAW (TIG)</option>
+                                <option value="GMAW">GMAW (MIG/MAG)</option>
+                                <option value="FCAW">FCAW (Özlü Tel)</option>
+                                <option value="SAW">SAW (Tozaltı)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Pozisyon</label>
+                            <select id="pqr-position" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono">
+                                <option value="5G">5G (Boru Sabit Yatay)</option>
+                                <option value="1G">1G (Döner Boru / Düz)</option>
+                                <option value="6G">6G (Boru 45° Sabit)</option>
+                                <option value="2G">2G (Boru Dikey / Yatay Alın)</option>
+                                <option value="3G">3G (Plaka Dikey)</option>
+                                <option value="4G">4G (Plaka Tavan)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">İlerleme Yönü</label>
+                            <select id="pqr-progression" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="vertical_down">Dikey Aşağı (Downhill)</option>
+                                <option value="vertical_up">Dikey Yukarı (Uphill)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Kaynak Ağzı Tipi</label>
+                            <select id="pqr-joint-type" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="Single-V">Single-V (Tek V)</option>
+                                <option value="Compound-V">Compound-V (Birleşik V)</option>
+                                <option value="Single-U">Single-U (U-Ağzı)</option>
+                                <option value="Single-Bevel">Single-Bevel</option>
+                                <option value="Square">Square (Küt)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Sarf Klasifikasyonu</label>
+                            <input type="text" id="pqr-filler" value="E7018" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Sarf Grubu / F-No</label>
+                            <select id="pqr-filler-group" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                                <option value="3">Grup 3 / F-No 4 (Bazik E7018)</option>
+                                <option value="1">Grup 1 / F-No 3 (Selülozik E6010)</option>
+                                <option value="2">Grup 2 / F-No 3 (Selülozik E7010)</option>
+                                <option value="4">Grup 4 / F-No 6 (Masif Tel GMAW)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Isı Girdisi Min (kJ/mm)</label>
+                            <input type="number" step="0.01" id="pqr-hi-min" value="0.95" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-300 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Isı Girdisi Maks (kJ/mm)</label>
+                            <input type="number" step="0.01" id="pqr-hi-max" value="1.25" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-300 font-mono">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Ön Isıtma (°C)</label>
+                            <input type="number" id="pqr-preheat" value="20" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Interpass (°C)</label>
+                            <input type="number" id="pqr-interpass" value="180" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">PWHT</label>
+                            <select id="pqr-pwht" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300">
+                                <option value="false">Yok</option>
+                                <option value="true">Uygulandı</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Nick-Break NDT Substitution Option (Table 3 Footnote b) -->
+                    <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                        <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="pqr-rt-ut-sub" class="rounded bg-slate-900 border-slate-700 text-sky-500 focus:ring-0">
+                            <span>Table 3 Dipnot (b): Section 9 RT/UT İkamesi Yapılsın</span>
+                        </label>
+                        <p class="text-[10px] text-slate-500">
+                            İşaretlenirse tahribatsız test onayına istinaden Nick-Break testleri muaf tutulur.
+                        </p>
+                    </div>
+
+                    <!-- ASME QW-405.3 & QW-402.4 Exception Flags -->
+                    <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+                        <span class="text-[11px] font-bold text-slate-400 block">ASME Kök & Altlık İstisnaları</span>
+                        <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="pqr-backgouged-root" class="rounded bg-slate-900 border-slate-700 text-sky-500 focus:ring-0">
+                            <span>QW-405.3: Kök Arkadan Oyuldu (Backgouged to sound metal)</span>
+                        </label>
+                        <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="pqr-backing-used" class="rounded bg-slate-900 border-slate-700 text-sky-500 focus:ring-0">
+                            <span>QW-402.4 / QW-405.3: Altlık Kullanıldı (Backing used)</span>
+                        </label>
+                        <label class="flex items-center space-x-2 text-xs text-indigo-300 cursor-pointer" id="label-pqr-side-bend-sub">
+                            <input type="checkbox" id="pqr-side-bend-sub" class="rounded bg-slate-900 border-indigo-700 text-indigo-500 focus:ring-0">
+                            <span>QW-451.1 Not 5: Yan Eğme İkamesi (10-19 mm arası 4 Yan Eğme)</span>
+                        </label>
+                    </div>
+
+                    <!-- PQR Actual Test Results Entry & Real-time Verification -->
+                    <div class="p-3 rounded-xl bg-slate-950/90 border border-indigo-500/30 space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                            <span class="text-[11px] font-bold text-indigo-300 flex items-center">
+                                <i data-lucide="test-tube" class="w-3.5 h-3.5 mr-1.5 text-indigo-400"></i> Laboratuvar Test Sonuçları & Doğrulama
+                            </span>
+                            <span id="pqr-test-overall-status" class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">KABUL</span>
+                        </div>
+
+                        <!-- Tensile Specimens (T1 & T2) -->
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-[10px] text-slate-400 font-semibold">
+                                <span>Çekme Testi (Tensile)</span>
+                                <span class="text-slate-500 font-mono">Hedef: SMTS</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <div>
+                                    <label class="text-[9px] text-slate-500 block">T1 Çekme (MPa)</label>
+                                    <input type="number" id="pqr-test-t1-val" value="530" class="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                                </div>
+                                <div>
+                                    <label class="text-[9px] text-slate-500 block">T1 Kopma Yeri</label>
+                                    <select id="pqr-test-t1-loc" class="w-full bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-300">
+                                        <option value="base_metal">Ana Metal (Base)</option>
+                                        <option value="weld">Kaynak Metali (Weld)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <div>
+                                    <label class="text-[9px] text-slate-500 block">T2 Çekme (MPa)</label>
+                                    <input type="number" id="pqr-test-t2-val" value="525" class="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                                </div>
+                                <div>
+                                    <label class="text-[9px] text-slate-500 block">T2 Kopma Yeri</label>
+                                    <select id="pqr-test-t2-loc" class="w-full bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-300">
+                                        <option value="base_metal">Ana Metal (Base)</option>
+                                        <option value="weld">Kaynak Metali (Weld)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bend & Nick-Break -->
+                        <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800/80">
+                            <div>
+                                <label class="text-[9px] text-slate-400 block">Eğme Maks Çatlak (mm)</label>
+                                <input type="number" step="0.1" id="pqr-test-bend-val" value="1.2" class="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                                <span class="text-[8px] text-slate-500 font-mono">Maks: 3.0 mm</span>
+                            </div>
+                            <div id="pqr-test-nick-group">
+                                <label class="text-[9px] text-slate-400 block">Nick-Break Kusur (mm)</label>
+                                <input type="number" step="0.1" id="pqr-test-nick-val" value="0.8" class="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                                <span class="text-[8px] text-slate-500 font-mono">Maks: 1.6 mm</span>
+                            </div>
+                        </div>
+
+                        <!-- Charpy & Hardness (Conditional) -->
+                        <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800/80">
+                            <div>
+                                <label class="text-[9px] text-slate-400 block">Charpy CVN (Joule)</label>
+                                <input type="number" step="1" id="pqr-test-cvn-val" value="45" class="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                                <span class="text-[8px] text-slate-500 font-mono">Min: 27 J (Cat II)</span>
+                            </div>
+                            <div>
+                                <label class="text-[9px] text-slate-400 block">Maks Sertlik (HV10)</label>
+                                <input type="number" step="1" id="pqr-test-hv-val" value="280" class="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                                <span class="text-[8px] text-slate-500 font-mono">Maks: 350 HV (Annex B)</span>
+                            </div>
+                        </div>
+
+                        <!-- Evaluation Button -->
+                        <button type="button" id="btn-eval-pqr-tests" class="w-full py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 hover:text-sky-200 text-xs font-semibold border border-slate-700 flex items-center justify-center space-x-1 transition-colors">
+                            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                            <span>Test Sonuçlarını Doğrula & Değerlendir</span>
+                        </button>
+                        <div id="pqr-test-eval-feedback" class="text-[10px] text-slate-400 font-mono hidden"></div>
+                    </div>
+
+                    <button id="btn-save-pqr" class="w-full py-2.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md shadow-indigo-600/20 flex items-center justify-center space-x-1.5">
+                        <i data-lucide="stamp" class="w-4 h-4"></i>
+                        <span>PQR'ı Tescille ve Arşive Kaydet</span>
+                    </button>
+                </div>
+
+                <!-- Right: 3D Pipe Model & Cutting Layout -->
+                <div class="lg:col-span-8 space-y-6">
+                    
+                    <div class="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 id="pqr-3d-model-title" class="text-sm font-bold text-white flex items-center">
+                                    <i data-lucide="cylinder" class="w-4 h-4 mr-2 text-indigo-400"></i> 3D İnteraktif Kupon Modeli & Kesim Şeması
+                                </h3>
+                                <p id="pqr-3d-model-subtitle" class="text-xs text-slate-400">API 1104 Figür 3 & ASME Section IX QW-463.1 Gerçekçi Patlatmalı Kesim</p>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button type="button" id="btn-toggle-dimensions" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition-all flex items-center shadow-sm">
+                                    <i data-lucide="ruler" class="w-3.5 h-3.5 mr-1.5 text-amber-400"></i>
+                                    <span id="btn-dimensions-text">Ölçüleri Göster</span>
+                                </button>
+                                <button type="button" id="btn-reset-cam" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition-all flex items-center shadow-sm">
+                                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 mr-1.5 text-slate-400"></i>
+                                    <span>Kamera Sıfırla</span>
+                                </button>
+                                <button type="button" id="btn-explode-specimens" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-sky-600/20 transition-all flex items-center">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5 mr-1.5"></i>
+                                    <span>Animasyonlu Patlat</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Explosion Scrub Slider -->
+                        <div class="flex items-center space-x-3 bg-slate-950/80 px-3.5 py-2 rounded-xl border border-slate-800/90 shadow-inner">
+                            <span class="text-xs text-slate-400 font-medium whitespace-nowrap flex items-center">
+                                <i data-lucide="move-3d" class="w-3.5 h-3.5 mr-1.5 text-sky-400"></i> Patlatma Derecesi:
+                            </span>
+                            <input id="slider-explosion" type="range" min="0" max="100" value="0" class="w-full accent-sky-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg">
+                            <span id="slider-explosion-val" class="text-xs font-mono font-bold text-sky-400 w-10 text-right">0%</span>
+                        </div>
+
+                        <!-- Three.js Canvas Container -->
+                        <div id="pipe-3d-container" class="w-full h-[560px] bg-slate-950 rounded-xl overflow-hidden border border-slate-800 relative">
+                            <!-- Three.js canvas mounts here -->
+                            <div id="pqr-seq-legend" class="hidden absolute top-2 left-2 rounded-lg bg-slate-950/85 border border-amber-500/40 backdrop-blur px-2 py-1.5 space-y-1 text-[10px] font-mono pointer-events-none">
+                                <div class="text-amber-300 font-bold text-[9px] uppercase tracking-wider">Fig B.8 Kaynak Sırası (önerilen)</div>
+                                <div class="flex items-center space-x-1.5">
+                                    <span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[10px] font-bold" style="background:#065f46">1</span>
+                                    <span class="text-slate-200">Branşman oluk</span>
+                                </div>
+                                <div class="flex items-center space-x-1.5">
+                                    <span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[10px] font-bold" style="background:#0284c7">2</span>
+                                    <span class="text-slate-200">Semer dış çevre</span>
+                                </div>
+                                <div class="flex items-center space-x-1.5">
+                                    <span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[10px] font-bold" style="background:#b45309">3</span>
+                                    <span class="text-slate-200">Etek üstü–branşman</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Instruction Hint -->
+                        <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+                            <span class="flex items-center"><i data-lucide="mouse-pointer" class="w-3.5 h-3.5 mr-1 text-sky-400"></i> Model üzerine veya listedeki karta tıklayarak 3D CAD inceleme penceresini açabilirsiniz.</span>
+                            <span class="text-slate-500 font-mono text-[10px]">Döndür: Sol Tık + Sürükle | Yakınlaştır: Tekerlek</span>
+                        </div>
+
+                        <!-- Qualified Range Banner -->
+                        <div id="pqr-qualified-ranges-box"></div>
+                    </div>
+
+                    <!-- Specimen Details List -->
+                    <div class="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center">
+                                <i data-lucide="crosshair" class="w-4 h-4 mr-2 text-sky-400"></i> Kesim Lokasyonları ve Numune Kadran Dağılımı
+                            </h4>
+                            <span class="text-[10px] text-sky-400 font-mono">API 1104 Figür 3 & ASME QW-462</span>
+                        </div>
+                        <div id="pqr-specimen-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+                            <!-- Populated by JS -->
+                        </div>
+
+                        <!-- 3D Specimen Shapes Technical Guide -->
+                        <div class="pt-3 border-t border-slate-800/80">
+                            <h5 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center">
+                                <i data-lucide="layers" class="w-3.5 h-3.5 mr-1.5 text-amber-400"></i> Standart Tahribatlı Test Numunesi Geometrisi & Şekil Rehberi
+                            </h5>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-emerald-500/30 space-y-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-emerald-400">Çekme (Tensile)</span>
+                                        <span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono">Fig. 4/5</span>
+                                    </div>
+                                    <p class="text-[10px] text-slate-400"><b>Köpek Kemiği (Dog-Bone):</b> Dikiş merkezde kalacak şekilde daraltılmış kesit. SMTS dayanımını doğrular.</p>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-amber-500/30 space-y-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-amber-400">Kırılma (Nick-Break)</span>
+                                        <span class="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">Fig. 6</span>
+                                    </div>
+                                    <p class="text-[10px] text-slate-400"><b>Çentikli Şerit:</b> Her iki kenardan 1.6 mm testere çentiği açılır. Kırılma yüzeyindeki gözenek ve cüruf incelenir.</p>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-sky-500/30 space-y-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-sky-400">Eğme (Root/Face/Side)</span>
+                                        <span class="text-[9px] px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 font-mono">Fig. 7-9</span>
+                                    </div>
+                                    <p class="text-[10px] text-slate-400"><b>Yuvarlatılmış Kupon:</b> R=1.6 mm köşeler. 180° bükme altında kök ve yan füzyon noksanlıklarını denetler.</p>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-rose-500/30 space-y-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-rose-400">Darbe (Charpy CVN)</span>
+                                        <span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-mono">ASTM E23</span>
+                                    </div>
+                                    <p class="text-[10px] text-slate-400"><b>10x10 mm V-Çentik:</b> Dikiş ve ITAB merkezinde 45° çentik. Düşük sıcaklık tokluk enerjisini (Joule) ölçer.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ==================== PANE 3: BAĞIMSIZ WPS DENETİMİ ==================== -->
+        <div id="pane-audit" class="tab-pane hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Reference PQR Selection -->
+                <div class="lg:col-span-6 bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                        <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center">
+                            <i data-lucide="award" class="w-4 h-4 mr-2 text-emerald-400"></i> Referans Onaylı PQR Seçimi
+                        </h2>
+                        <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">Tescilli Kayıt</span>
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">Proje Filtresi</label>
+                        <select id="audit-project-filter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 font-mono">
+                            <option value="">Tüm Projeler</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1">Referans PQR Seçiniz</label>
+                        <select id="audit-pqr-select" class="w-full bg-slate-950 border border-emerald-500/40 rounded-lg px-3 py-2 text-xs text-slate-100 font-mono">
+                            <!-- Populated from PQR Archive -->
+                        </select>
+                    </div>
+
+                    <div id="audit-pqr-benchmark-card" class="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+                        <!-- Summary of reference PQR values -->
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-slate-950/70 border border-sky-500/30 space-y-2">
+                        <label class="text-[11px] font-bold text-sky-300 block">Kayıtlı pWPS'ten Form Doldur</label>
+                        <div class="flex items-center space-x-2">
+                            <select id="audit-pwps-select" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono">
+                                <option value="">Tescilli pWPS seçiniz…</option>
+                            </select>
+                            <button id="btn-prefill-from-pwps" type="button" class="px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 text-xs font-semibold border border-sky-500/40 transition-all whitespace-nowrap">Doldur</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Proposed Production WPS Input -->
+                <div class="lg:col-span-6 bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                        <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center">
+                            <i data-lucide="file-question" class="w-4 h-4 mr-2 text-sky-400"></i> Teklif Edilen Üretim WPS'i
+                        </h2>
+                        <span class="text-xs px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono">Denetlenecek Doküman</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">WPS No</label>
+                            <input type="text" id="audit-wps-number" value="WPS-PROD-2026-001" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-sky-400 block mb-1">Uygulama Yöntemi</label>
+                            <select id="audit-wps-app-method" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="manual">Manuel (Manual)</option>
+                                <option value="semiautomatic">Yarı-Otomatik (Semiautomatic)</option>
+                                <option value="mechanized">Mekanize (Mechanized)</option>
+                                <option value="automatic">Otomatik (Automatic)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Boru Çapı (NPS)</label>
+                            <select id="audit-wps-nps-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200">
+                                <!-- Populated by JS -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Schedule</label>
+                            <select id="audit-wps-sch-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200">
+                                <!-- Populated by JS -->
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] text-slate-500 block mb-0.5">Boru Dış Çapı (OD mm)</label>
+                            <input type="number" step="0.1" id="audit-wps-od" value="219.1" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-500 block mb-0.5">Et Kalınlığı (t mm)</label>
+                            <input type="number" step="0.01" id="audit-wps-thickness" value="8.18" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 font-mono">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Ana Malzeme</label>
+                            <select id="audit-wps-material" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <!-- Populated by JS -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Kaynak Yöntemi</label>
+                            <select id="audit-wps-process" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="SMAW">SMAW</option>
+                                <option value="GTAW">GTAW</option>
+                                <option value="GMAW">GMAW</option>
+                                <option value="FCAW">FCAW</option>
+                                <option value="SAW">SAW</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Pozisyon</label>
+                            <select id="audit-wps-position" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="5G">5G (Sabit Yatay Eksen)</option>
+                                <option value="1G">1G (Döner / Düz)</option>
+                                <option value="2G">2G (Sabit Düşey Eksen)</option>
+                                <option value="3G">3G (Düşey / Plaka)</option>
+                                <option value="4G">4G (Tavan / Plaka)</option>
+                                <option value="6G">6G (45° Sabit)</option>
+                                <option value="6GR">6GR (45° Kısıtlı Halka / Restricted Ring)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">İlerleme Yönü</label>
+                            <select id="audit-wps-progression" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="vertical_down">Dikey Aşağı (Vertical-Down)</option>
+                                <option value="vertical_up">Dikey Yukarı (Vertical-Up)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Sarf Grubu / F-No</label>
+                            <select id="audit-wps-filler-group" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="3">Grup 3 / F-No 4 (Bazik E7018)</option>
+                                <option value="1">Grup 1 / F-No 3 (Selülozik E6010)</option>
+                                <option value="2">Grup 2 / F-No 3 (Selülozik E7010)</option>
+                                <option value="4">Grup 4 / F-No 6 (Masif Tel GMAW)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Kaynak Ağzı Tipi (Joint Design)</label>
+                            <select id="audit-wps-joint-type" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="Single-V">Single-V (Tek V)</option>
+                                <option value="Compound-V">Compound-V (Birleşik V)</option>
+                                <option value="Single-U">Single-U (U-Ağzı)</option>
+                                <option value="Single-Bevel">Single-Bevel (Tek Yarıklı)</option>
+                                <option value="Square">Square (Küt Ağız)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Sarf Klasifikasyonu</label>
+                            <input type="text" id="audit-wps-filler" value="E7018" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Isı Girdisi (kJ/mm)</label>
+                            <input type="number" step="0.01" id="audit-wps-hi" value="1.10" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Min. Ön Isıtma (°C)</label>
+                            <input type="number" id="audit-wps-preheat" value="20" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">İlerleme Hızı (mm/dk)</label>
+                            <input type="number" id="audit-wps-speed" value="250" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Lineup Clamp (Kelepçe)</label>
+                            <select id="audit-wps-clamp" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                                <option value="internal">İç Kelepçe (Internal)</option>
+                                <option value="external">Dış Kelepçe (External)</option>
+                                <option value="none">Yok (None)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">PWHT (Gerilim Giderme)</label>
+                            <select id="audit-wps-pwht" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                                <option value="false">Uygulanmadı (Hayır)</option>
+                                <option value="true">Uygulandı (Evet)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Additional Optional Process Variables (Gas, Flow, Polarity, Backing) -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Kutuplama (Polarity)</label>
+                            <select id="audit-wps-polarity" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                                <option value="DCEP" selected>DCEP (+)</option>
+                                <option value="DCEN">DCEN (-)</option>
+                                <option value="AC">AC</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Koruyucu Gaz</label>
+                            <input type="text" id="audit-wps-gas" value="" placeholder="örn: Ar+%18CO2 veya Yok" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Gaz Debisi (L/dk)</label>
+                            <input type="number" step="0.5" id="audit-wps-flow" value="" placeholder="örn: 15" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-400 block mb-1">Altlık (Backing)</label>
+                            <select id="audit-wps-backing" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                                <option value="Yok" selected>Yok (Root Pass)</option>
+                                <option value="Metal Altlık">Metal Altlık (Backing Strip)</option>
+                                <option value="Gaz Altlığı">Gaz Altlığı (Purge Gas)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button id="btn-run-audit" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 text-white text-xs font-black transition-all shadow-lg shadow-emerald-600/25 flex items-center justify-center space-x-2">
+                        <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                        <span>WPS UYUMLULUK DENETİMİNİ ÇALIŞTIR</span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Audit Results Section -->
+            <div id="audit-results-container" class="hidden space-y-6 pt-4">
+                
+                <!-- Status Badge Banner -->
+                <div id="audit-status-badge">
+                    <!-- Status Banner -->
+                </div>
+
+                <!-- Referans PQR Belge Bütünlüğü -->
+                <div id="audit-doc-integrity" class="hidden"></div>
+
+                <!-- Actionable Remediation Advisor Section -->
+                <div id="audit-remediations-card" class="hidden bg-slate-900/90 rounded-2xl border border-amber-500/40 p-5 space-y-4 shadow-xl shadow-amber-950/20">
+                    <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+                        <div>
+                            <h3 class="text-sm font-bold text-amber-400 flex items-center">
+                                <i data-lucide="wrench" class="w-4 h-4 mr-2 text-amber-400"></i> Düzeltme & Çözüm Rehberi (Actionable Remediation Advisor)
+                            </h3>
+                            <p class="text-xs text-slate-400">Standarda aykırı parametreler için kök neden analizi, mevzuat çözümleri ve tek tıkla otomatik uyumlama</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span id="remediation-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">0 Düzeltme</span>
+                            <button id="btn-autofix-all" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-md shadow-emerald-600/20 flex items-center space-x-1.5">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                <span>Tümünü Otomatik Uyumla</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="audit-remediations-list" class="space-y-3">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Qualified Range Cards Grid -->
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">PQR Tarafından Nitelendirilen Yasal Kapsama Alanı (Qualified Ranges)</h3>
+                    <div id="audit-qualified-ranges-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                        <!-- Qualified cards populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Detailed Audit Items Table -->
+                <div class="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-white flex items-center">
+                            <i data-lucide="list-checks" class="w-4 h-4 mr-2 text-sky-400"></i> Essential ve Supplementary Variable Denetim Matrisi
+                        </h3>
+                        <button id="btn-download-audit-pdf" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-all shadow-md shadow-sky-600/20 flex items-center space-x-1.5">
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                            <span>Resmi Denetim Raporu PDF</span>
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-800 text-[11px] text-slate-400 uppercase tracking-wider bg-slate-950/60">
+                                    <th class="px-3 py-2.5">Parametre</th>
+                                    <th class="px-3 py-2.5">Referans Kural</th>
+                                    <th class="px-3 py-2.5">Durum</th>
+                                    <th class="px-3 py-2.5">Teknik Değerlendirme</th>
+                                </tr>
+                            </thead>
+                            <tbody id="audit-items-tbody">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- ==================== PANE 4: PQR ARŞİVİ ==================== -->
+        <div id="pane-archive" class="tab-pane hidden space-y-6">
+            <div class="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+                    <div>
+                        <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center">
+                            <i data-lucide="folder-archive" class="w-4 h-4 mr-2 text-sky-400"></i> Onaylı ve Tescilli PQR Arşivi
+                        </h2>
+                        <p class="text-xs text-slate-400">Sistem veritabanında kayıtlı tüm prosedür yeterlilik kayıtları; proje ve test raporu bütünlüğü filtreleri</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-export-pqr-csv" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all flex items-center">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 mr-1.5 text-emerald-400"></i> CSV
+                        </button>
+                        <button id="btn-export-pqr-xlsx" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all flex items-center">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 mr-1.5 text-emerald-400"></i> Excel
+                        </button>
+                        <button id="btn-refresh-archive" class="px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 text-xs font-semibold border border-sky-500/40 transition-all flex items-center">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 mr-1.5"></i> Yenile
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 block mb-1">Proje Filtresi</label>
+                        <select id="archive-project-filter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                            <option value="">Tüm Projeler</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 block mb-1">Tescil Durumu</label>
+                        <select id="archive-status-filter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                            <option value="">Tümü</option>
+                            <option value="REGISTERED">Onaylı (REGISTERED)</option>
+                            <option value="CONDITIONAL">Şartlı (CONDITIONAL)</option>
+                            <option value="CERTIFIED">Tescilli (CERTIFIED)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 block mb-1">Belge Durumu</label>
+                        <select id="archive-doc-status-filter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                            <option value="">Tümü</option>
+                            <option value="TAM">Tam (Tüm Raporlar Mevcut)</option>
+                            <option value="KISMI">Kısmi (Rapor Eksik)</option>
+                            <option value="EKSIK">Rapor Eksik</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-[11px] text-slate-400 uppercase tracking-wider bg-slate-950/60">
+                                <th class="px-3 py-2">PQR No</th>
+                                <th class="px-3 py-2">Proje</th>
+                                <th class="px-3 py-2">pWPS No</th>
+                                <th class="px-3 py-2">Standart</th>
+                                <th class="px-3 py-2">Çap (OD)</th>
+                                <th class="px-3 py-2">Et Kalınlığı</th>
+                                <th class="px-3 py-2">Malzeme</th>
+                                <th class="px-3 py-2">Pozisyon</th>
+                                <th class="px-3 py-2">Durum</th>
+                                <th class="px-3 py-2">Belgeler</th>
+                                <th class="px-3 py-2">Onaylayan</th>
+                                <th class="px-3 py-2 text-right">İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pqr-archive-tbody">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Eksik Rapor Takip Panosu -->
+            <div class="bg-slate-900/90 rounded-2xl border border-amber-500/40 p-5 space-y-3">
+                <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+                    <h3 class="text-sm font-bold text-amber-300 uppercase tracking-wider flex items-center">
+                        <i data-lucide="file-warning" class="w-4 h-4 mr-2"></i> Eksik Rapor Takip Listesi
+                    </h3>
+                    <span id="missing-docs-count" class="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono font-bold">0</span>
+                </div>
+                <div id="missing-docs-list" class="space-y-2">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PANE 5: PROJELER ==================== -->
+        <div id="pane-projects" class="tab-pane hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                <div class="lg:col-span-3 bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                        <div>
+                            <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center">
+                                <i data-lucide="folder-kanban" class="w-4 h-4 mr-2 text-sky-400"></i> Proje Yönetimi
+                            </h2>
+                            <p class="text-xs text-slate-400">Proje bazlı pWPS / PQR / denetim kayıtları, ekip ve doküman yönetimi</p>
+                        </div>
+                        <button id="btn-new-project" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-all flex items-center">
+                            <i data-lucide="plus" class="w-3.5 h-3.5 mr-1.5"></i> Yeni Proje
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-800 text-[11px] text-slate-400 uppercase tracking-wider bg-slate-950/60">
+                                    <th class="px-3 py-2">Kod</th>
+                                    <th class="px-3 py-2">Proje Adı</th>
+                                    <th class="px-3 py-2">Müşteri</th>
+                                    <th class="px-3 py-2">Durum</th>
+                                    <th class="px-3 py-2 text-center">pWPS</th>
+                                    <th class="px-3 py-2 text-center">PQR</th>
+                                    <th class="px-3 py-2 text-center">Denetim</th>
+                                    <th class="px-3 py-2 text-center">Eksik Rapor</th>
+                                    <th class="px-3 py-2 text-right">İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody id="projects-tbody">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-3">
+                    <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center">
+                        <i data-lucide="hard-drive" class="w-4 h-4 mr-2 text-emerald-400"></i> Belge Deposu
+                    </h3>
+                    <div id="storage-usage-box" class="text-xs text-slate-400 font-mono space-y-1">Yükleniyor…</div>
+                    <button id="btn-storage-cleanup" class="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all">
+                        Yetim Dosyaları Temizle
+                    </button>
+                    <p class="text-[10px] text-slate-500">Depolama kökü <span class="font-mono">WPS_UPLOAD_DIR</span> ortam değişkeni ile yapılandırılır. Silinen dosyalar <span class="font-mono">trash/</span> altına taşınır.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PQR TESCİL MODALI ==================== -->
+        <div id="modal-pqr-register" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
+                    <div class="flex items-center space-x-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+                            <i data-lucide="stamp" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold text-white">pWPS + PQR Tescili (Proje Bazlı Kayıt)</h2>
+                            <p class="text-[11px] text-slate-400">Başarılı PQR testleri onaylandığında pWPS ve PQR tek işlemde arşive kaydedilir</p>
+                        </div>
+                    </div>
+                    <button id="btn-close-register-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="p-6 overflow-y-auto space-y-4 text-xs">
+                    <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[10px] font-bold text-slate-400 block mb-1">Proje (opsiyonel)</label>
+                                <select id="reg-project-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                    <option value="">Genel / Proje Dışı</option>
+                                </select>
+                            </div>
+                            <div class="flex items-end">
+                                <button id="reg-new-project-toggle" type="button" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-semibold border border-slate-700 transition-all">
+                                    + Satır İçi Yeni Proje
+                                </button>
+                            </div>
+                        </div>
+                        <div id="reg-new-project-box" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+                            <input type="text" id="reg-new-project-code" placeholder="Proje Kodu (örn. TANAP-2026)" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono">
+                            <input type="text" id="reg-new-project-name" placeholder="Proje Adı" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-400 block mb-1">pWPS Doküman No</label>
+                            <input type="text" id="reg-pwps-no" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-400 block mb-1">PQR Tescil No</label>
+                            <input type="text" id="reg-pqr-no" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono">
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-500">Numaralar proje koduna göre otomatik önerilir; boş bırakılırsa sunucu üretir.</p>
+
+                    <div id="reg-test-summary" class="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-slate-300 space-y-1">
+                        Test sonuçları yükleniyor…
+                    </div>
+
+                    <div id="reg-override-wrapper" class="hidden p-3 rounded-xl bg-rose-950/40 border border-rose-500/50 space-y-2">
+                        <div class="text-rose-300 font-bold text-[11px]">RED (FAIL) alan testler mevcut — gerekçesiz tescil yapılamaz.</div>
+                        <textarea id="reg-override-reason" rows="2" placeholder="Şartlı tescil gerekçesi (zorunlu)" class="w-full bg-slate-900 border border-rose-500/50 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></textarea>
+                    </div>
+
+                    <label class="flex items-start space-x-2 p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/40 cursor-pointer">
+                        <input type="checkbox" id="reg-confirm" class="mt-0.5 rounded bg-slate-900 border-emerald-700 text-emerald-500 focus:ring-0">
+                        <span class="text-emerald-200 text-[11px]">PQR tahribatlı testlerinin ilgili standart kabul kriterlerine göre <b>başarılı olduğunu</b> ve pWPS/PQR bilgilerinin doğruluğunu onaylıyorum.</span>
+                    </label>
+
+                    <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-[10px] font-bold text-slate-400">Test Sonuç Raporları (opsiyonel — daha sonra da eklenebilir)</label>
+                            <span class="text-[10px] text-amber-300">Rapor yüklenmezse arşivde "Rapor Eksik" rozeti görünür</span>
+                        </div>
+                        <input type="file" id="reg-files" multiple class="w-full text-[11px] text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 file:text-xs">
+                        <div id="reg-file-list" class="space-y-1.5"></div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end space-x-2 px-6 py-4 border-t border-slate-800 bg-slate-950/80">
+                    <button id="btn-cancel-register" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all">Vazgeç</button>
+                    <button id="btn-submit-register" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md shadow-indigo-600/20 flex items-center">
+                        <i data-lucide="stamp" class="w-3.5 h-3.5 mr-1.5"></i> Tescille ve Arşive Kaydet
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PQR DETAY / BELGE MODALI ==================== -->
+        <div id="modal-pqr-detail" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
+                    <div>
+                        <h2 id="pqr-detail-title" class="text-sm font-bold text-white font-mono">PQR</h2>
+                        <div id="pqr-detail-badges" class="flex items-center gap-2 mt-1"></div>
+                    </div>
+                    <button id="btn-close-pqr-detail" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div class="p-6 overflow-y-auto space-y-4 text-xs">
+                    <div id="pqr-detail-info" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+                    <div id="pqr-detail-checklist" class="p-3 rounded-xl bg-slate-950 border border-slate-800"></div>
+
+                    <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Test Sonuç Raporları</h3>
+                            <label class="flex items-center space-x-1.5 text-[10px] text-slate-400 cursor-pointer">
+                                <input type="checkbox" id="pqr-detail-show-deleted" class="rounded bg-slate-900 border-slate-700 text-slate-500 focus:ring-0">
+                                <span>Silinenleri göster</span>
+                            </label>
+                        </div>
+                        <div id="pqr-detail-docs" class="space-y-1.5"></div>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                        <h3 class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Yeni Belge Yükle / Revizyon</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input type="file" id="pqr-detail-upload-file" class="sm:col-span-2 text-[11px] text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 file:text-xs">
+                            <select id="pqr-detail-upload-type" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="tensile">Çekme Testi Raporu (Tensile)</option>
+                                <option value="bend">Eğme Testi Raporu (Bend)</option>
+                                <option value="nick_break">Nick-Break Test Raporu</option>
+                                <option value="charpy">Charpy V-Notch (CVN) Raporu</option>
+                                <option value="ctod">CTOD / Kırılma Mekaniği Raporu</option>
+                                <option value="hardness">Sertlik (HV10) Ölçüm Raporu</option>
+                                <option value="ndt">NDT Raporu (RT/UT/MT/PT)</option>
+                                <option value="heat_input">Isı Girdisi / Parametre Kaydı</option>
+                                <option value="lab">Laboratuvar / MTC Belgesi</option>
+                                <option value="other">Diğer</option>
+                            </select>
+                            <input type="text" id="pqr-detail-upload-revision" placeholder="Revizyon (örn. R1)" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                            <input type="text" id="pqr-detail-upload-notes" placeholder="Not (opsiyonel)" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                            <select id="pqr-detail-upload-replaces" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                                <option value="">Revizyon kaynağı yok</option>
+                            </select>
+                        </div>
+                        <button id="btn-pqr-doc-upload" class="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-all">Belgeyi Yükle</button>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between px-6 py-4 border-t border-slate-800 bg-slate-950/80">
+                    <button id="btn-audit-this-pqr" class="px-4 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold border border-emerald-500/40 transition-all">Bu PQR'ı Modül 3'te Denetle</button>
+                    <div class="flex items-center space-x-2">
+                        <a id="pqr-detail-pdf-link" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all">PQR PDF</a>
+                        <button id="btn-close-pqr-detail-footer" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all">Kapat</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PROJE OLUŞTURMA MODALI ==================== -->
+        <div id="modal-project-create" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
+                    <h2 class="text-sm font-bold text-white">Yeni Proje</h2>
+                    <button id="btn-close-project-create" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+                <div class="p-6 space-y-3 text-xs">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="text-[10px] font-bold text-slate-400 block mb-1">Proje Kodu *</label><input id="proj-code" type="text" placeholder="TANAP-2026" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono"></div>
+                        <div><label class="text-[10px] font-bold text-slate-400 block mb-1">Durum</label><select id="proj-status" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"><option value="ACTIVE">Aktif</option><option value="ON_HOLD">Beklemede</option><option value="CLOSED">Kapalı</option></select></div>
+                    </div>
+                    <div><label class="text-[10px] font-bold text-slate-400 block mb-1">Proje Adı *</label><input id="proj-name" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="text-[10px] font-bold text-slate-400 block mb-1">Müşteri</label><input id="proj-client" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></div>
+                        <div><label class="text-[10px] font-bold text-slate-400 block mb-1">Sözleşme No</label><input id="proj-contract" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="text-[10px] font-bold text-slate-400 block mb-1">Lokasyon</label><input id="proj-location" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></div>
+                        <div><label class="text-[10px] font-bold text-slate-400 block mb-1">Başlangıç</label><input id="proj-start" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></div>
+                    </div>
+                    <div><label class="text-[10px] font-bold text-slate-400 block mb-1">Açıklama</label><textarea id="proj-description" rows="2" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></textarea></div>
+                </div>
+                <div class="flex items-center justify-end space-x-2 px-6 py-4 border-t border-slate-800 bg-slate-950/80">
+                    <button id="btn-cancel-project-create" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all">Vazgeç</button>
+                    <button id="btn-create-project" class="px-5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-all">Projeyi Oluştur</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PROJE DETAY MODALI ==================== -->
+        <div id="modal-project-detail" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
+                    <div>
+                        <h2 id="project-detail-title" class="text-sm font-bold text-white font-mono">Proje</h2>
+                        <div id="project-detail-badges" class="flex items-center gap-2 mt-1"></div>
+                    </div>
+                    <button id="btn-close-project-detail" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+                <div class="px-6 pt-3 flex items-center space-x-2 border-b border-slate-800 bg-slate-950/40">
+                    <button data-project-tab="overview" class="project-tab-btn px-3 py-2 text-xs font-bold text-sky-400 border-b-2 border-sky-500">Özet</button>
+                    <button data-project-tab="pwps" class="project-tab-btn px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">pWPS</button>
+                    <button data-project-tab="pqr" class="project-tab-btn px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">PQR</button>
+                    <button data-project-tab="audits" class="project-tab-btn px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">Denetimler</button>
+                    <button data-project-tab="members" class="project-tab-btn px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">Ekip</button>
+                    <button data-project-tab="documents" class="project-tab-btn px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">Dokümanlar</button>
+                </div>
+                <div id="project-detail-body" class="p-6 overflow-y-auto space-y-4 text-xs flex-1"></div>
+                <div class="flex items-center justify-between px-6 py-4 border-t border-slate-800 bg-slate-950/80">
+                    <button id="btn-delete-project" class="px-4 py-2 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-semibold border border-rose-500/40 transition-all">Projeyi Sil</button>
+                    <button id="btn-close-project-detail-footer" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all">Kapat</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gap Analysis Modal -->
+        <div id="modal-gap-analysis" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
+                    <div class="flex items-center space-x-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+                            <i data-lucide="scale" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold text-white">Standart WPS / pWPS Form Karşılaştırma & Eksiklik Analizi</h2>
+                            <p class="text-[11px] text-slate-400">Kullanıcı Girdileri ve Akıllı Motor Verilerinin API 1104 / ASME QW-482 Gereklilikleri ile Karşılaştırılması</p>
+                        </div>
+                    </div>
+                    <button id="btn-close-gap-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="p-6 overflow-y-auto space-y-4 text-xs">
+                    <!-- Standard Selector & Summary Badge -->
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800">
+                        <div>
+                            <span class="text-slate-400 block text-[11px]">Değerlendirilen Standart:</span>
+                            <span id="gap-modal-current-standard" class="font-bold text-sky-400 text-sm">API 1104 (22. Baskı) Section 5.2 Form</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-slate-400 block text-[11px]">Form Bütünlük Skoru:</span>
+                            <span id="gap-analysis-score-badge" class="px-2.5 py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold font-mono text-xs">
+                                %100 EKSİKSİZ & UYUMLU
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Comparison Table -->
+                    <div class="overflow-x-auto border border-slate-800 rounded-xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-950/80 border-b border-slate-800 text-[10px] uppercase font-mono text-slate-400">
+                                    <th class="px-3 py-2">Standart Maddesi & Alan Adı</th>
+                                    <th class="px-3 py-2">Veri Kaynağı</th>
+                                    <th class="px-3 py-2">Sistemdeki Değer</th>
+                                    <th class="px-3 py-2">Standart Form Zorunluluğu</th>
+                                    <th class="px-3 py-2 text-center">Durum</th>
+                                </tr>
+                            </thead>
+                            <tbody id="gap-analysis-tbody" class="divide-y divide-slate-800 font-mono text-[11px]">
+                                <!-- Dynamically populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Engineering Recommendations -->
+                    <div class="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 text-slate-300 space-y-1.5">
+                        <h4 class="font-bold text-indigo-300 flex items-center text-xs">
+                            <i data-lucide="info" class="w-4 h-4 mr-1.5 text-indigo-400"></i> Mühendislik Değerlendirmesi & Rapor Şablonu Bildirimi:
+                        </h4>
+                        <p class="text-[11px] leading-relaxed text-slate-300">
+                            "PDF İndir" butonuna basıldığında, seçilen standarda bağlı olarak iki resmi şablondan biri otomatik devreye girer:
+                            <b>API 1104</b> seçilmişse Madde 5.2 / 12'ye ait 17 zorunlu değişkeni içeren boru hattı WPS formatı; 
+                            <b>ASME Section IX</b> seçilmişse QW-402'den QW-410'a kadar tüm alt maddeleri ve resmi sertifikasyon metnini barındıran <b>Form QW-482</b> formatında resmi PDF üretilir.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="px-6 py-3 border-t border-slate-800 bg-slate-950/80 flex justify-end">
+                    <button id="btn-close-gap-modal-bottom" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-colors">
+                        Kapat
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Strategy Info Modal -->
+        <div id="modal-strategy-info" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-sky-800/50 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
+                    <div class="flex items-center space-x-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-sky-400 text-lg">ℹ️</div>
+                        <div>
+                            <h2 id="strategy-info-title" class="text-sm font-bold text-white">Senaryo Bilgi Kartı</h2>
+                            <p id="strategy-info-subtitle" class="text-[11px] text-sky-400 font-mono">—</p>
+                        </div>
+                    </div>
+                    <button id="btn-close-strategy-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div id="strategy-info-body" class="p-6 overflow-y-auto space-y-3 text-xs">
+                    <!-- JS ile doldurulur: 4 başlık (kullanım yeri, gerekçe, ilerleme, kod refs) -->
+                </div>
+                <div class="px-6 py-3 border-t border-slate-800 bg-slate-950/80 flex justify-end">
+                    <button id="btn-close-strategy-modal-bottom" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-colors">
+                        Kapat
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 2D / 3D GÖRSEL TAM EKRAN MODAL ==================== -->
+        <div id="visual-fullscreen-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-6xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/90">
+                    <div class="flex items-center space-x-3">
+                        <div class="p-2 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                            <i data-lucide="maximize-2" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 id="visual-modal-title" class="text-base font-bold text-white">Görsel İnceleme</h3>
+                            <p id="visual-modal-subtitle" class="text-xs text-sky-400 font-mono">Tam ekran önizleme</p>
+                        </div>
+                    </div>
+                    <button id="btn-close-visual-modal" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div class="p-4 sm:p-6 overflow-auto flex-1">
+                    <div id="visual-modal-2d-wrap" class="hidden">
+                        <div id="visual-modal-2d-container" class="w-full min-h-[60vh] bg-slate-950/80 rounded-xl p-3 border border-slate-800 flex items-center justify-center"></div>
+                    </div>
+                    <div id="visual-modal-3d-wrap" class="hidden">
+                        <div id="visual-modal-3d-slot" class="w-full h-[68vh] min-h-[420px] bg-slate-950/90 rounded-xl border border-slate-800 overflow-hidden relative flex items-center justify-center"></div>
+                        <p class="text-[11px] text-slate-500 mt-2 font-mono">Sürükle: döndür | Tekerlek: yakınlaştır | Kapatınca sahne karta geri taşınır.</p>
+                    </div>
+                </div>
+                <div class="px-6 py-3 border-t border-slate-800 bg-slate-950/80 flex justify-end">
+                    <button id="btn-close-visual-modal-bottom" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-colors">
+                        Kapat
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== SINGLE SPECIMEN 3D CAD INSPECTOR MODAL ==================== -->
+        <div id="specimen-3d-detail-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                <!-- Modal Header -->
+                <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/90">
+                    <div class="flex items-center space-x-3">
+                        <div id="modal-sp-icon-box" class="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            <i data-lucide="box" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 id="modal-sp-title" class="text-base font-bold text-white flex items-center">
+                                Numune CAD İnceleme
+                            </h3>
+                            <p id="modal-sp-subtitle" class="text-xs text-sky-400 font-mono">
+                                Standart Referansı & Detaylar
+                            </p>
+                        </div>
+                    </div>
+                    <button id="btn-close-sp-modal" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Sub-Navigation Tabs: 3D Specimen vs Coupon Extraction Layout -->
+                <div class="px-6 pt-3 pb-0 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <button type="button" id="btn-modal-tab-single" 
+                                onclick="switchModal3DView('single')"
+                                class="px-3.5 py-1.5 rounded-t-lg text-xs font-bold transition-all bg-slate-900 text-sky-400 border-t border-x border-slate-800 border-b-0 shadow-sm flex items-center">
+                            <i data-lucide="box" class="w-3.5 h-3.5 mr-1.5 text-sky-400"></i>
+                            1. Numune 3D Şekli & Ölçüleri
+                        </button>
+                        <button type="button" id="btn-modal-tab-coupon" 
+                                onclick="switchModal3DView('coupon')"
+                                class="px-3.5 py-1.5 rounded-t-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 border-t border-x border-transparent flex items-center">
+                            <i data-lucide="disc" class="w-3.5 h-3.5 mr-1.5 text-indigo-400"></i>
+                            2. Kupon Üzerindeki Alınma Bölgeleri (3D)
+                        </button>
+                    </div>
+                    <span id="modal-sp-summary-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-sky-950/80 text-sky-300 border border-sky-800/60">
+                        <!-- e.g. 4 Adet Numune -->
+                    </span>
+                </div>
+
+                <!-- Modal Body: 3D Canvas (Left) + Engineering Specs (Right) -->
+                <div class="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-6">
+                    <!-- 3D Canvas Container -->
+                    <div class="md:col-span-7 flex flex-col space-y-2">
+                        
+                        <!-- VIEW 1: Single Specimen CAD 3D -->
+                        <div id="modal-single-specimen-view" class="flex flex-col space-y-2">
+                            <div id="specimen-detail-canvas-container" class="w-full h-[360px] bg-slate-950 rounded-xl border border-slate-800 overflow-hidden relative shadow-inner">
+                                <!-- Three.js Single Specimen Canvas -->
+                            </div>
+                            <div class="flex items-center justify-between text-[11px] text-slate-500 px-1 font-mono">
+                                <span><i data-lucide="rotate-cw" class="w-3.5 h-3.5 inline mr-1 text-slate-400"></i>Döndürme: Sol Tık + Sürükle</span>
+                                <span><i data-lucide="zoom-in" class="w-3.5 h-3.5 inline mr-1 text-slate-400"></i>Yakınlaştırma: Tekerlek</span>
+                            </div>
+                        </div>
+
+                        <!-- VIEW 2: Full Pipe / Plate Coupon Extraction 3D -->
+                        <div id="modal-coupon-specimen-view" class="hidden flex flex-col space-y-2">
+                            <div id="modal-coupon-canvas-container" class="w-full h-[360px] bg-slate-950 rounded-xl border border-slate-800 overflow-hidden relative shadow-inner">
+                                <!-- Three.js Pipe/Plate Coupon Canvas -->
+                            </div>
+                            <div class="flex items-center justify-between bg-slate-950/90 px-3 py-2 rounded-xl border border-slate-800 text-xs text-slate-300 font-mono">
+                                <div class="flex items-center space-x-2">
+                                    <button type="button" id="modal-coupon-explode-btn" 
+                                            onclick="toggleModalCouponExplode()"
+                                            class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 border border-sky-500/40 text-[11px] font-bold flex items-center">
+                                        <i data-lucide="sparkles" class="w-3 h-3 mr-1 text-sky-400"></i> Patlatma
+                                    </button>
+                                    <span class="text-[10px] text-slate-400">Ayrılma:</span>
+                                    <input type="range" id="modal-coupon-explode-slider" min="0" max="100" value="35" 
+                                           oninput="setModalCouponExplodeProgress(this.value)"
+                                           class="w-28 accent-sky-400 cursor-pointer">
+                                </div>
+                                <span id="modal-coupon-form-badge" class="text-[10px] px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-sky-400 font-bold">
+                                    Boru Kuponu
+                                </span>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Engineering Specifications & Extraction Locations (Right) -->
+                    <div class="md:col-span-5 flex flex-col space-y-3">
+                        <!-- CAD Dimensions Card -->
+                        <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+                            <span class="text-[10px] font-bold text-sky-400 uppercase tracking-wider block font-mono">Standart CAD Boyutları (mm)</span>
+                            <div id="modal-sp-dimensions" class="space-y-1 text-xs font-mono text-slate-200">
+                                <!-- Dimensions filled by JS -->
+                            </div>
+                        </div>
+
+                        <!-- Extraction Locations on Coupon Card -->
+                        <div class="p-3 rounded-xl bg-indigo-950/30 border border-indigo-500/30 text-[11px] text-indigo-300 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold flex items-center text-indigo-300">
+                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 mr-1 text-indigo-400"></i> Alındığı Bölgeler & Kadranlar:
+                                </span>
+                                <span class="text-[9px] text-indigo-400/80 font-mono">3D Konumlar</span>
+                            </div>
+                            <div id="modal-sp-locations-list" class="space-y-1.5">
+                                <!-- Clickable extraction location pills populated by JS -->
+                            </div>
+                        </div>
+
+                        <!-- Purpose Card -->
+                        <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+                            <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider block font-mono">Test Amacı & Kapsamı</span>
+                            <p id="modal-sp-purpose" class="text-xs text-slate-300 leading-relaxed">
+                                <!-- Purpose filled by JS -->
+                            </p>
+                        </div>
+
+                        <!-- Acceptance Criteria Card -->
+                        <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+                            <span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider block font-mono">Standart Kabul Kriteri</span>
+                            <p id="modal-sp-acceptance" class="text-xs text-slate-300 leading-relaxed">
+                                <!-- Acceptance criteria filled by JS -->
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="px-6 py-3 border-t border-slate-800 bg-slate-950/90 flex justify-end">
+                    <button id="btn-close-sp-modal-bottom" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-colors">
+                        Kapat
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ==================== PANE: WPQ KAYNAKÇI KALİFİKASYONU ==================== -->
+    <div id="pane-wpq" class="tab-pane hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-4 bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center">
+                    <i data-lucide="user-check" class="w-4 h-4 mr-2 text-sky-400"></i> WPQ Test Kuponu (QW-300 / API Sec.6)
+                </h2>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-1">Kaynakçı ID</label>
+                        <input id="wpq-welder-id" type="text" value="W-001" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-1">Ad Soyad</label>
+                        <input id="wpq-welder-name" type="text" value="A. Yılmaz" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-1">Standart</label>
+                        <select id="wpq-standard" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                            <option value="ASME Section IX">ASME Section IX</option>
+                            <option value="API 1104">API 1104</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-1">Proses</label>
+                        <select id="wpq-process" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                            <option value="SMAW">SMAW</option>
+                            <option value="GTAW">GTAW</option>
+                            <option value="GMAW">GMAW</option>
+                            <option value="FCAW">FCAW</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-1">Pozisyon</label>
+                        <select id="wpq-position" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                            <option value="1G">1G</option><option value="2G">2G</option>
+                            <option value="5G">5G</option><option value="6G" selected>6G</option><option value="6GR">6GR</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-1">İlerleme</label>
+                        <select id="wpq-progression" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                            <option value="vertical_down">Dikey Aşağı</option>
+                            <option value="vertical_up">Dikey Yukarı</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-1">Kupon Kalınlığı (mm)</label>
+                        <input id="wpq-coupon-t" type="number" step="0.1" value="10.0" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-1">Kupon OD (mm)</label>
+                        <input id="wpq-coupon-od" type="number" step="0.1" value="219.1" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
+                    </div>
+                </div>
+                <div class="flex space-x-2">
+                    <button id="btn-wpq-eval" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold border border-slate-700">Değerlendir</button>
+                    <button id="btn-wpq-save" class="flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Kaydet</button>
+                </div>
+                <div id="wpq-result" class="text-[11px] text-slate-300 font-mono bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 hidden"></div>
+            </div>
+            <div class="lg:col-span-8 bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
+                <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center">
+                    <i data-lucide="list-checks" class="w-4 h-4 mr-2 text-emerald-400"></i> Kalifiye Kaynakçılar
+                </h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-[11px] text-slate-400 uppercase tracking-wider bg-slate-950/60">
+                                <th class="px-3 py-2">Kaynakçı</th>
+                                <th class="px-3 py-2">Standart</th>
+                                <th class="px-3 py-2">Proses</th>
+                                <th class="px-3 py-2">Test Poz.</th>
+                                <th class="px-3 py-2">Kalifiye Pozisyonlar</th>
+                                <th class="px-3 py-2">t Aralığı (mm)</th>
+                                <th class="px-3 py-2">OD Min (mm)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="wpq-tbody">
+                            <tr><td colspan="7" class="px-3 py-4 text-center text-xs text-slate-500">Yükleniyor…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 border-t border-slate-800 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+            WeldEngine AI Platformu © 2026 — API 1104 (22nd Edition) & ASME Section VIII / IX (2023) Standartlarına Göre Geliştirilmiştir.
+        </div>
+    </footer>
+
+    <!-- Application Controller Script -->
+    <script src="/static/js/joint_simulator.js?v=4.9"></script>
+    <script src="/static/js/heat_gauge.js?v=3.4"></script>
+    <script src="/static/js/position_3d.js?v=4.0"></script>
+    <script src="/static/js/pipe_3d.js?v=3.8"></script>
+    <script src="/static/js/pqr_forecast_3d.js?v=1.0"></script>
+    <script src="/static/js/app.js?v=3.8"></script>
+    <script>
+        // Initialize Lucide Icons on start
+        if (window.lucide) {
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>

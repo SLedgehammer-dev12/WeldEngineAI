@@ -1,0 +1,17 @@
+# WeldEngineAI / WPS Platform — Python bağımlılıkları (sabitlenmiş sürümler)
+# Not: Sürümler çalışan ortamdan alınmıştır; yükseltmeden önce testleri çalıştırın
+#      (python3 -m pytest tests/ -q).
+
+fastapi==0.141.1
+starlette==1.0.0
+uvicorn==0.47.0
+pydantic==2.13.4
+python-multipart==0.0.28
+
+# PDF ve Excel çıktıları
+reportlab==4.5.1
+openpyxl==3.1.5
+
+# Veritabanı migrasyonları
+SQLAlchemy==2.0.54
+alembic==1.20.0

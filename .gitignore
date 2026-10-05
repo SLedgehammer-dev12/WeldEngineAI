@@ -1,0 +1,40 @@
+# Lisanslı standart dokümanları (~40 MB) — GitHub'a yüklenmez, yerel tutulur
+/API_1104_22nd-2021.pdf
+/ASME B31.8 2025.pdf
+/ASME BPVC 2023 Section II part D (metric).pdf
+/ASME BPVC 2023 Section IX .pdf
+
+# Canlı/üretilen veriler
+backend/wps_platform.db
+backend/wps_platform.db-*
+uploads/
+*.db
+*.sqlite3
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Test ve araç artıkları
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Ortam sırları ve yerel ayarlar
+.env
+.env.*
+
+# IDE / Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db

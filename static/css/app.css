@@ -1,0 +1,231 @@
+/* Industrial Welding Engineering Stylesheet */
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+body {
+  font-family: var(--font-sans);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.05);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.3);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.5);
+}
+
+/* =========================================================================
+   HIGH-CONTRAST LIGHT MODE (ATÖLYE / WORKSHOP) CSS OVERRIDES
+   Ensures complete visual transformation on light mode toggle
+   ========================================================================= */
+html.theme-workshop,
+html.theme-workshop body {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html.theme-workshop header {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.theme-workshop header h1 {
+  color: #0f172a !important;
+}
+
+html.theme-workshop [class*="bg-slate-950"] {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+html.theme-workshop [class*="bg-slate-900"] {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05) !important;
+}
+
+html.theme-workshop [class*="bg-slate-850"] {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+html.theme-workshop [class*="bg-slate-800"] {
+  background-color: #e2e8f0 !important;
+  color: #1e293b !important;
+}
+
+html.theme-workshop [class*="border-slate-800"],
+html.theme-workshop [class*="border-slate-700"] {
+  border-color: #cbd5e1 !important;
+}
+
+html.theme-workshop [class*="text-slate-100"],
+html.theme-workshop [class*="text-slate-200"],
+html.theme-workshop [class*="text-white"]:not(.bg-sky-600):not(.bg-indigo-600):not(.bg-emerald-600) {
+  color: #0f172a !important;
+}
+
+html.theme-workshop [class*="text-slate-300"],
+html.theme-workshop [class*="text-slate-400"] {
+  color: #334155 !important;
+}
+
+html.theme-workshop [class*="text-slate-500"] {
+  color: #64748b !important;
+}
+
+html.theme-workshop input,
+html.theme-workshop select,
+html.theme-workshop textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #94a3b8 !important;
+}
+
+html.theme-workshop input:focus,
+html.theme-workshop select:focus,
+html.theme-workshop textarea:focus {
+  border-color: #0284c7 !important;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2) !important;
+}
+
+html.theme-workshop thead tr {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.theme-workshop thead th {
+  color: #475569 !important;
+}
+
+html.theme-workshop tbody tr {
+  border-color: #e2e8f0 !important;
+}
+
+html.theme-workshop tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
+html.theme-workshop footer {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Badges and colored cards in Workshop (Light) Mode */
+html.theme-workshop [class*="bg-sky-950"] {
+  background-color: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #7dd3fc !important;
+}
+
+html.theme-workshop [class*="bg-amber-950"] {
+  background-color: #fef3c7 !important;
+  color: #b45309 !important;
+  border-color: #fcd34d !important;
+}
+
+html.theme-workshop [class*="bg-emerald-950"] {
+  background-color: #d1fae5 !important;
+  color: #047857 !important;
+  border-color: #6ee7b7 !important;
+}
+
+html.theme-workshop [class*="bg-rose-950"] {
+  background-color: #ffe4e6 !important;
+  color: #be123c !important;
+  border-color: #fda4af !important;
+}
+
+/* High contrast accent text in Workshop Mode */
+html.theme-workshop .text-sky-400,
+html.theme-workshop .text-sky-300 {
+  color: #0284c7 !important;
+}
+
+html.theme-workshop .text-amber-400,
+html.theme-workshop .text-amber-300 {
+  color: #b45309 !important;
+}
+
+html.theme-workshop .text-emerald-400,
+html.theme-workshop .text-emerald-300 {
+  color: #047857 !important;
+}
+
+html.theme-workshop .text-rose-400,
+html.theme-workshop .text-rose-300 {
+  color: #be123c !important;
+}
+
+/* Pass table active row highlight */
+html.theme-workshop tr[class*="bg-sky-950"] {
+  background-color: #f0f9ff !important;
+  border-left-color: #0284c7 !important;
+}
+
+/* 2D Joint simulator drafting contrast in light mode */
+html.theme-workshop #joint-simulator-svg-container,
+html.theme-workshop #visual-modal-2d-container {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.theme-workshop #joint-simulator-svg-container svg text[fill="#38bdf8"],
+html.theme-workshop #visual-modal-2d-container svg text[fill="#38bdf8"] {
+  fill: #0369a1 !important;
+}
+
+html.theme-workshop #joint-simulator-svg-container svg polygon[fill="#38bdf8"],
+html.theme-workshop #visual-modal-2d-container svg polygon[fill="#38bdf8"] {
+  fill: #0284c7 !important;
+}
+
+html.theme-workshop #joint-simulator-svg-container svg text[fill="#f59e0b"],
+html.theme-workshop #visual-modal-2d-container svg text[fill="#f59e0b"] {
+  fill: #b45309 !important;
+}
+
+html.theme-workshop #joint-simulator-svg-container svg text[fill="#10b981"],
+html.theme-workshop #visual-modal-2d-container svg text[fill="#10b981"] {
+  fill: #047857 !important;
+}
+
+/* 3D canvas viewport containers in light mode */
+html.theme-workshop #pwps-3d-first-glance-coupon-container,
+html.theme-workshop #pwps-3d-first-glance-container,
+html.theme-workshop #position-3d-container,
+html.theme-workshop #visual-modal-3d-slot {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Glow effects for welding states */
+.glow-cyan {
+  box-shadow: 0 0 15px rgba(56, 189, 248, 0.25);
+}
+
+.glow-amber {
+  box-shadow: 0 0 15px rgba(245, 158, 11, 0.25);
+}
+
+.glow-emerald {
+  box-shadow: 0 0 15px rgba(16, 185, 129, 0.25);
+}

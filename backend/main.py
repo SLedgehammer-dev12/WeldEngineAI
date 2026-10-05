@@ -1,0 +1,186 @@
+"""
+Main FastAPI Server Application
+Welding Engineering Intelligent pWPS, PQR Specimen Guide and Independent WPS Audit Platform
+"""
+
+import os
+from pathlib import Path
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+
+from backend.database.db import init_db, get_db_connection
+from backend.database.migrate import run_migrations
+from backend.routes.materials import router as materials_router
+from backend.routes.pwps import router as pwps_router
+from backend.routes.pqr import router as pqr_router
+from backend.routes.audit import router as audit_router
+from backend.routes.ndt import router as ndt_router
+from backend.routes.wpq import router as wpq_router
+from backend.routes.projects import router as projects_router
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    run_migrations()
+    init_db()
+    seed_demo_records()
+    yield
+
+app = FastAPI(
+    title="Kaynak Mühendisliği Akıllı pWPS, PQR ve WPS Denetim Platformu",
+    description="API 1104 (22. Baskı) & ASME Section VIII / IX (2023) Kapsamında Akıllı Kaynak Koordinasyon Platformu",
+    version="2.0.0",
+    lifespan=lifespan
+)
+
+# CORS — uretimde CORS_ALLOWED_ORIGINS env ile kisitlanir (or. "https://wps.sirket.com,https://erp.sirket.com")
+def _cors_origins():
+    raw = os.environ.get("CORS_ALLOWED_ORIGINS", "").strip()
+    if raw:
+        return [o.strip() for o in raw.split(",") if o.strip()]
+    if os.environ.get("WPS_ENV", "development").lower().startswith("prod"):
+        return []  # uretimde explicit origin zorunlu; bos liste = tumu kapali (dokumana bakin)
+    # Gelistirmede wildcard yerine yalniz yerel arayuz origin'leri (drive-by riskini azaltir).
+    return ["http://127.0.0.1:8055", "http://localhost:8055"]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins(),
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Opsiyonel API anahtari: WPS_API_KEY set edilirse tum /api/* istekleri X-API-Key ister.
+# Varsayilan olarak kapali (geriye donuk uyumluluk); uretimde mutlaka set edilmelidir.
+API_KEY = os.environ.get("WPS_API_KEY", "").strip()
+
+@app.middleware("http")
+async def _api_key_guard(request: Request, call_next):
+    if API_KEY and request.url.path.startswith("/api/"):
+        if request.headers.get("X-API-Key") != API_KEY:
+            return JSONResponse(status_code=401, content={"detail": "Geçersiz veya eksik API anahtarı."})
+    return await call_next(request)
+
+# Include API Routers
+app.include_router(materials_router)
+app.include_router(pwps_router)
+app.include_router(pqr_router)
+app.include_router(audit_router)
+app.include_router(ndt_router)
+app.include_router(wpq_router)
+app.include_router(projects_router)
+
+# Static files path
+BASE_DIR = Path(__file__).resolve().parent.parent
+STATIC_DIR = BASE_DIR / "static"
+
+if not STATIC_DIR.exists():
+    STATIC_DIR.mkdir(parents=True, exist_ok=True)
+
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+def seed_demo_records():
+    # Yalnizca bos DB'de calisir; mevcut kayitlar varsa yazma yapilmaz (restart yukunu onler).
+    if os.environ.get("WPS_SEED_DEMO", "1") == "0":
+        return
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT COUNT(*) FROM pqr_records")
+    count = cursor.fetchone()[0]
+    if count == 0:
+        # Create a certified reference PQR for testing & audit demonstrations
+        cursor.execute("""
+        INSERT INTO pqr_records (
+            pqr_number, standard, manufacturing_type, application_method, category,
+            pipe_od_mm, wall_thickness_mm, base_metal_1, welding_process, position,
+            progression, filler_metal_data, heat_input_min, heat_input_max,
+            max_interpass_c, min_preheat_c, pwht_applied, pwht_notes,
+            test_results_data, qualified_range_data, certified_by, certified_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            "PQR-API-2026-01",
+            "API 1104",
+            "Girth Weld (Mainline)",
+            "manual",
+            "Category I",
+            219.1,  # 8" pipe
+            8.18,   # Sch 40
+            "X52",
+            "SMAW",
+            "5G",
+            "vertical_down",
+            '{"class": "E6010 / E7010-P1", "group": 2, "root": "E6010", "fill": "E7010-P1"}',
+            0.95,
+            1.25,
+            180.0,
+            20.0,
+            0,
+            "PWHT Uygulanmadı",
+            '{"tensile": [{"id": "T1", "result": 540, "location": "Base Metal", "status": "PASS"}, {"id": "T2", "result": 535, "location": "Base Metal", "status": "PASS"}], "nick_break": "All Sound", "bend": "4 Specimens Acceptable"}',
+            '{"thickness": "3.9 mm - 16.36 mm", "diameter": "Tüm Çaplar (All Diameters)", "base_metal": "Nominal SMYS <= X52", "filler_metal": "Grup 1 ve Grup 2 (E6010 / E7010-P1)", "position": "Fixed (5G) qualifies Roll (1G); diameter is non-essential in Section 5"}',
+            "M. Yılmaz (IWE/EWE #TR-4912)",
+            "2026-08-15"
+        ))
+        
+        # Also an ASME certified PQR
+        cursor.execute("""
+        INSERT INTO pqr_records (
+            pqr_number, standard, manufacturing_type, application_method, category,
+            pipe_od_mm, wall_thickness_mm, base_metal_1, welding_process, position,
+            progression, filler_metal_data, heat_input_min, heat_input_max,
+            max_interpass_c, min_preheat_c, pwht_applied, pwht_notes,
+            test_results_data, qualified_range_data, certified_by, certified_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            "PQR-ASME-2026-02",
+            "ASME Section IX",
+            "Pressure Vessel (Sec VIII Div 1)",
+            "manual",
+            "Standard (No Toughness)",
+            168.3,
+            10.97,  # Sch 80
+            "SA-516 Gr. 70",
+            "SMAW",
+            "6G",
+            "vertical_up",
+            '{"class": "E7018", "f_no": 4, "a_no": 1}',
+            1.10,
+            1.45,
+            200.0,
+            50.0,
+            0,
+            "N/A",
+            '{"tensile": "2 specimens > 485 MPa", "bend": "4 Side Bends No Cracks"}',
+            '{"thickness": "5.0 mm - 21.94 mm", "diameter": "All Diameters", "base_metal": "P-No 1 Gr 1 & Gr 2", "position": "All Positions"}',
+            "K. Demir (IWE #TR-3381)",
+            "2026-07-20"
+        ))
+        conn.commit()
+    else:
+        # Mevcut DB'ye dokunma: demo kayitlar kullanici verisi olabilir; zorunlu UPDATE yapilmaz.
+        # Gerekirse WPS_SEED_DEMO=force ile asagidaki kanonik guncelleme manuel uygulanabilir.
+        if os.environ.get("WPS_SEED_DEMO") == "force":
+            cursor.execute("""
+            UPDATE pqr_records
+            SET filler_metal_data = '{"class": "E6010 / E7010-P1", "group": 2, "root": "E6010", "fill": "E7010-P1"}',
+                progression = 'vertical_down',
+                position = '5G'
+            WHERE pqr_number = 'PQR-API-2026-01'
+            """)
+            cursor.execute("UPDATE pqr_records SET position = '6G' WHERE pqr_number = 'PQR-ASME-2026-02'")
+            conn.commit()
+    conn.close()
+
+@app.get("/", response_class=FileResponse)
+def get_root():
+    index_path = STATIC_DIR / "index.html"
+    if index_path.exists():
+        return FileResponse(index_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+    return HTMLResponse("<h1>Welding Platform API is running. UI is loading...</h1>")
+
+@app.get("/health")
+def health_check():
+    return {"status": "healthy", "version": "2.0.0", "standards": ["API 1104 22nd Ed", "ASME Sec IX 2023"]}
