@@ -5566,32 +5566,62 @@ async function downloadAuditReportPDF() {
 
 // Navigation & Theme
 function setupTabNavigation() {
-    const tabs = document.querySelectorAll(".nav-tab");
-    tabs.forEach(tab => {
-        tab.addEventListener("click", () => {
-            tabs.forEach(t => {
-                t.classList.remove("border-sky-500", "text-sky-400", "bg-sky-500/10");
-                t.classList.add("border-transparent", "text-slate-400");
-            });
-            tab.classList.remove("border-transparent", "text-slate-400");
-            tab.classList.add("border-sky-500", "text-sky-400", "bg-sky-500/10");
+    const tabs = Array.from(document.querySelectorAll(".nav-tab"));
 
-            const targetId = tab.getAttribute("data-target");
-            document.querySelectorAll(".tab-pane").forEach(pane => pane.classList.add("hidden"));
-            const activePane = document.getElementById(targetId);
-            if (activePane) activePane.classList.remove("hidden");
+    const activateTab = (tab) => {
+        tabs.forEach(t => {
+            t.classList.remove("border-sky-500", "text-sky-400", "bg-sky-500/10");
+            t.classList.add("border-transparent", "text-slate-400");
+            t.setAttribute("aria-selected", "false");
+            t.setAttribute("tabindex", "-1");
+        });
+        tab.classList.remove("border-transparent", "text-slate-400");
+        tab.classList.add("border-sky-500", "text-sky-400", "bg-sky-500/10");
+        tab.setAttribute("aria-selected", "true");
+        tab.setAttribute("tabindex", "0");
 
-            if (targetId === "pane-pqr" && pipe3D) {
-                // Ensure 3D viewport is triggered to render and resized properly
-                setTimeout(() => {
-                    pipe3D.resize();
-                    triggerPQRPlanCalculation();
-                }, 50);
-            }
-            if (targetId === "pane-pwps" && pos3D) {
-                setTimeout(() => pos3D.resize(), 50);
+        const targetId = tab.getAttribute("data-target");
+        document.querySelectorAll(".tab-pane").forEach(pane => pane.classList.add("hidden"));
+        const activePane = document.getElementById(targetId);
+        if (activePane) activePane.classList.remove("hidden");
+
+        if (targetId === "pane-pqr" && pipe3D) {
+            // Ensure 3D viewport is triggered to render and resized properly
+            setTimeout(() => {
+                pipe3D.resize();
+                triggerPQRPlanCalculation();
+            }, 50);
+        }
+        if (targetId === "pane-pwps" && pos3D) {
+            setTimeout(() => pos3D.resize(), 50);
+        }
+    };
+
+    tabs.forEach((tab, idx) => {
+        tab.setAttribute("tabindex", idx === 0 ? "0" : "-1");
+        tab.addEventListener("click", () => activateTab(tab));
+        // Roving-tabindex keyboard navigation (ARIA tabs pattern)
+        tab.addEventListener("keydown", (e) => {
+            let target = null;
+            if (e.key === "ArrowRight") target = tabs[(idx + 1) % tabs.length];
+            else if (e.key === "ArrowLeft") target = tabs[(idx - 1 + tabs.length) % tabs.length];
+            else if (e.key === "Home") target = tabs[0];
+            else if (e.key === "End") target = tabs[tabs.length - 1];
+            if (target) {
+                e.preventDefault();
+                target.focus();
+                activateTab(target);
             }
         });
+    });
+
+    // Escape closes the topmost visible dialog (a11y)
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        const openModal = document.querySelector('[role="dialog"]:not(.hidden)');
+        if (!openModal) return;
+        const closeBtn = openModal.querySelector('button[id^="btn-close-"]');
+        if (closeBtn) closeBtn.click();
     });
 }
 

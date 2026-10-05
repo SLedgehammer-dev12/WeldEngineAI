@@ -73,30 +73,30 @@
 
         <!-- Main Tab Navigation -->
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-800/80">
-            <nav class="flex space-x-2 overflow-x-auto py-2">
-                <button data-target="pane-pwps" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-sky-500 text-sky-400 bg-sky-500/10 flex items-center space-x-2 whitespace-nowrap transition-all">
+            <nav class="flex space-x-2 overflow-x-auto py-2" role="tablist" aria-label="Ana modüller">
+                <button id="tab-pane-pwps" role="tab" aria-controls="pane-pwps" aria-selected="true" data-target="pane-pwps" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-sky-500 text-sky-400 bg-sky-500/10 flex items-center space-x-2 whitespace-nowrap transition-all">
                     <i data-lucide="file-edit" class="w-4 h-4"></i>
                     <span>MODÜL 1: Akıllı pWPS Oluşturucu</span>
                 </button>
-                <button data-target="pane-pqr" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
+                <button id="tab-pane-pqr" role="tab" aria-controls="pane-pqr" aria-selected="false" data-target="pane-pqr" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
                     <i data-lucide="box" class="w-4 h-4"></i>
                     <span>MODÜL 2: PQR 3D Numune & Test Rehberi</span>
                 </button>
-                <button data-target="pane-audit" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
+                <button id="tab-pane-audit" role="tab" aria-controls="pane-audit" aria-selected="false" data-target="pane-audit" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
                     <i data-lucide="shield-check" class="w-4 h-4"></i>
                     <span>MODÜL 3: Bağımsız WPS Denetim Motoru</span>
                 </button>
-                <button data-target="pane-projects" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
+                <button id="tab-pane-projects" role="tab" aria-controls="pane-projects" aria-selected="false" data-target="pane-projects" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
                     <i data-lucide="folder-kanban" class="w-4 h-4"></i>
                     <span>Projeler</span>
                     <span id="nav-projects-badge" class="hidden text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono font-bold">0</span>
                 </button>
-                <button data-target="pane-archive" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
+                <button id="tab-pane-archive" role="tab" aria-controls="pane-archive" aria-selected="false" data-target="pane-archive" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
                     <i data-lucide="database" class="w-4 h-4"></i>
                     <span>Onaylı PQR Arşivi</span>
                     <span id="nav-missing-docs-badge" class="hidden text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono font-bold">0</span>
                 </button>
-                <button data-target="pane-wpq" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
+                <button id="tab-pane-wpq" role="tab" aria-controls="pane-wpq" aria-selected="false" data-target="pane-wpq" class="nav-tab px-4 py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-2 whitespace-nowrap transition-all">
                     <i data-lucide="user-check" class="w-4 h-4"></i>
                     <span>Kaynakçı Kalifikasyonu (WPQ)</span>
                 </button>
@@ -108,7 +108,7 @@
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
 
         <!-- ==================== PANE 1: pWPS OLUŞTURUCU ==================== -->
-        <div id="pane-pwps" class="tab-pane space-y-6">
+        <div id="pane-pwps" role="tabpanel" aria-labelledby="tab-pane-pwps" class="tab-pane space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 
                 <!-- Left Column: Parameters Input -->
@@ -118,7 +118,7 @@
                             <i data-lucide="sliders" class="w-4 h-4 mr-2 text-sky-400"></i> Prosedür Parametreleri
                         </h2>
                         <div class="flex items-center space-x-2">
-                            <span id="pwps-autosave-indicator" class="hidden text-[10px] text-slate-500 font-mono transition-opacity"></span>
+                            <span id="pwps-autosave-indicator" role="status" aria-live="polite" class="hidden text-[10px] text-slate-500 font-mono transition-opacity"></span>
                             <span class="text-[10px] text-slate-500 font-mono">Dinamik Dropdown</span>
                         </div>
                     </div>
@@ -966,7 +966,7 @@
         </div>
 
         <!-- ==================== PANE 2: PQR NUMUNE REHBERİ ==================== -->
-        <div id="pane-pqr" class="tab-pane hidden space-y-6">
+        <div id="pane-pqr" role="tabpanel" aria-labelledby="tab-pane-pqr" class="tab-pane hidden space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 
                 <!-- Left: PQR Configuration -->
@@ -1434,7 +1434,7 @@
         </div>
 
         <!-- ==================== PANE 3: BAĞIMSIZ WPS DENETİMİ ==================== -->
-        <div id="pane-audit" class="tab-pane hidden space-y-6">
+        <div id="pane-audit" role="tabpanel" aria-labelledby="tab-pane-audit" class="tab-pane hidden space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 
                 <!-- Reference PQR Selection -->
@@ -1737,7 +1737,7 @@
         </div>
 
         <!-- ==================== PANE 4: PQR ARŞİVİ ==================== -->
-        <div id="pane-archive" class="tab-pane hidden space-y-6">
+        <div id="pane-archive" role="tabpanel" aria-labelledby="tab-pane-archive" class="tab-pane hidden space-y-6">
             <div class="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
                     <div>
@@ -1833,7 +1833,7 @@
         </div>
 
         <!-- ==================== PANE 5: PROJELER ==================== -->
-        <div id="pane-projects" class="tab-pane hidden space-y-6">
+        <div id="pane-projects" role="tabpanel" aria-labelledby="tab-pane-projects" class="tab-pane hidden space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
                 <div class="lg:col-span-3 bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-800">
@@ -1882,7 +1882,7 @@
         </div>
 
         <!-- ==================== PQR TESCİL MODALI ==================== -->
-        <div id="modal-pqr-register" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div id="modal-pqr-register" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
             <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
                 <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
                     <div class="flex items-center space-x-2.5">
@@ -1894,7 +1894,7 @@
                             <p class="text-[11px] text-slate-400">Başarılı PQR testleri onaylandığında pWPS ve PQR tek işlemde arşive kaydedilir</p>
                         </div>
                     </div>
-                    <button id="btn-close-register-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                    <button id="btn-close-register-modal" aria-label="Kapat" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
@@ -1966,14 +1966,14 @@
         </div>
 
         <!-- ==================== PQR DETAY / BELGE MODALI ==================== -->
-        <div id="modal-pqr-detail" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div id="modal-pqr-detail" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
             <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
                 <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
                     <div>
                         <h2 id="pqr-detail-title" class="text-sm font-bold text-white font-mono">PQR</h2>
                         <div id="pqr-detail-badges" class="flex items-center gap-2 mt-1"></div>
                     </div>
-                    <button id="btn-close-pqr-detail" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                    <button id="btn-close-pqr-detail" aria-label="Kapat" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
@@ -2028,11 +2028,11 @@
         </div>
 
         <!-- ==================== PROJE OLUŞTURMA MODALI ==================== -->
-        <div id="modal-project-create" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div id="modal-project-create" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
             <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
                 <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
                     <h2 class="text-sm font-bold text-white">Yeni Proje</h2>
-                    <button id="btn-close-project-create" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    <button id="btn-close-project-create" aria-label="Kapat" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
                 </div>
                 <div class="p-6 space-y-3 text-xs">
                     <div class="grid grid-cols-2 gap-2">
@@ -2058,14 +2058,14 @@
         </div>
 
         <!-- ==================== PROJE DETAY MODALI ==================== -->
-        <div id="modal-project-detail" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div id="modal-project-detail" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
             <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
                 <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
                     <div>
                         <h2 id="project-detail-title" class="text-sm font-bold text-white font-mono">Proje</h2>
                         <div id="project-detail-badges" class="flex items-center gap-2 mt-1"></div>
                     </div>
-                    <button id="btn-close-project-detail" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    <button id="btn-close-project-detail" aria-label="Kapat" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
                 </div>
                 <div class="px-6 pt-3 flex items-center space-x-2 border-b border-slate-800 bg-slate-950/40">
                     <button data-project-tab="overview" class="project-tab-btn px-3 py-2 text-xs font-bold text-sky-400 border-b-2 border-sky-500">Özet</button>
@@ -2084,7 +2084,7 @@
         </div>
 
         <!-- Gap Analysis Modal -->
-        <div id="modal-gap-analysis" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div id="modal-gap-analysis" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
             <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
                 <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
                     <div class="flex items-center space-x-2.5">
@@ -2096,7 +2096,7 @@
                             <p class="text-[11px] text-slate-400">Kullanıcı Girdileri ve Akıllı Motor Verilerinin API 1104 / ASME QW-482 Gereklilikleri ile Karşılaştırılması</p>
                         </div>
                     </div>
-                    <button id="btn-close-gap-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                    <button id="btn-close-gap-modal" aria-label="Kapat" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
@@ -2156,7 +2156,7 @@
         </div>
 
         <!-- Strategy Info Modal -->
-        <div id="modal-strategy-info" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div id="modal-strategy-info" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
             <div class="bg-slate-900 border border-sky-800/50 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
                 <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
                     <div class="flex items-center space-x-2.5">
@@ -2166,7 +2166,7 @@
                             <p id="strategy-info-subtitle" class="text-[11px] text-sky-400 font-mono">—</p>
                         </div>
                     </div>
-                    <button id="btn-close-strategy-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                    <button id="btn-close-strategy-modal" aria-label="Kapat" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
@@ -2182,7 +2182,7 @@
         </div>
 
         <!-- ==================== 2D / 3D GÖRSEL TAM EKRAN MODAL ==================== -->
-        <div id="visual-fullscreen-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div id="visual-fullscreen-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
             <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-6xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
                 <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/90">
                     <div class="flex items-center space-x-3">
@@ -2194,7 +2194,7 @@
                             <p id="visual-modal-subtitle" class="text-xs text-sky-400 font-mono">Tam ekran önizleme</p>
                         </div>
                     </div>
-                    <button id="btn-close-visual-modal" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                    <button id="btn-close-visual-modal" aria-label="Kapat" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
@@ -2351,7 +2351,7 @@
         </div>
 
         <!-- ==================== PANE: WPQ KAYNAKÇI KALİFİKASYONU ==================== -->
-        <div id="pane-wpq" class="tab-pane hidden space-y-6">
+        <div id="pane-wpq" role="tabpanel" aria-labelledby="tab-pane-wpq" class="tab-pane hidden space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div class="lg:col-span-4 bg-slate-900/90 rounded-2xl border border-slate-800 p-5 space-y-4">
                 <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center">
