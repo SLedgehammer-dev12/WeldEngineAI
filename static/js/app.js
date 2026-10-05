@@ -153,7 +153,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Setup Event Listeners
     setupTabNavigation();
     setupThemeToggle();
-    setupPWPSFormEvents();
+    // setupPWPSFormEvents(); // REPLACED by modular PWPSForm (static/js/pwps/pwps.js)
     setupChemistryPanel();
     setupPQRFormEvents();
     setupAuditEvents();
