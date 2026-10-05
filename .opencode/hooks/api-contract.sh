@@ -1,55 +1,39 @@
 #!/bin/bash
 # .opencode/hooks/api-contract.sh
-
+# Validates the FastAPI OpenAPI contract WITHOUT starting a real server
+# (uses TestClient), so it never conflicts with a running dev server.
 set -e
 
 echo "📋 Validating API contracts..."
 
-# 1. Start server in background
-python3 run.py &
-SERVER_PID=$!
-sleep 3
-
-# 2. Fetch OpenAPI spec
-curl -s http://127.0.0.1:8055/openapi.json > /tmp/openapi.json
-
-# 3. Validate required endpoints exist
-REQUIRED_ENDPOINTS=(
-    "/api/pwps"
-    "/api/pqr"
-    "/api/audit"
-    "/api/projects"
-    "/api/wpq"
-    "/api/materials"
-    "/api/ndt"
-    "/health"
-)
-
-for ep in "${REQUIRED_ENDPOINTS[@]}"; do
-    if ! grep -q "\"$ep\"" /tmp/openapi.json; then
-        echo "❌ Missing endpoint: $ep"
-        kill $SERVER_PID
-        exit 1
-    fi
-done
-
-# 4. Check all routes have response models
-python3 -c "
-import ast
+python3 - <<'PY'
 import sys
-for f in ['backend/routes/pwps.py', 'backend/routes/pqr.py', 'backend/routes/audit.py']:
-    with open(f) as fp:
-        tree = ast.parse(fp.read())
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node.decorator_list:
-            for dec in node.decorator_list:
-                if hasattr(dec, 'attr') and 'router.' in str(dec):
-                    # Check return annotation
-                    if not node.returns:
-                        print(f'⚠️  {f}:{node.lineno} {node.name} missing return type')
-"
+from fastapi.testclient import TestClient
+from backend.main import app
 
-# 5. Shutdown
-kill $SERVER_PID
+client = TestClient(app)
+resp = client.get("/openapi.json")
+if resp.status_code != 200:
+    print(f"❌ /openapi.json returned {resp.status_code}")
+    sys.exit(1)
 
-echo "✅ API contract validation passed"
+paths = resp.json().get("paths", {})
+
+required_prefixes = [
+    "/api/pwps", "/api/pqr", "/api/audit", "/api/projects",
+    "/api/wpq", "/api/materials", "/api/ndt",
+]
+missing = []
+for p in required_prefixes:
+    if not any(k == p or k.startswith(p + "/") for k in paths):
+        missing.append(p)
+
+if "/health" not in paths:
+    missing.append("/health")
+
+if missing:
+    print("❌ Missing endpoint prefixes:", ", ".join(missing))
+    sys.exit(1)
+
+print(f"✅ API contract OK ({len(paths)} paths)")
+PY

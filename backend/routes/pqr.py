@@ -985,7 +985,7 @@ def delete_pqr_document(
 # ---------------------------------------------------------------------------
 
 def _filtered_pqr_rows(conn, project_id=None, status=None, doc_status=None,
-                      limit: Optional[int] = None, offset: int = 0):
+                      limit: Optional[int] = None, offset: int = 0, q: Optional[str] = None):
     sql = """
         SELECT p.*, pr.project_code AS project_code, pr.project_name AS project_name,
                w.doc_number AS pwps_number
@@ -1001,6 +1001,18 @@ def _filtered_pqr_rows(conn, project_id=None, status=None, doc_status=None,
     if status:
         sql += " AND p.status = ?"
         params.append(status.upper())
+    if q and q.strip():
+        like = f"%{q.strip().lower()}%"
+        sql += (
+            " AND (LOWER(p.pqr_number) LIKE ? OR LOWER(p.base_metal_1) LIKE ?"
+            " OR LOWER(COALESCE(p.base_metal_2, '')) LIKE ? OR LOWER(p.standard) LIKE ?"
+            " OR LOWER(p.welding_process) LIKE ? OR LOWER(p.position) LIKE ?"
+            " OR LOWER(COALESCE(p.certified_by, '')) LIKE ?"
+            " OR LOWER(COALESCE(pr.project_code, '')) LIKE ?"
+            " OR LOWER(COALESCE(pr.project_name, '')) LIKE ?"
+            " OR LOWER(COALESCE(w.doc_number, '')) LIKE ?)"
+        )
+        params.extend([like] * 10)
     sql += " ORDER BY p.id DESC"
     if limit is not None:
         sql += " LIMIT ? OFFSET ?"
@@ -1024,12 +1036,13 @@ def export_pqrs(
     project_id: Optional[int] = None,
     status: Optional[str] = None,
     doc_status: Optional[str] = None,
+    q: Optional[str] = None,
     fmt: str = "csv",
 ):
     """Filtrelenmiş PQR arşivini CSV veya Excel (xlsx) olarak indirir."""
     conn = get_db_connection()
     try:
-        rows = _filtered_pqr_rows(conn, project_id=project_id, status=status, doc_status=doc_status)
+        rows = _filtered_pqr_rows(conn, project_id=project_id, status=status, doc_status=doc_status, q=q)
         columns = [
             ("pqr_number", "PQR No"),
             ("project_code", "Proje Kodu"),

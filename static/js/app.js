@@ -29,7 +29,7 @@ const state = {
     selectedAuditResult: null,
     theme: 'dark',
     projects: [],
-    archiveFilters: { projectId: "", status: "", docStatus: "" },
+    archiveFilters: { projectId: "", status: "", docStatus: "", search: "" },
     currentPQRDetail: null,
     currentPQRDetailDocs: [],
     projectDetail: null,
@@ -4960,10 +4960,19 @@ async function loadPQRArchive() {
 
 function filteredPQRList() {
     const f = state.archiveFilters || {};
+    const q = (f.search || "").trim().toLowerCase();
     return (state.pqrList || []).filter(p => {
         if (f.projectId && String(p.project_id || "") !== String(f.projectId)) return false;
         if (f.status && p.status !== f.status) return false;
         if (f.docStatus && p.doc_status !== f.docStatus) return false;
+        if (q) {
+            const haystack = [
+                p.pqr_number, p.project_code, p.project_name, p.pwps_number,
+                p.base_metal_1, p.base_metal_2, p.standard, p.welding_process,
+                p.position, p.certified_by, p.category,
+            ].filter(Boolean).join(" ").toLowerCase();
+            if (!haystack.includes(q)) return false;
+        }
         return true;
     });
 }
@@ -5039,6 +5048,7 @@ function exportPQRArchive(fmt) {
     if (f.projectId) params.set("project_id", f.projectId);
     if (f.status) params.set("status", f.status);
     if (f.docStatus) params.set("doc_status", f.docStatus);
+    if (f.search && f.search.trim()) params.set("q", f.search.trim());
     window.open(`/api/pqr/export?${params.toString()}`, "_blank");
 }
 
@@ -6467,13 +6477,20 @@ function setupArchiveEvents() {
         state.archiveFilters = {
             projectId: document.getElementById("archive-project-filter")?.value || "",
             status: document.getElementById("archive-status-filter")?.value || "",
-            docStatus: document.getElementById("archive-doc-status-filter")?.value || ""
+            docStatus: document.getElementById("archive-doc-status-filter")?.value || "",
+            search: document.getElementById("archive-search")?.value || ""
         };
         renderPQRArchiveTable();
     };
     document.getElementById("archive-project-filter")?.addEventListener("change", applyFilters);
     document.getElementById("archive-status-filter")?.addEventListener("change", applyFilters);
     document.getElementById("archive-doc-status-filter")?.addEventListener("change", applyFilters);
+    // Debounced client-side search across the loaded archive (no extra fetch)
+    let _searchTimer = null;
+    document.getElementById("archive-search")?.addEventListener("input", () => {
+        clearTimeout(_searchTimer);
+        _searchTimer = setTimeout(applyFilters, 180);
+    });
     document.getElementById("btn-refresh-archive")?.addEventListener("click", loadPQRArchive);
     document.getElementById("btn-export-pqr-csv")?.addEventListener("click", () => exportPQRArchive("csv"));
     document.getElementById("btn-export-pqr-xlsx")?.addEventListener("click", () => exportPQRArchive("xlsx"));

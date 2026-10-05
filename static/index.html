@@ -1759,7 +1759,14 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 block mb-1">Ara (PQR No / Proje / pWPS / Malzeme)</label>
+                        <div class="relative">
+                            <i data-lucide="search" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"></i>
+                            <input id="archive-search" type="text" autocomplete="off" placeholder="Örn. PQR-API, X52, TST40C701…" class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-200 focus:border-sky-500" />
+                        </div>
+                    </div>
                     <div>
                         <label class="text-[10px] font-bold text-slate-400 block mb-1">Proje Filtresi</label>
                         <select id="archive-project-filter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
