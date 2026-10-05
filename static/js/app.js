@@ -2111,7 +2111,7 @@ function renderPassTable(passes) {
                           (f.commercial_brands && f.commercial_brands[passBrand]) ||
                           f.classification;
             const isSel = (f.classification === p.filler_metal) ? 'selected' : '';
-            return `<option value="${f.classification}" ${isSel}>${f.classification} (${mName})</option>`;
+            return `<option value="${SecurityUtils.escapeAttr(f.classification)}" ${isSel}>${SecurityUtils.escapeHtml(f.classification)} (${SecurityUtils.escapeHtml(mName)})</option>`;
         }).join("");
 
         if (!hasCurrentFiller && p.filler_metal) {
@@ -2128,12 +2128,12 @@ function renderPassTable(passes) {
             return `<option value="${d}" ${isSel}>Ø ${d} mm</option>`;
         }).join("");
         if (!hasCurrentDia && p.diameter_mm) {
-            diaOptionsHtml = `<option value="${p.diameter_mm}" selected>Ø ${p.diameter_mm} mm</option>` + diaOptionsHtml;
+            diaOptionsHtml = `<option value="${SecurityUtils.escapeAttr(p.diameter_mm)}" selected>Ø ${SecurityUtils.escapeHtml(p.diameter_mm)} mm</option>` + diaOptionsHtml;
         }
 
         // Brand options
         const brandOptionsHtml = brands.map(b => `
-            <option value="${b}" ${b === passBrand ? 'selected' : ''}>${b}</option>
+            <option value="${SecurityUtils.escapeAttr(b)}" ${b === passBrand ? 'selected' : ''}>${SecurityUtils.escapeHtml(b)}</option>
         `).join("");
 
         // Active highlight
@@ -2171,7 +2171,7 @@ function renderPassTable(passes) {
                     <span class="text-[10px] text-slate-500 font-mono">mm</span>
                 </div>
             </td>
-            <td class="px-2 py-2 text-xs text-slate-300 font-mono">${p.process}</td>
+            <td class="px-2 py-2 text-xs text-slate-300 font-mono">${SecurityUtils.escapeHtml(p.process)}</td>
             <td class="px-2 py-2 pass-progression-cell" ${progCellDisplay}>
                 <select class="px-2 py-1 bg-slate-900 border border-slate-700 rounded text-xs text-sky-300 font-semibold focus:ring-1 focus:ring-sky-500 cursor-pointer"
                         onclick="event.stopPropagation()"
@@ -2193,8 +2193,8 @@ function renderPassTable(passes) {
                         onchange="updatePassElectrode(${idx}, this.value)" title="Bu paso için elektrot ve ticari model seçimi">
                     ${fillerOptionsHtml}
                 </select>
-                <div class="text-[9px] text-amber-400/90 font-mono mt-0.5 truncate" title="${p.selected_model || ''}">
-                    ${p.selected_model ? '★ ' + p.selected_model : ''}
+                <div class="text-[9px] text-amber-400/90 font-mono mt-0.5 truncate" title="${SecurityUtils.escapeAttr(p.selected_model || '')}">
+                    ${p.selected_model ? '★ ' + SecurityUtils.escapeHtml(p.selected_model) : ''}
                 </div>
             </td>
             <td class="px-2 py-2">
@@ -2204,7 +2204,7 @@ function renderPassTable(passes) {
                     ${diaOptionsHtml}
                 </select>
             </td>
-            <td class="px-2 py-2 text-xs text-slate-300 font-mono">${p.polarity}</td>
+            <td class="px-2 py-2 text-xs text-slate-300 font-mono">${SecurityUtils.escapeHtml(p.polarity)}</td>
             <td class="px-2 py-2">
                 <input type="number" value="${p.amperage}" min="${p.min_amps || 20}" max="${p.max_amps || 400}" 
                        class="w-18 px-1.5 py-1 bg-slate-900 border border-slate-700 rounded text-xs font-mono text-emerald-400 focus:ring-1 focus:ring-sky-500"
@@ -2239,7 +2239,7 @@ function renderPassTable(passes) {
                     ? `<span class="text-[10px] text-slate-500 italic">Zorunlu</span>`
                     : `<button type="button" onclick="event.stopPropagation(); deletePassByIndex(${idx})" 
                                class="p-1 px-1.5 rounded hover:bg-rose-950 text-slate-500 hover:text-rose-400 border border-transparent hover:border-rose-800 transition-colors"
-                               title="${p.pass_name} satırını sil/çıkar">
+                               title="${SecurityUtils.escapeAttr(p.pass_name)} satırını sil/çıkar">
                            <i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i>
                        </button>`}
             </td>
