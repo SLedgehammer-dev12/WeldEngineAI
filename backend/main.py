@@ -62,7 +62,15 @@ async def _api_key_guard(request: Request, call_next):
     if API_KEY and request.url.path.startswith("/api/"):
         if request.headers.get("X-API-Key") != API_KEY:
             return JSONResponse(status_code=401, content={"detail": "Geçersiz veya eksik API anahtarı."})
-    return await call_next(request)
+    response = await call_next(request)
+    # Güvenlik başlıkları (frame-ancestors meta'da yok sayıldığı için HTTP header ile verilir)
+    try:
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+    except (AttributeError, TypeError):
+        pass
+    return response
 
 # Include API Routers
 app.include_router(materials_router)

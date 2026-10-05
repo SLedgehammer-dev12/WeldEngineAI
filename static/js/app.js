@@ -4,11 +4,15 @@
  * and Independent WPS Compliance Audit Engine (Modül 3).
  */
 
-// SecurityUtils shim - ensures escapeHtml is available even if the ES module
-// (/static/js/utils/security.js) loads after this classic script. The module
-// unconditionally overwrites window.SecurityUtils once loaded.
+// SecurityUtils - centralized XSS escaping helpers used throughout the app.
+// Provides escapeHtml() for safe innerHTML interpolation of untrusted values.
 window.SecurityUtils = window.SecurityUtils || {
     escapeHtml: function (value) {
+        return String(value ?? "")
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    },
+    escapeAttr: function (value) {
         return String(value ?? "")
             .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -164,7 +168,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Setup Event Listeners
     setupTabNavigation();
     setupThemeToggle();
-    // setupPWPSFormEvents(); // REPLACED by modular PWPSForm (static/js/pwps/pwps.js)
+    setupPWPSFormEvents();
     setupChemistryPanel();
     setupPQRFormEvents();
     setupAuditEvents();
@@ -5529,101 +5533,34 @@ async function downloadAuditReportPDF() {
 }
 
 // Navigation & Theme
-let _previousTab = null;
-
 function setupTabNavigation() {
     const tabs = document.querySelectorAll(".nav-tab");
     tabs.forEach(tab => {
-        tab.addEventListener("click", async () => {
-            const targetId = tab.getAttribute("data-target");
-            
-            // Handle 3D resource cleanup when leaving 3D tabs
-            if (_previousTab && _previousTab !== targetId) {
-                await dispose3DResources(_previousTab);
-            }
-            
+        tab.addEventListener("click", () => {
             tabs.forEach(t => {
                 t.classList.remove("border-sky-500", "text-sky-400", "bg-sky-500/10");
                 t.classList.add("border-transparent", "text-slate-400");
             });
             tab.classList.remove("border-transparent", "text-slate-400");
             tab.classList.add("border-sky-500", "text-sky-400", "bg-sky-500/10");
-            
+
+            const targetId = tab.getAttribute("data-target");
             document.querySelectorAll(".tab-pane").forEach(pane => pane.classList.add("hidden"));
             const activePane = document.getElementById(targetId);
             if (activePane) activePane.classList.remove("hidden");
-            
-            // Lazy-load 3D resources when entering 3D tabs
-            if (targetId === "pane-pqr") {
-                await ensure3DLoaded();
-                if (pipe3D) {
-                    setTimeout(() => {
-                        pipe3D.resize();
-                        triggerPQRPlanCalculation();
-                    }, 50);
-                }
+
+            if (targetId === "pane-pqr" && pipe3D) {
+                // Ensure 3D viewport is triggered to render and resized properly
+                setTimeout(() => {
+                    pipe3D.resize();
+                    triggerPQRPlanCalculation();
+                }, 50);
             }
             if (targetId === "pane-pwps" && pos3D) {
                 setTimeout(() => pos3D.resize(), 50);
             }
-            
-            _previousTab = targetId;
         });
     });
-}
-
-/**
- * Dispose 3D resources when leaving a 3D tab
- */
-async function dispose3DResources(fromTabId) {
-    // Dispose pipe3D (PQR tab) - uses destroy() which releases WebGL context
-    if (fromTabId === "pane-pqr" && pipe3D) {
-        if (typeof pipe3D.destroy === 'function') {
-            pipe3D.destroy();
-        }
-        pipe3D = null;
-        window.pipe3D = null;
-    }
-    
-    // Dispose pos3D (PWPS tab) - uses destroy() which releases WebGL context
-    if (fromTabId === "pane-pwps" && pos3D) {
-        if (typeof pos3D.destroy === 'function') {
-            pos3D.destroy();
-        }
-        pos3D = null;
-        window.pos3D = null;
-    }
-    
-    // jointSim doesn't need disposal (it's SVG-based)
-}
-
-/**
- * Ensure Three.js and 3D modules are loaded
- */
-async function ensure3DLoaded() {
-    if (typeof window.loadThreeJS === 'function') {
-        await window.loadThreeJS();
-    }
-    
-    // Initialize pipe3D if not already initialized
-    if (!pipe3D && document.getElementById("pipe-3d-container")) {
-        const { loadThreeJS } = await import('/static/js/utils/threejs-loader.js');
-        await loadThreeJS();
-        
-        pipe3D = new PipeSpecimen3D("pipe-3d-container");
-        pipe3D.init();
-        window.pipe3D = pipe3D;
-    }
-    
-    // Initialize pos3D if not already initialized
-    if (!pos3D && document.getElementById("position-3d-container")) {
-        const { loadThreeJS } = await import('/static/js/utils/threejs-loader.js');
-        await loadThreeJS();
-        
-        pos3D = new PositionVisualizer3D("position-3d-container");
-        pos3D.init();
-        window.pos3D = pos3D;
-    }
 }
 
 async function loadWpqList() {
@@ -5642,7 +5579,7 @@ async function loadWpqList() {
                 <td class="px-3 py-2 text-slate-300">${w.standard || "-"}</td>
                 <td class="px-3 py-2 font-mono text-slate-300">${w.welding_process || "-"}</td>
                 <td class="px-3 py-2 font-mono text-sky-300">${w.position || "-"}</td>
-                <td class="px-3 py-2 font-mono text-emerald-300">${(w.qualified_positions || []).map(escapeHtml).join(", ")}</td>
+                <td class="px-3 py-2 font-mono text-emerald-300">${(w.qualified_positions || []).map(SecurityUtils.escapeHtml).join(", ")}</td>
                 <td class="px-3 py-2 font-mono text-slate-300">${w.qualified_thickness_min_mm ?? "-"} – ${w.qualified_thickness_max_mm ?? "-"}</td>
                 <td class="px-3 py-2 font-mono text-slate-300">${w.qualified_diameter_min_mm ?? "Tümü"}</td>
             </tr>
@@ -5671,7 +5608,7 @@ function setupWpqEvents() {
     const show = (obj) => {
         if (!resultBox) return;
         resultBox.classList.remove("hidden");
-        resultBox.innerHTML = `<div class="text-emerald-300 font-bold mb-1">Kalifiye Pozisyonlar: ${(obj.qualified_positions || []).map(escapeHtml).join(", ")}</div>
+        resultBox.innerHTML = `<div class="text-emerald-300 font-bold mb-1">Kalifiye Pozisyonlar: ${(obj.qualified_positions || []).map(SecurityUtils.escapeHtml).join(", ")}</div>
             <div>Kalınlık: ${obj.qualified_thickness_min_mm} – ${obj.qualified_thickness_max_mm} mm</div>
             <div>OD min: ${obj.qualified_diameter_min_mm ?? "Tümü"} mm</div>
             <div class="text-[10px] text-slate-500 mt-1">${obj.rule_basis || ""}</div>`;
