@@ -1618,7 +1618,11 @@ async function triggerPWPSCalculation() {
         // Katman / çoklu paso eşikleri (proje şartnamesi; boş/0 -> arka uç varsayılanı)
         bead_dia_factor: parseFloat(document.getElementById("pwps-bead-dia-factor")?.value) || null,
         max_bead_width_mm: parseFloat(document.getElementById("pwps-max-bead-width")?.value) || null,
-        min_bead_width_mm: parseFloat(document.getElementById("pwps-min-bead-width")?.value) || null
+        min_bead_width_mm: parseFloat(document.getElementById("pwps-min-bead-width")?.value) || null,
+        target_layer_thickness_mm: parseFloat(document.getElementById("pwps-layer-target")?.value) || null,
+        max_layer_thickness_mm: parseFloat(document.getElementById("pwps-layer-max")?.value) || null,
+        // Çoklu-bead katmanları her bead ayrı düzenlenebilir paso satırı olarak döndür
+        expand_beads: true
     };
 
     updateHeatInputToleranceBadge(std, cat);
@@ -2179,9 +2183,14 @@ function buildPassRowHtml(p, idx, ctx) {
         `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-700 ml-1" title="API 1104 Annex B: HAZ Sertlik Kırıcı Tavlama Pasosu">TEMPER BEAD</span>` : '';
     const layerNo = (p.layer_index != null) ? p.layer_index : (idx + 1);
     const beadCount = Number(p.bead_count) || 1;
-    const beadBadge = beadCount > 1
-        ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-700 ml-1" title="Katman ${layerNo}: yan yana ${beadCount} paso (Split-Pass, ASME QW-410.9)">${beadCount} paso</span>`
-        : '';
+    const beadExpanded = p.expanded === true;
+    const beadNo = (Number(p.bead_index) || 0) + 1;
+    let beadBadge = '';
+    if (beadCount > 1) {
+        beadBadge = beadExpanded
+            ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 font-bold border border-sky-700 ml-1" title="Katman ${layerNo}, yan yana ${beadCount} pasodan ${beadNo}. bead (lateral ${Number(p.lateral_position_mm || 0).toFixed(1)} mm)">B${beadNo}/${beadCount}</span>`
+            : `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-700 ml-1" title="Katman ${layerNo}: yan yana ${beadCount} paso (Split-Pass, ASME QW-410.9)">${beadCount} paso</span>`;
+    }
     const nameColor = isTemperBead ? "text-amber-300" : (p.pass_type === "root" ? "text-emerald-400" : (p.pass_type === "cap" ? "text-sky-300" : "text-sky-400"));
 
     return `

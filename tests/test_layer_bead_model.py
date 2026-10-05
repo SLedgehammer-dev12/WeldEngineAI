@@ -105,3 +105,39 @@ def test_split_bead_boundary_is_deterministic_positions():
     gaps = [round(pos[i + 1] - pos[i], 2) for i in range(len(pos) - 1)]
     assert all(abs(g - step) < 0.05 for g in gaps)
     assert abs(pos[0] - (-span / 2 + step / 2)) < 0.05
+
+
+def test_expand_beads_one_row_per_bead():
+    d = _gen(wall_thickness_mm=20.0, expand_beads=True)
+    passes = d["passes"]
+    assert all(p.get("expanded") is True for p in passes)
+    assert [p["pass_number"] for p in passes] == list(range(1, len(passes) + 1))
+    by_layer = {}
+    for p in passes:
+        by_layer.setdefault(p["layer_index"], []).append(p)
+    multi = [v for v in by_layer.values() if len(v) > 1]
+    assert multi, "expected at least one multi-bead layer"
+    for beads in multi:
+        assert len({b["bead_index"] for b in beads}) == len(beads)
+        assert all(b["bead_count"] == len(beads) for b in beads)
+        assert any("B1/" in b["pass_name"] for b in beads)
+    assert d["total_passes"] == len(passes)
+
+
+def test_expand_beads_off_by_default():
+    d = _gen(wall_thickness_mm=20.0)
+    assert all(p.get("expanded") in (None, False) for p in d["passes"])
+    assert any((p.get("bead_count") or 1) > 1 for p in d["passes"])
+
+
+def test_layer_thickness_target_is_configurable():
+    fine = _gen(wall_thickness_mm=20.0, target_layer_thickness_mm=2.0)
+    coarse = _gen(wall_thickness_mm=20.0, target_layer_thickness_mm=4.0)
+    assert len(fine["passes"]) > len(coarse["passes"])
+
+
+def test_fill_layer_respects_max_thickness():
+    d = _gen(wall_thickness_mm=30.0, max_layer_thickness_mm=2.0)
+    for p in d["passes"]:
+        if p.get("pass_type") == "fill":
+            assert p["layer_thickness_mm"] <= 2.05

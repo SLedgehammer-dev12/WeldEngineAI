@@ -77,6 +77,7 @@ class PassParam(BaseModel):
     bead_positions_mm: Optional[List[float]] = None
     bead_span_mm: Optional[float] = None
     layer_index: Optional[int] = None
+    expanded: Optional[bool] = None
 
 class GeneratePassesRequest(SizeLimitedModel):
     standard: str = "API 1104"
@@ -132,6 +133,11 @@ class GeneratePassesRequest(SizeLimitedModel):
     bead_dia_factor: Optional[float] = None   # weave <= factor x elektrot çapı
     max_bead_width_mm: Optional[float] = None # mutlak üst sınır
     min_bead_width_mm: Optional[float] = None # taban
+    # Katman kalınlığı kuralları — süreç/pozisyon bazlı (proje şartnamesine göre ayarlanabilir)
+    target_layer_thickness_mm: Optional[float] = None  # hedef katman kalınlığı
+    max_layer_thickness_mm: Optional[float] = None     # üst sınır
+    # True ise çoklu-bead katmanları her bead ayrı düzenlenebilir paso satırı olarak döner.
+    expand_beads: Optional[bool] = False
     side_bend_substitution: Optional[bool] = False
     ambient_temp_c: Optional[float] = 20.0
     mtc_ce: Optional[float] = None
@@ -632,6 +638,27 @@ def recalculate_pass(req: RecalculatePassRequest):
     )
     return param.model_dump()
 
+LAYER_TARGET_BY_PROCESS = {"SMAW": 2.2, "GTAW": 2.0, "GMAW": 2.5, "FCAW": 2.5, "SAW": 3.5}
+LAYER_MAX_BY_PROCESS = {"SMAW": 3.5, "GTAW": 3.0, "GMAW": 4.0, "FCAW": 4.5, "SAW": 5.0}
+
+
+def _layer_target_mm(req: GeneratePassesRequest) -> float:
+    """Katman başına hedef doldurma kalınlığı (süreç/pozisyon) — tarama değeri.
+
+    ASME IX / API 1104 sayısal bir "katman kalınlığı" sınırı VERMEZ; bu, süreç ve
+    pozisyona göre saha pratiğidir. Dikey/tavan pozisyonlarda (3G/4G/5G/6G/6GR)
+    katman ~%10 inceltilir. `target_layer_thickness_mm` / `max_layer_thickness_mm`
+    ile proje bazlı geçersiz kılınabilir; hedef, süreç üst sınırına kısıtlanır.
+    """
+    proc = (req.welding_process or "SMAW").upper()
+    target = req.target_layer_thickness_mm or LAYER_TARGET_BY_PROCESS.get(proc, 2.2)
+    cap = req.max_layer_thickness_mm or LAYER_MAX_BY_PROCESS.get(proc, 3.5)
+    pos = (req.position or "").upper()
+    if any(k in pos for k in ("3G", "4G", "5G", "6G", "6GR")):
+        target = float(target) * 0.9
+    return round(max(1.0, min(float(target), float(cap))), 2)
+
+
 def _resolve_pass_types_and_thicknesses(
     req: GeneratePassesRequest,
     strategy: Dict[str, Any],
@@ -645,6 +672,7 @@ def _resolve_pass_types_and_thicknesses(
     t_branch_groove: float,
 ) -> tuple:
     """Determine the pass-type sequence and per-layer thicknesses for the geometry."""
+    lt = _layer_target_mm(req)
     # Determine pass types based on target_pass_count, thickness, and hot-tap weld seam
     if is_hot_tap:
         if hot_tap_view == "fillet":
@@ -679,7 +707,7 @@ def _resolve_pass_types_and_thicknesses(
                     req_count = max(base_count, min(12, req.target_pass_count))
                     num_intermediate = max(0, req_count - base_count)
                 else:
-                    num_intermediate = max(0, int(math.ceil((throat_a - 4.5) / 2.2))) if throat_a > 5.0 else 0
+                    num_intermediate = max(0, int(math.ceil((throat_a - 4.5) / lt))) if throat_a > 5.0 else 0
 
                 pass_types = ["root"] + (["fill"] * num_intermediate) + ["cap"] + (["temper_bead"] if want_temper else [])
 
@@ -712,7 +740,7 @@ def _resolve_pass_types_and_thicknesses(
                     req_count = max(2, min(8, req.target_pass_count))
                     num_intermediate = max(0, req_count - 2)
                 else:
-                    num_intermediate = max(0, int(math.ceil((sb_throat - 4.5) / 2.2))) if sb_throat > 5.0 else 0
+                    num_intermediate = max(0, int(math.ceil((sb_throat - 4.5) / lt))) if sb_throat > 5.0 else 0
                 pass_types = ["root"] + (["fill"] * num_intermediate) + ["cap"]
                 sb_root_t = min(2.5, round(sb_throat * 0.4, 2))
                 sb_cap_t = min(2.0, round(sb_throat * 0.3, 2))
@@ -743,7 +771,7 @@ def _resolve_pass_types_and_thicknesses(
                         pass_types = ["root"] + (["hot"] if has_hot else []) + (["fill"] * num_fills) + ["cap"]
                 else:
                     has_hot = t_weld >= 4.0
-                    num_fills = max(1, int(math.ceil((t_weld - 3.5) / 2.2))) if t_weld > 4.5 else 0
+                    num_fills = max(1, int(math.ceil((t_weld - 3.5) / lt))) if t_weld > 4.5 else 0
                     pass_types = ["root"] + (["hot"] if has_hot else []) + (["fill"] * num_fills) + ["cap"]
                 thicknesses = compute_pass_layer_thicknesses(t_weld, pass_types)
         else: # hot_tap_view == "longitudinal"
@@ -761,7 +789,7 @@ def _resolve_pass_types_and_thicknesses(
                         pass_types = ["root"] + (["hot"] if has_hot else []) + (["fill"] * num_fills) + ["cap"]
                 else:
                     fill_thickness = max(0.0, t_seam - 3.5)
-                    num_fills = max(1, int(math.ceil(fill_thickness / 2.2))) if t_seam > 4.5 else 0
+                    num_fills = max(1, int(math.ceil(fill_thickness / lt))) if t_seam > 4.5 else 0
                     has_hot = t_seam >= 4.0
                     pass_types = ["root"] + (["hot"] if has_hot else []) + (["fill"] * num_fills) + ["cap"]
                 thicknesses = compute_pass_layer_thicknesses(t_seam, pass_types)
@@ -778,7 +806,7 @@ def _resolve_pass_types_and_thicknesses(
                     # Otomatik: fillet koluyla aynı ölçek — ara = ceil((T-4.5)/2.2),
                     # tek dolgu ~2-2.5mm bandında kalır (t<6 → dolgusuz)
                     if t_branch >= 6.0:
-                        num_fills_auto = max(1, int(math.ceil((t_branch - 4.5) / 2.2)))
+                        num_fills_auto = max(1, int(math.ceil((t_branch - 4.5) / lt)))
                     else:
                         num_fills_auto = 0
                     pass_types = ["root"] + (["fill"] * num_fills_auto) + ["cap"]
@@ -797,7 +825,7 @@ def _resolve_pass_types_and_thicknesses(
                 pass_types = ["root"] + (["hot"] if has_hot else []) + (["fill"] * num_fills) + ["cap"]
         else:
             fill_thickness = max(0.0, t - 3.5)
-            num_fills = max(1, int(math.ceil(fill_thickness / 2.2))) if t > 4.5 else 0
+            num_fills = max(1, int(math.ceil(fill_thickness / lt))) if t > 4.5 else 0
             has_hot = t >= 4.0
             pass_types = ["root"] + (["hot"] if has_hot else []) + (["fill"] * num_fills) + ["cap"]
         thicknesses = compute_pass_layer_thicknesses(t, pass_types)
@@ -1370,6 +1398,39 @@ def _append_construction_notices(
 
 
 
+def _expand_beads(passes: List[PassParam]) -> List[PassParam]:
+    """Çoklu-bead katmanları, her bead ayrı düzenlenebilir paso satırına açar.
+
+    Katman modeli korunur (`layer_index` sabit); her bead kendi `bead_index`,
+    `lateral_position_mm` ve benzersiz `pass_number` değerini alır; böylece
+    kullanıcı her bead'in parametrelerini (çap/akım/marka/ilerleme) bağımsız
+    düzenleyebilir. `expanded=True` ile işaretlenir.
+    """
+    out: List[PassParam] = []
+    num = 0
+    for p in passes:
+        n = int(getattr(p, "bead_count", 1) or 1)
+        positions = getattr(p, "bead_positions_mm", None) or []
+        if n <= 1:
+            num += 1
+            p.pass_number = num
+            p.bead_index = 0
+            p.lateral_position_mm = 0.0
+            p.expanded = True
+            out.append(p)
+            continue
+        for k in range(n):
+            q = p.model_copy(deep=True)
+            num += 1
+            q.pass_number = num
+            q.bead_index = k
+            q.lateral_position_mm = positions[k] if k < len(positions) else 0.0
+            q.pass_name = f"{p.pass_name} · B{k + 1}/{n}"
+            q.expanded = True
+            out.append(q)
+    return out
+
+
 @router.post("/generate-passes")
 def generate_passes(req: GeneratePassesRequest):
     """
@@ -1528,6 +1589,8 @@ def generate_passes(req: GeneratePassesRequest):
     )
     _append_construction_notices(req, passes, strategy, notices, is_hot_tap, hot_tap_view, single_pass_over_13mm, tf, th)
     burn_through_eval = _evaluate_inservice_burn_through(req, passes, is_hot_tap, hot_tap_view, tf)
+    if req.expand_beads:
+        passes = _expand_beads(passes)
     # Dynamic thermal & metallurgical engineering recommendations
     is_cell = False
     if passes:
