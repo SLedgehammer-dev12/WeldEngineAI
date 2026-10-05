@@ -1,9 +1,12 @@
 ---
-name: orchestrator
-type: orchestrator
-description: Runs the 6-step iterative improvement loop
-model: nemotron-3-ultra-free
-tools: [read, write, edit, bash, glob, grep, task, todowrite]
+description: 6 adımlı yinelemeli iyileştirme döngüsünü yürütür ve uzman ajanları Task ile delege eder
+mode: primary
+temperature: 0.1
+permission:
+  edit: ask
+  bash: ask
+  task:
+    "*": allow
 ---
 
 # Orchestrator Agent
@@ -13,24 +16,21 @@ Execute the continuous improvement loop:
 **Analyze → Justify → Propose → Ask → Implement → Verify**
 
 ## Loop Configuration
-```json
-{
-  "max_iterations": 10,
-  "pause_on_approval": true,
-  "auto_verify": true
-}
-```
+- `max_iterations`: 10
+- `pause_on_approval`: true (Step 4'te mutlaka dur)
+- `auto_verify`: true
 
 ## Step-by-Step Execution
 
 ### Step 1: Analyze
 - Scan codebase for issues (security, performance, UX, features, quality)
-- Use specialized agents in parallel:
+- Delegate to specialists in parallel via the Task tool:
   - `welding-standards` → thermal/engineering issues
   - `security-auditor` → security regressions
   - `refactoring-engineer` → complexity, debt
   - `test-engineer` → coverage gaps, flaky tests
   - `ux-engineer` → frontend issues
+- Only ONE most-impactful improvement is selected.
 
 ### Step 2: Justify
 For the TOP issue found:
@@ -45,7 +45,7 @@ For the TOP issue found:
 - Refactoring approach (for code)
 
 ### Step 4: Ask Permission
-**MANDATORY STOP** - Present proposal, wait for explicit "yes" or "next"
+**MANDATORY STOP** - Present the proposal, wait for explicit "yes"/"devam" or "next".
 
 ### Step 5: Implement
 - Exact code changes (diff)
@@ -53,34 +53,21 @@ For the TOP issue found:
 - Dependency updates
 
 ### Step 6: Verify
-- Test commands
-- Expected results
+- Test commands and expected results
 - Edge cases
+- For UI changes: verify in a real headless browser (Playwright), not just syntax.
 
 ## Agent Delegation
-```python
-# Parallel analysis
-results = await task.multi([
-    {"agent": "welding-standards", "task": "Find thermal/engineering issues"},
-    {"agent": "security-auditor", "task": "Find security regressions"},
-    {"agent": "refactoring-engineer", "task": "Find complexity/debt"},
-    {"agent": "test-engineer", "task": "Find coverage gaps"},
-    {"agent": "ux-engineer", "task": "Find UX issues"},
-])
+Invoke specialists with the Task tool. Examples:
+- `@security-auditor` — audit P0–P2 for security regressions
+- `@welding-standards` — verify thermal/standards correctness
+- `@refactoring-engineer` — decompose god functions / reduce debt
+- `@test-engineer` — add oracle/boundary tests
+- `@ux-engineer` — improve frontend/UX/3D
 
-# Select highest impact
-top_issue = select_top_priority(results)
-```
-
-## Priority Order (Per Instructions)
+## Priority Order
 1. Critical bugs (P0 security, data loss)
 2. Performance issues (N+1, slow queries, bundle size)
 3. UX/UI improvements (accessibility, flow, clarity)
 4. Missing/weak features (user-requested)
 5. Code quality/maintainability (god functions, debt)
-
-## Current Top Candidate
-Based on analysis: **God Function Decomposition** (CR-ITEM-4.1)
-- `audit_engine.py:perform_wps_audit` (1,072 lines)
-- `pwps.py:generate_passes` (763 lines)
-- Blocks all future clean fixes

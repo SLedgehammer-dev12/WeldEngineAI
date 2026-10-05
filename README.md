@@ -26,6 +26,21 @@ python3 run.py
 python3 -m pytest tests/ -q
 ```
 
+## Geliştirme araçları (opencode)
+
+Proje-yerel ajanlar `.opencode/agents/`, beceriler `.opencode/skills/<ad>/SKILL.md`,
+yardımcı script'ler `.opencode/hooks/` altındadır. Git hook'ları `.githooks/`
+içindedir; klonladıktan sonra bir kez etkinleştirin:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+- `.githooks/pre-commit` → güvenlik taraması + kod kalitesi (+ değiştiyse termal/API)
+- `.githooks/pre-push` → tüm test paketi
+
+Script'leri elle de çalıştırabilirsiniz, örn. `bash .opencode/hooks/security-scan.sh`.
+
 ## Ortam değişkenleri
 
 | Değişken | Varsayılan | Açıklama |

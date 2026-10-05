@@ -1,0 +1,13 @@
+#!/bin/bash
+# .githooks/pre-push
+# Runs on git push.
+# Install once with:  git config core.hooksPath .githooks
+
+set -e
+
+echo "🚀 Pre-push checks running..."
+
+# Full test suite
+python3 -m pytest tests/ -q --tb=short
+
+echo "✅ Pre-push checks passed"
