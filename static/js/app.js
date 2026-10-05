@@ -2062,11 +2062,45 @@ function renderPassTable(passes) {
                           state.currentPWPS?.hot_tap_fitting === "reinforcing_sleeve" &&
                           (state.currentHotTapView === "fillet" || state.currentPWPS?.hot_tap_view === "fillet");
 
+    const countBadge = document.getElementById("pwps-pass-count-badge");
+
     if (!passes || passes.length === 0) {
-        const emptyMsg = isTypeAFillet
-            ? "<strong>ASME B31.8 §851.4 Kuralı:</strong> Tip A Açık Uçlu Takviye Kovanında ana boruya çevresel köşe kaynağı YAPILMAZ (çentik gerilmesi ve delinme riskini önlemek için). Bu kaynak türünde paso dizilimi sıfırdır. Lütfen yukarıdaki 2D simülatörden <strong>'Boyuna Alın'</strong> sekmesine geçiniz."
-            : "<strong>Uyarı:</strong> Paso listesi boş geldi. Parametreleri (et kalınlığı, çap, malzeme) kontrol edip sayfadaki <strong>Tekrar Dene</strong> akışını kullanın; sorun sürerse F12 Console çıktısını iletin.";
-        tbody.innerHTML = `
+        renderPassTableEmpty(tbody, isTypeAFillet);
+        if (countBadge) countBadge.innerText = "0 Paso";
+        return;
+    }
+    if (countBadge) countBadge.innerText = `${passes.length} Paso`;
+
+    const prodForm = document.querySelector('input[name="pwps-product-form"]:checked')?.value || "pipe";
+    const pos = document.getElementById("pwps-position")?.value || (prodForm === "pipe" ? "5G" : "1G");
+    const isVertical = ["5G", "6G", "6GR", "3G", "3F"].includes(pos);
+
+    const thProg = document.getElementById("th-pass-progression");
+    if (thProg) thProg.style.display = isVertical ? "" : "none";
+
+    const ctx = {
+        brands: (state.catalog && state.catalog.brands) || [
+            "Lincoln Electric", "Böhler Welding", "Gedik / GeKa", "ESAB", "Magmaweld", "AS Kaynak"
+        ],
+        allFillers: (state.catalog && state.catalog.fillers) || [],
+        activeIdx: (typeof state.activePassIndex === "number" && state.activePassIndex >= 0 && state.activePassIndex < passes.length) ? state.activePassIndex : 0,
+        t: parseFloat(state.currentPWPS?.wall_thickness_mm) || 8.18,
+        passCount: passes.length,
+        isVertical
+    };
+
+    tbody.innerHTML = passes.map((p, idx) => buildPassRowHtml(p, idx, ctx)).join("");
+
+    attachPassTableInteractions();
+
+    if (window.lucide) lucide.createIcons();
+}
+
+function renderPassTableEmpty(tbody, isTypeAFillet) {
+    const emptyMsg = isTypeAFillet
+        ? "<strong>ASME B31.8 §851.4 Kuralı:</strong> Tip A Açık Uçlu Takviye Kovanında ana boruya çevresel köşe kaynağı YAPILMAZ (çentik gerilmesi ve delinme riskini önlemek için). Bu kaynak türünde paso dizilimi sıfırdır. Lütfen yukarıdaki 2D simülatörden <strong>'Boyuna Alın'</strong> sekmesine geçiniz."
+        : "<strong>Uyarı:</strong> Paso listesi boş geldi. Parametreleri (et kalınlığı, çap, malzeme) kontrol edip sayfadaki <strong>Tekrar Dene</strong> akışını kullanın; sorun sürerse F12 Console çıktısını iletin.";
+    tbody.innerHTML = `
             <tr>
                 <td colspan="13" class="px-3 py-4">
                     <div class="p-3 rounded-xl bg-amber-950/50 border border-amber-700/50 text-amber-200 text-xs">
@@ -2074,86 +2108,71 @@ function renderPassTable(passes) {
                     </div>
                 </td>
             </tr>`;
-        const badge = document.getElementById("pwps-pass-count-badge");
-        if (badge) badge.innerText = "0 Paso";
-        return;
+}
+
+function buildPassFillerOptionsHtml(p, passBrand, allFillers) {
+    let procFillers = allFillers.filter(f => f.process === p.process);
+    if (procFillers.length === 0) procFillers = allFillers;
+
+    const hasCurrentFiller = procFillers.some(f => f.classification === p.filler_metal);
+    let html = procFillers.map(f => {
+        const mName = (f.detailed_brands && f.detailed_brands[passBrand]?.model_name) ||
+                      (f.commercial_brands && f.commercial_brands[passBrand]) ||
+                      f.classification;
+        const isSel = (f.classification === p.filler_metal) ? 'selected' : '';
+        return `<option value="${SecurityUtils.escapeAttr(f.classification)}" ${isSel}>${SecurityUtils.escapeHtml(f.classification)} (${SecurityUtils.escapeHtml(mName)})</option>`;
+    }).join("");
+
+    if (!hasCurrentFiller && p.filler_metal) {
+        const safeFiller = SecurityUtils.escapeHtml(p.filler_metal);
+        const safeModel = SecurityUtils.escapeHtml(p.selected_model || p.filler_metal);
+        html = `<option value="${safeFiller}" selected>${safeFiller} (${safeModel})</option>` + html;
     }
+    return html;
+}
 
-    const countBadge = document.getElementById("pwps-pass-count-badge");
-    if (countBadge) countBadge.innerText = `${passes.length} Paso`;
+function buildPassDiameterOptionsHtml(p) {
+    const dias = (p.available_diameters && p.available_diameters.length > 0) ? p.available_diameters : [2.4, 3.2, 4.0, 5.0];
+    const hasCurrentDia = dias.some(d => Math.abs(parseFloat(d) - parseFloat(p.diameter_mm)) < 0.05);
+    let html = dias.map(d => {
+        const isSel = Math.abs(parseFloat(d) - parseFloat(p.diameter_mm)) < 0.05 ? 'selected' : '';
+        return `<option value="${d}" ${isSel}>Ø ${d} mm</option>`;
+    }).join("");
+    if (!hasCurrentDia && p.diameter_mm) {
+        html = `<option value="${SecurityUtils.escapeAttr(p.diameter_mm)}" selected>Ø ${SecurityUtils.escapeHtml(p.diameter_mm)} mm</option>` + html;
+    }
+    return html;
+}
 
-    const prodForm = document.querySelector('input[name="pwps-product-form"]:checked')?.value || "pipe";
-    const pos = document.getElementById("pwps-position")?.value || (prodForm === "pipe" ? "5G" : "1G");
-    const isVertical = ["5G", "6G", "6GR", "3G", "3F"].includes(pos);
-
-    // Dynamic visibility of progression column header
-    const thProg = document.getElementById("th-pass-progression");
-    if (thProg) thProg.style.display = isVertical ? "" : "none";
-
-    const brands = (state.catalog && state.catalog.brands) || [
-        "Lincoln Electric", "Böhler Welding", "Gedik / GeKa", "ESAB", "Magmaweld", "AS Kaynak"
-    ];
-    const allFillers = (state.catalog && state.catalog.fillers) || [];
-    const activeIdx = (typeof state.activePassIndex === "number" && state.activePassIndex >= 0 && state.activePassIndex < passes.length) ? state.activePassIndex : 0;
-    const t = parseFloat(state.currentPWPS?.wall_thickness_mm) || 8.18;
-
-    tbody.innerHTML = passes.map((p, idx) => {
-        const passBrand = p.selected_brand || "Lincoln Electric";
-
-        // Compatible fillers for process
-        let procFillers = allFillers.filter(f => f.process === p.process);
-        if (procFillers.length === 0) procFillers = allFillers;
-
-        // Ensure current filler is present in options even if custom
-        const hasCurrentFiller = procFillers.some(f => f.classification === p.filler_metal);
-        let fillerOptionsHtml = procFillers.map(f => {
-            const mName = (f.detailed_brands && f.detailed_brands[passBrand]?.model_name) ||
-                          (f.commercial_brands && f.commercial_brands[passBrand]) ||
-                          f.classification;
-            const isSel = (f.classification === p.filler_metal) ? 'selected' : '';
-            return `<option value="${SecurityUtils.escapeAttr(f.classification)}" ${isSel}>${SecurityUtils.escapeHtml(f.classification)} (${SecurityUtils.escapeHtml(mName)})</option>`;
-        }).join("");
-
-        if (!hasCurrentFiller && p.filler_metal) {
-            const safeFiller = SecurityUtils.escapeHtml(p.filler_metal);
-            const safeModel = SecurityUtils.escapeHtml(p.selected_model || p.filler_metal);
-            fillerOptionsHtml = `<option value="${safeFiller}" selected>${safeFiller} (${safeModel})</option>` + fillerOptionsHtml;
-        }
-
-        // Diameters
-        const dias = (p.available_diameters && p.available_diameters.length > 0) ? p.available_diameters : [2.4, 3.2, 4.0, 5.0];
-        const hasCurrentDia = dias.some(d => Math.abs(parseFloat(d) - parseFloat(p.diameter_mm)) < 0.05);
-        let diaOptionsHtml = dias.map(d => {
-            const isSel = Math.abs(parseFloat(d) - parseFloat(p.diameter_mm)) < 0.05 ? 'selected' : '';
-            return `<option value="${d}" ${isSel}>Ø ${d} mm</option>`;
-        }).join("");
-        if (!hasCurrentDia && p.diameter_mm) {
-            diaOptionsHtml = `<option value="${SecurityUtils.escapeAttr(p.diameter_mm)}" selected>Ø ${SecurityUtils.escapeHtml(p.diameter_mm)} mm</option>` + diaOptionsHtml;
-        }
-
-        // Brand options
-        const brandOptionsHtml = brands.map(b => `
+function buildPassBrandOptionsHtml(passBrand, brands) {
+    return brands.map(b => `
             <option value="${SecurityUtils.escapeAttr(b)}" ${b === passBrand ? 'selected' : ''}>${SecurityUtils.escapeHtml(b)}</option>
         `).join("");
+}
 
-        // Active highlight
-        const isCurrentActive = idx === activeIdx;
-        const rowClass = isCurrentActive 
-            ? "border-b border-slate-800 bg-sky-950/40 border-l-2 border-l-sky-400 hover:bg-slate-800/60 transition-colors cursor-pointer"
-            : "border-b border-slate-800 hover:bg-slate-800/40 transition-colors cursor-pointer";
+function buildPassRowHtml(p, idx, ctx) {
+    const passBrand = p.selected_brand || "Lincoln Electric";
+    const fillerOptionsHtml = buildPassFillerOptionsHtml(p, passBrand, ctx.allFillers);
+    const diaOptionsHtml = buildPassDiameterOptionsHtml(p);
+    const brandOptionsHtml = buildPassBrandOptionsHtml(passBrand, ctx.brands);
 
-        const layerTVal = typeof p.layer_thickness_mm === "number" ? p.layer_thickness_mm : (t / passes.length);
-        const isThickPass = layerTVal > 13.0;
-        const thickPassBadge = isThickPass ? 
-            `<span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 font-bold border border-rose-700 ml-1" title="ASME QW-403.9: Tek paso > 13mm tokluk testi zorunluluğu">QW-403.9 (&gt;13mm)</span>` : '';
-        const progCellDisplay = isVertical ? "" : 'style="display:none;"';
+    const isCurrentActive = idx === ctx.activeIdx;
+    const rowClass = isCurrentActive
+        ? "border-b border-slate-800 bg-sky-950/40 border-l-2 border-l-sky-400 hover:bg-slate-800/60 transition-colors cursor-pointer"
+        : "border-b border-slate-800 hover:bg-slate-800/40 transition-colors cursor-pointer";
 
-        const isTemperBead = p.pass_type === "temper_bead";
-        const passNameBadge = isTemperBead ? 
-            `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-700 ml-1" title="API 1104 Annex B: HAZ Sertlik Kırıcı Tavlama Pasosu">TEMPER BEAD</span>` : '';
-        const nameColor = isTemperBead ? "text-amber-300" : (p.pass_type === "root" ? "text-emerald-400" : (p.pass_type === "cap" ? "text-sky-300" : "text-sky-400"));
+    const layerTVal = typeof p.layer_thickness_mm === "number" ? p.layer_thickness_mm : (ctx.t / ctx.passCount);
+    const isThickPass = layerTVal > 13.0;
+    const thickPassBadge = isThickPass ?
+        `<span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 font-bold border border-rose-700 ml-1" title="ASME QW-403.9: Tek paso > 13mm tokluk testi zorunluluğu">QW-403.9 (&gt;13mm)</span>` : '';
+    const progCellDisplay = ctx.isVertical ? "" : 'style="display:none;"';
 
-        return `
+    const isTemperBead = p.pass_type === "temper_bead";
+    const passNameBadge = isTemperBead ?
+        `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-700 ml-1" title="API 1104 Annex B: HAZ Sertlik Kırıcı Tavlama Pasosu">TEMPER BEAD</span>` : '';
+    const nameColor = isTemperBead ? "text-amber-300" : (p.pass_type === "root" ? "text-emerald-400" : (p.pass_type === "cap" ? "text-sky-300" : "text-sky-400"));
+
+    return `
         <tr class="${rowClass}" id="pass-row-${idx}" onclick="selectPassRow(${idx})">
             <td class="px-3 py-2 text-xs font-bold ${nameColor} font-mono whitespace-nowrap">
                 ${SecurityUtils.escapeHtml(p.pass_name)}
@@ -2235,7 +2254,7 @@ function renderPassTable(passes) {
                 </div>
             </td>
             <td class="px-2 py-2 text-center whitespace-nowrap">
-                ${(p.pass_type === 'root' || p.pass_type === 'cap' || p.pass_type === 'temper_bead' || idx === 0 || idx === passes.length - 1)
+                ${(p.pass_type === 'root' || p.pass_type === 'cap' || p.pass_type === 'temper_bead' || idx === 0 || idx === ctx.passCount - 1)
                     ? `<span class="text-[10px] text-slate-500 italic">Zorunlu</span>`
                     : `<button type="button" onclick="event.stopPropagation(); deletePassByIndex(${idx})" 
                                class="p-1 px-1.5 rounded hover:bg-rose-950 text-slate-500 hover:text-rose-400 border border-transparent hover:border-rose-800 transition-colors"
@@ -2244,8 +2263,10 @@ function renderPassTable(passes) {
                        </button>`}
             </td>
         </tr>
-    `}).join("");
+    `;
+}
 
+function attachPassTableInteractions() {
     if (jointSim) {
         jointSim.onPassSelected = (index) => {
             selectPassRow(index);
@@ -2255,8 +2276,6 @@ function renderPassTable(passes) {
             }
         };
     }
-
-    if (window.lucide) lucide.createIcons();
 }
 
 function addFillPass() {
