@@ -160,10 +160,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // Load Catalog Data
-    await loadCatalog();
-    await loadProjects();
-    await loadPQRArchive();
-    await loadWpqList();
+    // Load independent datasets in parallel (each loader handles its own errors)
+    await Promise.all([
+        loadCatalog(),
+        loadProjects(),
+        loadPQRArchive(),
+        loadWpqList(),
+    ]);
 
     // Setup Event Listeners
     setupTabNavigation();
