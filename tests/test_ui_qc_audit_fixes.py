@@ -8,9 +8,11 @@ from fastapi.testclient import TestClient
 from backend.main import app
 from backend.engines.audit_engine import (
     perform_wps_audit, 
-    normalize_position, 
-    normalize_progression,
     generate_audit_remediations
+)
+from backend.engines.audit.base import (
+    normalize_position, 
+    normalize_progression
 )
 from backend.engines.asme_engine import evaluate_asme_ucs66_impact_requirement
 from backend.engines.thermal_engine import evaluate_recommended_interpass

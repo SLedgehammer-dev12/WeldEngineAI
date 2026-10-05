@@ -12,8 +12,8 @@ from backend.engines.asme_engine import (
     get_asme_test_specimens_and_range,
     evaluate_asme_p_number_scope
 )
-from backend.engines.audit_engine import (
-    perform_wps_audit,
+from backend.engines.audit_engine import perform_wps_audit
+from backend.engines.audit.base import (
     normalize_position,
     ASME_POSITION_MATRIX_GROOVE
 )

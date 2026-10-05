@@ -4,7 +4,8 @@ from fastapi.testclient import TestClient
 from backend.main import app
 from backend.engines.asme_engine import get_asme_test_specimens_and_range
 from backend.engines.api1104_engine import get_api1104_test_specimens
-from backend.engines.audit_engine import perform_wps_audit, get_ano_from_catalog, get_fno_from_catalog
+from backend.engines.audit_engine import perform_wps_audit
+from backend.engines.audit.base import get_ano_from_catalog, get_fno_from_catalog
 from backend.engines.thermal_engine import calculate_recommended_preheat, get_complete_thermal_package
 from backend.routes.pwps import build_pass_param
 
@@ -158,7 +159,8 @@ def test_missing_essential_variables_audit():
         "backing_gas": "Argon",
         "waveform_controlled": False,
         "temper_bead": True,
-        "post_heat_temp_c": 150.0
+        "postheat_applied": True,
+        "postheat_temp_c": 150.0
     }
     # Violate backing (removal)
     wps_bk = {**base_pqr, "backing": False}
@@ -177,7 +179,7 @@ def test_missing_essential_variables_audit():
     assert any("5.4.2.11" in v for v in perform_wps_audit(base_pqr, wps_tb)["violations"])
 
     # Violate post-heating (reduced temperature)
-    wps_ph = {**base_pqr, "post_heat_temp_c": 100.0}
+    wps_ph = {**base_pqr, "postheat_applied": True, "postheat_temp_c": 100.0}
     assert any("5.4.2.13" in v for v in perform_wps_audit(base_pqr, wps_ph)["violations"])
 
 def test_small_diameter_full_section_tensile():
@@ -337,7 +339,7 @@ def test_asme_qw405_2_uphill_downhill_rules():
 
 def test_filler_suffix_stripping_precision():
     """Item 4: Suffix stripping preserves primary classification and avoids broad startswith matching."""
-    from backend.engines.audit_engine import get_ano_from_catalog, get_fno_from_catalog
+    from backend.engines.audit.base import get_ano_from_catalog, get_fno_from_catalog
     assert get_ano_from_catalog("E7018-1") == 1
     assert get_ano_from_catalog("E71T-1M") == 1
     # E71T-12M must NOT match E71T-1

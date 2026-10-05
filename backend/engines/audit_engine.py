@@ -3,10 +3,12 @@ Independent WPS Compliance and Essential Variable Audit Engine
 Audits a proposed WPS against a certified PQR based on:
 - API 1104 22nd Edition (Table 1, Table 20, Annex A, Annex B)
 - ASME Section IX (2023) QW-250 series, Table QW-451, QW-404, QW-424
+
+MODULAR ARCHITECTURE: Core logic extracted to backend.engines.audit.checks.*
+This file now serves as: public API, helpers, remediations, and constants.
 """
 
 import re
-import math
 from typing import Dict, List, Any, Optional
 from .api1104_engine import (
     get_api1104_qualified_thickness_range, 
@@ -24,27 +26,19 @@ from .heat_input import (
 from .thermal_engine import get_material_metallurgy, evaluate_temper_bead_qw290
 from backend.database.seed_data import FILLER_METALS, get_filler_safety_meta
 
+# Import helpers from audit.base to avoid circular imports
+from .audit.base import _as_float, _as_str, normalize_position
 
-def _as_float(value, default=None):
-    """JSON null/string/sayısal olmayan değerleri güvenli biçimde float'a çevirir.
+# Re-export the modular perform_wps_audit as the public API
+from .audit.composer import perform_wps_audit
 
-    `dict.get(key, default)` yalnız anahtar YOKSA default döner; JSON `null`
-    (anahtar var, değer None) eski kodda `float(None)` → 500 üretiyordu.
-    """
-    if value is None:
-        return default
-    try:
-        result = float(value)
-    except (TypeError, ValueError):
-        return default
-    return result if math.isfinite(result) else default
-
-
-def _as_str(value, default: str = "") -> str:
-    """None/JSON null güvenli string dönüşümü (.lower()/.upper() çökmelerini önler)."""
-    if value is None:
-        return default
-    return str(value).strip()
+__all__ = [
+    "perform_wps_audit",
+    "generate_audit_remediations",
+    "_as_float",
+    "_as_str",
+    "_strip_aws_filler_suffix",
+]
 
 # ==============================================================================
 # ASME Section IX Table QW-461.9: Procedure Qualification Position Matrix
@@ -58,68 +52,6 @@ def _as_str(value, default: str = "") -> str:
 # 5. 5G (Pipe Fixed Horizontal Axis): Qualifies Flat (1G), Vertical (3G/5G), and Overhead (4G).
 #    IMPORTANT NOTE (Table QW-461.9): A 5G pipe test DOES NOT qualify Horizontal (2G) position!
 #    In 5G pipe welding, the pipe axis is horizontal and welding progresses circumferentially
-#    through flat, vertical, and overhead positions. Horizontal groove welding (2G - circumferential
-#    weld with pipe axis vertical) involves completely different puddle dynamics and gravity control.
-# 6. 6G (Pipe Fixed at 45° Inclination): Qualifies ALL positions (1G, 2G, 3G, 4G, 5G, 6G).
-# 7. Combination 2G + 5G tests: Qualifies ALL positions per Table QW-461.9.
-# ==============================================================================
-ASME_POSITION_MATRIX_GROOVE = {
-    "1G": ["1G"],
-    "2G": ["1G", "2G"],
-    "3G": ["1G", "3G"],
-    "4G": ["1G", "4G"],
-    "5G": ["1G", "5G", "3G", "4G"],
-    "6G": ["1G", "2G", "3G", "4G", "5G", "6G", "ALL"],
-    "6GR": ["1G", "2G", "3G", "4G", "5G", "6G", "6GR", "ALL"],
-    "ALL": ["1G", "2G", "3G", "4G", "5G", "6G", "ALL"]
-}
-
-def normalize_position(pos: Any) -> str:
-    """
-    Normalizes welding position strings from UI, PQR certificates, or legacy databases
-    (e.g., '5G (Sabit)', '5G (Fixed Horizontal)', '1G (Döner)', '6G (Pipe Inclined 45°)', '6GR')
-    into standardized canonical codes: '1G', '2G', '3G', '4G', '5G', '6G', '6GR', 'ALL'.
-    """
-    if not pos:
-        return "1G"
-    p = str(pos).strip().upper()
-    if p in ["1G", "2G", "3G", "4G", "5G", "6G", "6GR", "ALL"]:
-        return p
-    if "6GR" in p:
-        return "6GR"
-    if "6G" in p:
-        return "6G"
-    if "5G" in p:
-        return "5G"
-    if "4G" in p:
-        return "4G"
-    if "3G" in p:
-        return "3G"
-    if "2G" in p:
-        return "2G"
-    if "1G" in p:
-        return "1G"
-    if "ALL" in p:
-        return "ALL"
-    return p
-
-def normalize_progression(prog: Any) -> str:
-    """
-    Normalizes progression strings from UI, PDFs, or backend schemas
-    (e.g., 'vertical_down', 'Vertical-Down (Aşağı Yönlü)', 'vertical_up', 'dikey yukarı')
-    into standardized canonical codes: 'vertical_down', 'vertical_up', 'hybrid'.
-    """
-    if not prog:
-        return "vertical_down"
-    pr = str(prog).strip().lower()
-    if "down" in pr or "aşağı" in pr:
-        return "vertical_down"
-    if "up" in pr or "yukarı" in pr:
-        return "vertical_up"
-    if "hybrid" in pr or "kombin" in pr:
-        return "hybrid"
-    return pr
-
 def _strip_aws_filler_suffix(cls_name: str) -> str:
     """
     Strips recognized AWS secondary designator suffixes (e.g. toughness '-1', 
@@ -134,38 +66,6 @@ def _strip_aws_filler_suffix(cls_name: str) -> str:
     # Strip toughness and shielding gas suffixes: -1, -M, -J, .1
     c = re.sub(r'(-1|-M|-J|\.1)$', '', c)
     return c
-
-def get_ano_from_catalog(classification: Optional[str]) -> Optional[int]:
-    if not classification:
-        return None
-    cls_clean = classification.strip().upper()
-    # 1. Exact match
-    for f in FILLER_METALS:
-        if f.get("classification", "").upper() == cls_clean:
-            return f.get("a_no")
-    # 2. Targeted suffix-stripped match (e.g., E7018-1 -> E7018)
-    base_input = _strip_aws_filler_suffix(cls_clean)
-    for f in FILLER_METALS:
-        base_cat = _strip_aws_filler_suffix(f.get("classification", "").upper())
-        if base_input and base_input == base_cat:
-            return f.get("a_no")
-    return None
-
-def get_fno_from_catalog(classification: Optional[str]) -> Optional[int]:
-    if not classification:
-        return None
-    cls_clean = classification.strip().upper()
-    # 1. Exact match
-    for f in FILLER_METALS:
-        if f.get("classification", "").upper() == cls_clean:
-            return f.get("f_no")
-    # 2. Targeted suffix-stripped match (e.g., E7018-1 -> E7018)
-    base_input = _strip_aws_filler_suffix(cls_clean)
-    for f in FILLER_METALS:
-        base_cat = _strip_aws_filler_suffix(f.get("classification", "").upper())
-        if base_input and base_input == base_cat:
-            return f.get("f_no")
-    return None
 
 def generate_audit_remediations(pqr_data: Dict[str, Any], wps_data: Dict[str, Any], audit_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
@@ -400,24 +300,6 @@ def generate_audit_remediations(pqr_data: Dict[str, Any], wps_data: Dict[str, An
         })
 
     return remediations
-
-def perform_wps_audit(
-    pqr_data: Dict[str, Any], 
-    wps_data: Dict[str, Any]
-) -> Dict[str, Any]:
-    """
-    Compares a candidate WPS against reference PQR.
-    Returns:
-    - Overall status: 'APPROVED' (PASS) or 'REJECTED' (FAIL)
-    - List of essential variable audits (each with status, standard clause, details)
-    - Qualified range summary table
-    """
-    standard = pqr_data.get("standard", "API 1104")
-    violations = []
-    audit_items = []
-    qualified_ranges = {}
-
-    # 1. APPLICATION METHOD & AUTOMATION
     pqr_app = _as_str(pqr_data.get("application_method"), "manual").lower()
     wps_app = _as_str(wps_data.get("application_method"), "manual").lower()
     

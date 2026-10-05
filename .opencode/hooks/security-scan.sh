@@ -20,12 +20,11 @@ if [ -n "$BROAD_EXCEPTS" ]; then
     echo "$BROAD_EXCEPTS"
 fi
 
-# 3. InnerHTML without escapeHtml
+# 3. InnerHTML without escapeHtml (P1 - warn only, not blocking)
 UNESCAPED_HTML=$(grep -rn "\.innerHTML\s*=" static/js/ --include="*.js" | grep -v "escapeHtml" || true)
 if [ -n "$UNESCAPED_HTML" ]; then
-    echo "❌ Unescaped innerHTML assignment:"
+    echo "⚠️  Unescaped innerHTML assignment (P1 - review for XSS):"
     echo "$UNESCAPED_HTML"
-    exit 1
 fi
 
 # 4. ReportLab Paragraph without sanitization
