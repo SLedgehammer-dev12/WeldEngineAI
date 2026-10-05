@@ -1,51 +1,83 @@
 #!/bin/bash
 # .opencode/hooks/security-scan.sh
-
+# Concise security scan: prints counts + a capped sample per category,
+# with a per-file breakdown for innerHTML findings. Exits non-zero only on
+# blocking findings (bare except / P0 test failure).
 set -e
 
-echo "🔒 Running security scan..."
+echo "🔒 Security scan"
 
-# 1. Bare exception check
-BARE_EXCEPTS=$(grep -rn "^\s*except:" backend/ --include="*.py" | grep -v "__pycache__" || true)
-if [ -n "$BARE_EXCEPTS" ]; then
-    echo "❌ Bare 'except:' found:"
-    echo "$BARE_EXCEPTS"
+BLOCK=0
+WARN=0
+SAMPLE_HITS=5
+
+# report <label> <multiline-data> <blocking 0|1> [breakdown-by-file 0|1]
+report() {
+    local label="$1" data="$2" blocking="$3" breakdown="${4:-0}"
+    local count
+    count=$(printf '%s\n' "$data" | grep -c . || true)
+    if [ "$count" -eq 0 ]; then
+        printf '  ok   %s\n' "$label"
+        return
+    fi
+    if [ "$blocking" = "1" ]; then
+        printf '  FAIL %s: %s\n' "$label" "$count"
+        BLOCK=1
+    else
+        printf '  warn %s: %s\n' "$label" "$count"
+        WARN=1
+    fi
+    printf '%s\n' "$data" | head -n "$SAMPLE_HITS" | sed 's/^/         /'
+    if [ "$count" -gt "$SAMPLE_HITS" ]; then
+        printf '         ... +%s more\n' "$((count - SAMPLE_HITS))"
+    fi
+    if [ "$breakdown" = "1" ] && [ "$count" -gt "$SAMPLE_HITS" ]; then
+        printf '         by file:\n'
+        printf '%s\n' "$data" | cut -d: -f1 | sort | uniq -c | sort -rn \
+            | head -n 8 | sed 's/^/           /'
+    fi
+}
+
+# 1. Bare except (BLOCKING)
+BARE=$(grep -rn "^\s*except:" backend/ --include="*.py" 2>/dev/null | grep -v "__pycache__" || true)
+report "bare 'except:'" "$BARE" 1
+
+# 2. Broad except (warning)
+BROAD=$(grep -rn "except Exception:" backend/ --include="*.py" 2>/dev/null | grep -v "__pycache__" || true)
+report "broad 'except Exception:' (review)" "$BROAD" 0
+
+# 3. innerHTML assignment without escaping (warning) — summary + per-file
+#    Excludes already-escaped sinks and empty-string clears.
+UNESC=$(grep -rn "\.innerHTML\s*=" static/js/ --include="*.js" 2>/dev/null \
+    | grep -v -E "escapeHtml|escapeAttr|SecurityUtils|safeInnerHTML|_html" \
+    | grep -vF 'innerHTML = ""' \
+    | grep -vF "innerHTML = ''" || true)
+report "innerHTML assignment without escaping (review)" "$UNESC" 0 1
+
+# 4. Possible unsanitized ReportLab Paragraph (warning) — f-string interpolations only
+PDF=$(grep -rn 'Paragraph(f"' backend/engines/pdf_engine.py 2>/dev/null \
+    | grep -v -E "_xml_escape|escape|_p\(|_safe" || true)
+report "interpolated Paragraph without escaping (review)" "$PDF" 0
+
+# 5. Routes possibly missing payload limits (warning)
+LIMITS=$(grep -rn "@router.post\|@router.put" backend/routes/ --include="*.py" 2>/dev/null \
+    | grep -v "_payload_too_large" || true)
+report "route missing _payload_too_large guard" "$LIMITS" 0
+
+# 6. P0 compliance tests (BLOCKING on failure)
+if ! python3 -m pytest tests/test_p0_compliance_fixes.py -q --tb=short; then
+    BLOCK=1
+fi
+
+# 7. Dependency audit (optional, best-effort)
+if command -v pip-audit >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    pip-audit --format=json 2>/dev/null \
+        | jq -r '.vulnerabilities[]? | "  vuln \(.name) \(.version) -> \(.fix_versions|join(","))"' \
+        | head -n 5 || true
+fi
+
+if [ "$BLOCK" -ne 0 ]; then
+    echo "❌ Security scan found blocking issues (warnings: $WARN)."
     exit 1
 fi
-
-# 2. Broad exception check
-BROAD_EXCEPTS=$(grep -rn "except Exception:" backend/ --include="*.py" | grep -v "__pycache__" || true)
-if [ -n "$BROAD_EXCEPTS" ]; then
-    echo "⚠️  Broad 'except Exception:' found (review recommended):"
-    echo "$BROAD_EXCEPTS"
-fi
-
-# 3. InnerHTML without escapeHtml/SecurityUtils.escapeHtml/safeInnerHTML (P1 - warn only, not blocking)
-# Excludes: escapeHtml, SecurityUtils.escapeHtml, safeInnerHTML, _html helper, SecurityUtils.safeInnerHTML
-UNESCAPED_HTML=$(grep -rn "\.innerHTML\s*=" static/js/ --include="*.js" | grep -v -E "(escapeHtml|SecurityUtils\.escapeHtml|safeInnerHTML|SecurityUtils\.safeInnerHTML|_html|element\.innerHTML = content)" || true)
-if [ -n "$UNESCAPED_HTML" ]; then
-    echo "⚠️  Unescaped innerHTML assignment (P1 - review for XSS):"
-    echo "$UNESCAPED_HTML"
-fi
-
-# 4. ReportLab Paragraph without sanitization
-UNSANITIZED_PDF=$(grep -rn "Paragraph(" backend/engines/pdf_engine.py | grep -v "_p\|_xml_escape\|escape" | head -20 || true)
-if [ -n "$UNSANITIZED_PDF" ]; then
-    echo "⚠️  Potential unsanitized Paragraph (review):"
-    echo "$UNSANITIZED_PDF"
-fi
-
-# 5. Payload size limits check
-MISSING_LIMITS=$(grep -rn "@router.post\|@router.put" backend/routes/ --include="*.py" | grep -v "_payload_too_large" | head -10 || true)
-if [ -n "$MISSING_LIMITS" ]; then
-    echo "⚠️  Routes possibly missing payload limits:"
-    echo "$MISSING_LIMITS"
-fi
-
-# 6. P0 compliance tests
-python3 -m pytest tests/test_p0_compliance_fixes.py -q --tb=short
-
-# 7. Dependency audit (quick)
-pip-audit --desc --format=json 2>/dev/null | jq -r '.vulnerabilities[] | "\(.package) \(.version) \(.id)"' | head -5 || true
-
-echo "✅ Security scan complete"
+echo "✅ Security scan complete (warnings: $WARN, blocking: 0)."
