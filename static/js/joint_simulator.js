@@ -326,8 +326,20 @@ class JointSimulator2D {
                       class="cursor-pointer transition-all duration-200 hover:opacity-90"
                       onclick="window.jointSim.selectPass(${idx})"
                 >
-                    <title>${p.pass_name} - ${p.filler_metal} (Katman: ${layerThicknessText}, ${p.amperage}A, ${p.voltage}V, ${p.heat_input_kj_mm} kJ/mm)</title>
+                    <title>${p.pass_name} - ${p.filler_metal} (Katman: ${layerThicknessText}, ${p.amperage}A, ${p.voltage}V, ${p.heat_input_kj_mm} kJ/mm${(Number(p.bead_count) > 1 ? `, yan yana ${p.bead_count} paso` : "")})</title>
                 </path>
+                ${(() => {
+                    const beadCount = Number(p.bead_count) || 1;
+                    if (beadCount <= 1) return "";
+                    let bl = "";
+                    for (let k = 1; k < beadCount; k++) {
+                        const u = k / beadCount;
+                        const xb = centerX - wBot + 2 * wBot * u;
+                        const xt = centerX - wTop + 2 * wTop * u;
+                        bl += `<line x1="${xb.toFixed(1)}" y1="${passYBottom.toFixed(1)}" x2="${xt.toFixed(1)}" y2="${passYTop.toFixed(1)}" stroke="#fbbf24" stroke-width="0.9" stroke-dasharray="3,2" />`;
+                    }
+                    return bl;
+                })()}
                 <text x="${centerX}" y="${passYBottom - (hPx / 2) + 3}" 
                       text-anchor="middle" 
                       fill="${isSelected ? '#ffffff' : '#f8fafc'}" 

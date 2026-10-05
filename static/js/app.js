@@ -2173,13 +2173,20 @@ function buildPassRowHtml(p, idx, ctx) {
     const isTemperBead = p.pass_type === "temper_bead";
     const passNameBadge = isTemperBead ?
         `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-700 ml-1" title="API 1104 Annex B: HAZ Sertlik Kırıcı Tavlama Pasosu">TEMPER BEAD</span>` : '';
+    const layerNo = (p.layer_index != null) ? p.layer_index : (idx + 1);
+    const beadCount = Number(p.bead_count) || 1;
+    const beadBadge = beadCount > 1
+        ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-700 ml-1" title="Katman ${layerNo}: yan yana ${beadCount} paso (Split-Pass, ASME QW-410.9)">${beadCount} paso</span>`
+        : '';
     const nameColor = isTemperBead ? "text-amber-300" : (p.pass_type === "root" ? "text-emerald-400" : (p.pass_type === "cap" ? "text-sky-300" : "text-sky-400"));
 
     return `
         <tr class="${rowClass}" id="pass-row-${idx}" onclick="selectPassRow(${idx})">
             <td class="px-3 py-2 text-xs font-bold ${nameColor} font-mono whitespace-nowrap">
+                <span class="text-[9px] text-slate-500 font-mono mr-1" title="Katman numarası">L${layerNo}</span>
                 ${SecurityUtils.escapeHtml(p.pass_name)}
                 ${passNameBadge}
+                ${beadBadge}
                 ${thickPassBadge}
             </td>
             <td class="px-2 py-2 whitespace-nowrap">

@@ -74,6 +74,9 @@ class PassParam(BaseModel):
     bead_count: Optional[int] = None
     bead_index: Optional[int] = None
     lateral_position_mm: Optional[float] = None
+    bead_positions_mm: Optional[List[float]] = None
+    bead_span_mm: Optional[float] = None
+    layer_index: Optional[int] = None
 
 class GeneratePassesRequest(SizeLimitedModel):
     standard: str = "API 1104"
@@ -936,36 +939,97 @@ def _evaluate_inservice_burn_through(
     return burn_through_eval
 
 
+def _max_bead_width_mm(diameter_mm: Any) -> float:
+    """Maks. tek paso (weave) genişliği = 5× elektrot çapı; 6–16 mm aralığına sınırlı.
+
+    Yaygın kaynak pratiği tek pasoda aşırı salınımı (weave) sınırlar: geniş
+    salınım tane irileşmesi, tokluk düşüşü ve ısı girdisi kontrolünü zorlaştırır.
+    Proje üst sınırı 16 mm kabul edilir; ince elektrotta (GTAW/GMAW) sınır daha
+    dardır (5×çap).
+    """
+    try:
+        dia = float(diameter_mm)
+    except (TypeError, ValueError):
+        dia = 3.2
+    return max(6.0, min(16.0, 5.0 * dia))
+
+
+def _groove_width_at_height(height_mm: float, bevel_half_deg: float, root_gap_mm: float) -> float:
+    """Alın (V/bevel) ağız genişliği: W(y) = 2·y·tan(α) + kök boşluğu."""
+    return (
+        2.0 * max(0.0, float(height_mm))
+        * math.tan(math.radians(max(1.0, float(bevel_half_deg))))
+        + max(0.0, float(root_gap_mm))
+    )
+
+
 def _apply_split_pass_model(req: GeneratePassesRequest, passes: List[Any], notices: List[str]) -> None:
-    """Mark fill/cap passes for side-by-side split-pass on wide/thick grooves."""
-    # ------------------------------------------------------------------
-    # P1.2 Split-Pass (Yan Yana Çoklu Paso) modeli
-    # Kalın cidar / geniş ağız (W > 16 mm) -> dolgu & kapak katmanlarında
-    # yan yana 2-3 bead. (Plaka ve hot-tap hariç; repair kendi modelini kullanır.)
-    # ------------------------------------------------------------------
-    if req.product_form != "plate" and req.manufacturing_type not in ("hot_tap", "repair_weld"):
-        _bev = float(req.bevel_angle or 30.0)
-        _gap = float(req.root_gap_mm if req.root_gap_mm is not None else 1.6)
-        _t = float(req.wall_thickness_mm)
-        _w = 2.0 * _t * math.tan(math.radians(_bev)) + _gap
-        _wmax = 16.0
-        _beads = max(1, min(3, int(math.ceil(_w / _wmax)))) if _t > 14.0 else 1
-        if _beads > 1:
-            _span = max(0.0, _w - 8.0)
-            _n = 0
-            for _p in passes:
-                if getattr(_p, "pass_type", "") in ("fill", "cap", "hot"):
-                    _p.bead_count = _beads
-                    _p.bead_index = 1
-                    _p.lateral_position_mm = 0.0
-                    _n += 1
-            if _n:
-                _suffix = "/B" if _beads == 2 else "/B/C"
-                notices.append(
-                    f"Split-Pass (API 1104): Ağız genişliği ≈ {_w:.1f} mm > {_wmax} mm olduğundan "
-                    f"{_n} dolgu/kapak katmanında yan yana {_beads} paso (A{_suffix}) uygulanır. "
-                    f"Hiyerarşik damla genişliği ≈ {_w / _beads:.1f} mm; ASME QW-410.1 ve ısı girdisi dağılımı etkilenir."
-                )
+    """Katman bazlı çoklu paso (split-pass) planı.
+
+    Kural: bir katmanın ağız genişliği W(y), tek paso en-boy sınırını
+    (5×elektrot çapı, proje üst sınırı 16 mm) aşarsa o katman yan yana N paso
+    ile doldurulur: N = clamp(1..4, ceil(W / w_max)). Kök ve sıcak paso (dar)
+    tek bead kalır. Yalnızca alın (V/bevel) ağızları için geçerlidir; köşe
+    (hot-tap) ve tamir kaynakları kendi geometri modellerini kullanır.
+    Standart dayanak: ASME QW-410.9 (tek/çok paso per side Essential Variable),
+    QW-409 (ısı girdisi), API 1104 Tablo 1.
+    """
+    if req.manufacturing_type in ("hot_tap", "repair_weld"):
+        return
+    jt = str(req.joint_type or "").lower()
+    if not any(k in jt for k in ("v", "bevel")):
+        return
+
+    bevel_half = float(req.bevel_angle or 30.0)
+    gap = float(req.root_gap_mm if req.root_gap_mm is not None else 1.6)
+
+    height = 0.0
+    split_layers = 0
+    total_beads = 0
+    max_w = 0.0
+
+    for idx, p in enumerate(passes):
+        try:
+            th = float(getattr(p, "layer_thickness_mm", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            th = 0.0
+        y_mid = height + th / 2.0
+        height += th
+
+        # Her paso bir katmandır; varsayılan: tek bead.
+        p.layer_index = idx + 1
+        p.bead_index = 0
+        p.lateral_position_mm = 0.0
+        p.bead_count = 1
+        p.bead_positions_mm = None
+        p.bead_span_mm = None
+
+        if getattr(p, "pass_type", "") not in ("fill", "cap"):
+            continue
+
+        w = _groove_width_at_height(y_mid, bevel_half, gap)
+        w_max = _max_bead_width_mm(getattr(p, "diameter_mm", 3.2))
+        if w <= w_max:
+            continue
+
+        n = max(1, min(4, int(math.ceil(w / w_max))))
+        if n <= 1:
+            continue
+
+        p.bead_count = n
+        p.bead_span_mm = round(w, 2)
+        p.bead_positions_mm = [round(-w / 2.0 + w * (k + 0.5) / n, 2) for k in range(n)]
+        split_layers += 1
+        total_beads += n
+        max_w = max(max_w, w)
+
+    if split_layers:
+        notices.append(
+            f"Split-Pass (Çoklu Paso / Katman): Maks. tek paso genişliği (5×elektrot çapı, ≤16 mm) "
+            f"aşıldığından {split_layers} dolgu/kapak katmanı yan yana paso ile doldurulur. "
+            f"Toplam yan yana paso: {total_beads}; en geniş katman ağızı ≈ {max_w:.1f} mm. "
+            f"Paso sırası soldan sağa (bindirme ~1/3); ASME QW-410.9 ve QW-409 (ısı girdisi dağılımı) etkilenir."
+        )
 
 
 

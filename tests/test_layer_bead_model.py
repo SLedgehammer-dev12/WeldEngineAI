@@ -1,0 +1,93 @@
+"""Kaynak katmanı / çoklu paso (split-pass) modeli testleri.
+
+Kurallar:
+- Her paso bir katmandır (layer_index).
+- Bir katmanın ağız genişliği W tek paso sınırını (5×elektrot çapı, ≤16 mm)
+  aşarsa yan yana N paso: N = clamp(1..4, ceil(W / w_max)).
+- Kök/sıcak/temper pasolar tek bead kalır.
+- Yalnızca alın (V/bevel) ağızlarında; köşe (hot-tap) ve tamir hariç.
+
+Standart dayanak: ASME QW-410.9, QW-409; API 1104 Tablo 1.
+"""
+
+from fastapi.testclient import TestClient
+
+from backend.main import app
+
+client = TestClient(app)
+
+
+def _gen(**kw):
+    body = {
+        "standard": "API 1104",
+        "product_form": "pipe",
+        "welding_process": "SMAW",
+        "category": "Category I",
+        "base_metal_1": "X65",
+        "selected_brand": "AS Kaynak",
+        "position": "5G",
+        "bevel_angle": 30.0,
+    }
+    body.update(kw)
+    r = client.post("/api/pwps/generate-passes", json=body)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_layer_index_assigned_and_thin_wall_single_bead():
+    d = _gen(wall_thickness_mm=12.0)
+    passes = d["passes"]
+    assert [p.get("layer_index") for p in passes] == list(range(1, len(passes) + 1))
+    assert all((p.get("bead_count") or 1) == 1 for p in passes)
+
+
+def test_thick_wall_split_pass_positions_are_symmetric():
+    d = _gen(wall_thickness_mm=20.0)
+    multi = [p for p in d["passes"] if (p.get("bead_count") or 1) > 1]
+    assert multi, "20 mm V-groove should trigger split-pass"
+    for p in multi:
+        n = p["bead_count"]
+        pos = p["bead_positions_mm"]
+        assert n == 2 and len(pos) == n
+        assert abs(sum(pos)) < 0.05           # simetrik (merkeze göre)
+        assert p["bead_span_mm"] > 16.0        # tetik eşiği aşılmış
+    assert any("Split-Pass" in n for n in d["notices"])
+
+
+def test_wide_groove_scales_to_three_beads_and_caps_at_four():
+    d = _gen(wall_thickness_mm=30.0)
+    counts = [(p.get("bead_count") or 1) for p in d["passes"]]
+    assert max(counts) >= 3
+    assert max(counts) <= 4                    # proje üst sınırı
+
+
+def test_root_hot_temper_are_single_bead():
+    d = _gen(wall_thickness_mm=30.0)
+    for p in d["passes"]:
+        if p.get("pass_type") in ("root", "hot", "temper_bead"):
+            assert (p.get("bead_count") or 1) == 1
+
+
+def test_square_joint_has_no_split_pass():
+    d = _gen(wall_thickness_mm=20.0, joint_type="Square (Küt Ağız)")
+    assert all((p.get("bead_count") or 1) == 1 for p in d["passes"])
+
+
+def test_hot_tap_has_no_split_pass():
+    d = _gen(wall_thickness_mm=20.0, manufacturing_type="hot_tap", category="Annex B",
+             hot_tap_fitting="split_tee", hot_tap_view="branch", fitting_thickness_mm=12.0)
+    assert all((p.get("bead_count") or 1) == 1 for p in d["passes"])
+
+
+def test_split_bead_boundary_is_deterministic_positions():
+    """bead_positions_mm merkezleri eşit aralıklı ve span ile tutarlı olmalı."""
+    d = _gen(wall_thickness_mm=30.0)
+    multi = [p for p in d["passes"] if (p.get("bead_count") or 1) > 1]
+    assert multi
+    p = max(multi, key=lambda x: x["bead_count"])
+    pos = p["bead_positions_mm"]
+    span = p["bead_span_mm"]
+    step = span / p["bead_count"]
+    gaps = [round(pos[i + 1] - pos[i], 2) for i in range(len(pos) - 1)]
+    assert all(abs(g - step) < 0.05 for g in gaps)
+    assert abs(pos[0] - (-span / 2 + step / 2)) < 0.05
