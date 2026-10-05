@@ -624,105 +624,19 @@ def recalculate_pass(req: RecalculatePassRequest):
     )
     return param.model_dump()
 
-@router.post("/generate-passes")
-def generate_passes(req: GeneratePassesRequest):
-    """
-    Generates intelligent pass layers, consumable selections, manufacturer operating parameters,
-    dynamic heat input, and PQR destructive specimen forecast.
-    """
-    if req.wall_thickness_mm <= 0:
-        raise HTTPException(status_code=400, detail="Et kalınlığı (wall_thickness_mm) 0'dan büyük olmalıdır.")
-    if req.product_form == "plate" and req.standard.startswith("API"):
-        raise HTTPException(
-            status_code=400,
-            detail="API 1104 standardı plaka kaynağını kapsamaz (yalnızca boru ve boru hattı bağlantıları). Lütfen standardı ASME Section IX olarak seçiniz."
-        )
-    if req.product_form == "pipe" and req.pipe_od_mm is not None and req.pipe_od_mm <= 0:
-        raise HTTPException(status_code=400, detail="Boru dış çapı (pipe_od_mm) 0'dan büyük olmalıdır.")
-
-    # API 1104 Section 10 (Repair) doğrulaması
-    if req.manufacturing_type == "repair_weld" and not str(req.standard or "").startswith("ASME"):
-        _valid_rt = {"full_thickness", "internal_partial", "external_partial", "cover_pass", "back_weld"}
-        if (req.repair_type or "full_thickness") not in _valid_rt:
-            raise HTTPException(
-                status_code=400,
-                detail=("Geçersiz tamir tipi (repair_type). Geçerli değerler: "
-                        "full_thickness, internal_partial, external_partial, cover_pass, back_weld (API 1104 Table 11).")
-            )
-
-    t = req.wall_thickness_mm
-    passes = []
-    brand = req.selected_brand or "Lincoln Electric"
-
-    # Resolve active consumable strategy
-    strategy, notices = resolve_consumable_strategy(req)
-
-    def get_pass_overrides(pass_idx: int, pass_type: str, pass_name: str = ""):
-        keys = [str(pass_idx), str(pass_idx - 1), pass_type.lower(), pass_name.lower()]
-
-        prog = None
-        if req.pass_progressions:
-            for k, v in req.pass_progressions.items():
-                if k.lower() in keys or k == str(pass_idx):
-                    prog = v
-                    break
-        if not prog and strategy.get("id") in ("pipeline_hybrid", "api_pipeline_hybrid"):
-            prog = "vertical_down" if pass_type == "root" else "vertical_up"
-        if not prog and (req.consumable_strategy or "auto") != "auto":
-            # Explicit senaryo seçiminde strateji ilerleme yönü varsayılan olur
-            s_prog = strategy.get("progression")
-            if s_prog in ("vertical_up", "vertical_down"):
-                prog = s_prog
-            elif s_prog == "hybrid":
-                prog = "vertical_down" if pass_type == "root" else "vertical_up"
-        prog = prog or req.progression or "vertical_down"
-
-        p_brand = None
-        if req.pass_brands:
-            for k, v in req.pass_brands.items():
-                if k.lower() in keys or k == str(pass_idx):
-                    p_brand = v
-                    break
-        p_brand = p_brand or brand
-
-        p_dia = None
-        if req.pass_diameters:
-            for k, v in req.pass_diameters.items():
-                if k.lower() in keys or k == str(pass_idx):
-                    p_dia = v
-                    break
-
-        custom_f = None
-        if req.pass_fillers:
-            for k, v in req.pass_fillers.items():
-                if k.lower() in keys or k == str(pass_idx):
-                    custom_f = v
-                    break
-        if not custom_f and req.custom_fillers:
-            custom_f = req.custom_fillers.get(pass_type)
-
-        return prog, p_brand, p_dia, custom_f
-
-    is_hot_tap = (req.manufacturing_type == "hot_tap" or req.category == "Annex B")
-    hot_tap_fitting = (req.hot_tap_fitting or "split_tee").lower()
-    tf = float(req.fitting_thickness_mm or 9.5)
-    th = float(req.wall_thickness_mm)
-    # Bransman duvari B: kullanici girdisi (branch_thickness_mm) oncelikli, yoksa fitting kalinligi
-    branch_b = float(req.branch_thickness_mm or req.fitting_thickness_mm or 9.5)
-    # Branşman oluk / manşon-branşman köşe kalınlık tabanı (t_branch)
-    t_branch_groove = min(branch_b, 9.5)
-
-    # Fitting başına izinli kaynak görünümleri (kaynak kimlik modeli)
-    _allowed_views = {
-        "split_tee": ["fillet", "longitudinal"],
-        "full_encirclement_sleeve": ["fillet", "longitudinal", "branch", "sb_fillet"],
-        "reinforcement_pad": ["fillet", "longitudinal", "branch"],
-        "saddle": ["fillet", "longitudinal", "branch"],
-        "reinforcing_sleeve": ["fillet", "longitudinal"],
-    }
-    _raw_view = (req.hot_tap_view or "fillet").lower()
-    hot_tap_view = _raw_view if _raw_view in _allowed_views.get(hot_tap_fitting, ["fillet", "longitudinal"]) else "fillet"
-
+def _resolve_pass_types_and_thicknesses(
+    req: GeneratePassesRequest,
+    strategy: Dict[str, Any],
+    is_hot_tap: bool,
+    hot_tap_view: str,
+    hot_tap_fitting: str,
+    t: float,
+    th: float,
+    tf: float,
+    branch_b: float,
+    t_branch_groove: float,
+) -> tuple:
+    """Determine the pass-type sequence and per-layer thicknesses for the geometry."""
     # Determine pass types based on target_pass_count, thickness, and hot-tap weld seam
     if is_hot_tap:
         if hot_tap_view == "fillet":
@@ -879,181 +793,17 @@ def generate_passes(req: GeneratePassesRequest):
             has_hot = t >= 4.0
             pass_types = ["root"] + (["hot"] if has_hot else []) + (["fill"] * num_fills) + ["cap"]
         thicknesses = compute_pass_layer_thicknesses(t, pass_types)
+    return pass_types, thicknesses
 
-    fill_idx = 1
-    for idx, p_type in enumerate(pass_types):
-        pass_num = idx + 1
-        if is_hot_tap and hot_tap_view == "fillet":
-            if p_type == "root":
-                p_name = "Kök Köşe Pasosu (Fillet Root)"
-            elif p_type == "temper_bead":
-                p_name = "TEMPER BEAD (Tavlama Pasosu - HAZ Sertlik Kırıcı)"
-            elif p_type == "cap":
-                p_name = "Kapak Köşe Pasosu (Fillet Cap)"
-            else:
-                p_name = f"Dolgu Köşe Pasosu {fill_idx} (Fillet Fill)"
-                fill_idx += 1
-        elif is_hot_tap and hot_tap_view == "branch":
-            if p_type == "root":
-                p_name = "Branşman Oluk Kök Pasosu (Branch Groove Root)"
-            elif p_type == "hot":
-                p_name = "Branşman Oluk Sıcak Pasosu (Branch Groove Hot Pass)"
-            elif p_type == "cap":
-                p_name = "Branşman Oluk Kapak Pasosu (Branch Groove Cap)"
-            else:
-                p_name = f"Branşman Oluk Dolgu Pasosu {fill_idx} (Branch Groove Fill)"
-                fill_idx += 1
-        elif is_hot_tap and hot_tap_view == "sb_fillet":
-            if p_type == "root":
-                p_name = "Manşon-Branşman Kök Köşe Pasosu (Sleeve-to-Branch Fillet Root)"
-            elif p_type == "cap":
-                p_name = "Manşon-Branşman Kapak Köşe Pasosu (Sleeve-to-Branch Fillet Cap)"
-            else:
-                p_name = f"Manşon-Branşman Dolgu Köşe Pasosu {fill_idx} (Sleeve-to-Branch Fillet Fill)"
-                fill_idx += 1
-        elif is_hot_tap and hot_tap_view == "longitudinal":
-            if hot_tap_fitting in ["split_tee", "full_encirclement_sleeve", "reinforcing_sleeve"]:
-                if p_type == "root":
-                    p_name = "Kök Paso (Altlık Laması Üzeri)"
-                elif p_type == "hot":
-                    p_name = "Sıcak Paso (Hot Pass)"
-                elif p_type == "cap":
-                    p_name = "Kapak Paso (Cap)"
-                else:
-                    p_name = f"Dolgu Paso {fill_idx} (Fill)"
-                    fill_idx += 1
-            else:
-                # saddle or reinforcement_pad
-                if p_type == "root":
-                    p_name = "Branşman Kök Pasosu (Branch Root)"
-                elif p_type == "cap":
-                    p_name = "Branşman Kapak Pasosu (Branch Cap)"
-                else:
-                    p_name = f"Boğaz Dolgu Pasosu {fill_idx} (Collar Fill)"
-                    fill_idx += 1
-        else:
-            if p_type == "root":
-                p_name = "Kök Paso (Root)"
-            elif p_type == "hot":
-                p_name = "Sıcak Paso (Hot Pass)"
-            elif p_type == "cap":
-                p_name = "Kapak Paso (Cap)"
-            else:
-                p_name = f"Dolgu Paso {fill_idx} (Fill)"
-                fill_idx += 1
 
-        if is_hot_tap and hot_tap_view == "longitudinal":
-            effective_weld_t = tf
-        elif is_hot_tap and hot_tap_view == "branch":
-            effective_weld_t = round(0.707 * max(3.0 * branch_b / 8.0, 6.35), 2)
-        elif is_hot_tap and hot_tap_view == "sb_fillet":
-            effective_weld_t = t_branch_groove
-        else:
-            effective_weld_t = t
-        p_prog, p_brand, p_dia, custom_p = get_pass_overrides(pass_num, p_type, p_name)
-        p_class = resolve_electrode_for_pass(
-            base_metal=req.base_metal_1,
-            pass_type=p_type,
-            progression=p_prog,
-            welding_process=req.welding_process,
-            category=req.category,
-            wall_thickness_mm=effective_weld_t,
-            custom_filler=custom_p or (strategy.get(p_type) if req.consumable_strategy and req.consumable_strategy != "auto" else None)
-        )
-        param = build_pass_param(
-            pass_number=pass_num,
-            pass_name=p_name,
-            pass_type=p_type,
-            classification=p_class,
-            wall_thickness_mm=effective_weld_t,
-            selected_brand=p_brand,
-            default_process=req.welding_process,
-            forced_progression=p_prog,
-            forced_diameter_mm=p_dia,
-            layer_thickness_mm=thicknesses[idx] if idx < len(thicknesses) else None
-        )
-        passes.append(param)
-
-    if req.pass_overrides:
-        for po in req.pass_overrides:
-            p_idx = po.get("pass_number")
-            p_name = po.get("pass_name", "")
-            for p in passes:
-                if (p_idx is not None and p.pass_number == p_idx) or (p_name and p_name.lower() in p.pass_name.lower()):
-                    if "layer_thickness_mm" in po and po["layer_thickness_mm"] is not None:
-                        p.layer_thickness_mm = float(po["layer_thickness_mm"])
-
-    # ------------------------------------------------------------------
-    # P1.2 Split-Pass (Yan Yana Çoklu Paso) modeli
-    # Kalın cidar / geniş ağız (W > 16 mm) -> dolgu & kapak katmanlarında
-    # yan yana 2-3 bead. (Plaka ve hot-tap hariç; repair kendi modelini kullanır.)
-    # ------------------------------------------------------------------
-    if req.product_form != "plate" and req.manufacturing_type not in ("hot_tap", "repair_weld"):
-        _bev = float(req.bevel_angle or 30.0)
-        _gap = float(req.root_gap_mm if req.root_gap_mm is not None else 1.6)
-        _t = float(req.wall_thickness_mm)
-        _w = 2.0 * _t * math.tan(math.radians(_bev)) + _gap
-        _wmax = 16.0
-        _beads = max(1, min(3, int(math.ceil(_w / _wmax)))) if _t > 14.0 else 1
-        if _beads > 1:
-            _span = max(0.0, _w - 8.0)
-            _n = 0
-            for _p in passes:
-                if getattr(_p, "pass_type", "") in ("fill", "cap", "hot"):
-                    _p.bead_count = _beads
-                    _p.bead_index = 1
-                    _p.lateral_position_mm = 0.0
-                    _n += 1
-            if _n:
-                _suffix = "/B" if _beads == 2 else "/B/C"
-                notices.append(
-                    f"Split-Pass (API 1104): Ağız genişliği ≈ {_w:.1f} mm > {_wmax} mm olduğundan "
-                    f"{_n} dolgu/kapak katmanında yan yana {_beads} paso (A{_suffix}) uygulanır. "
-                    f"Hiyerarşik damla genişliği ≈ {_w / _beads:.1f} mm; ASME QW-410.1 ve ısı girdisi dağılımı etkilenir."
-                )
-
-    # ------------------------------------------------------------------
-    # API 1104 Section 10 - Lokalize tamir paso modeli
-    # Tamir derinliği, tamir tipine göre belirlenir ve pasolar bu LOKAL
-    # derinlik/uzunluk boyunca üretilir (tüm çevresel kaynak değildir).
-    # ------------------------------------------------------------------
-    if req.manufacturing_type == "repair_weld":
-        _rt = (req.repair_type or "full_thickness").lower()
-        _t = float(req.wall_thickness_mm)
-        if _rt == "full_thickness":
-            repair_depth = round(_t, 2)
-        elif _rt in ("internal_partial", "external_partial"):
-            repair_depth = round(_t * 0.5, 2)
-        elif _rt == "cover_pass":
-            repair_depth = round(min(3.0, _t * 0.3), 2)
-        else:  # back_weld
-            repair_depth = round(min(2.5, _t * 0.3), 2)
-        # Katman kalınlığı ~2.2 mm hedefiyle lokal paso sayısı
-        target_beads = max(1, min(10, int(math.ceil(repair_depth / 2.2))))
-        # back_weld ve cover_pass tek katmanlıktır
-        if _rt in ("back_weld", "cover_pass"):
-            target_beads = 1
-        # Mevcut paso listesini lokal derinliğe göre kırp / katman kalınlıklarını ölçekle
-        if len(passes) > target_beads:
-            passes = passes[:target_beads]
-            if passes:
-                last = passes[-1]
-                if hasattr(last, "pass_name") and "kapak" not in last.pass_name.lower() and "cap" not in last.pass_name.lower():
-                    last.pass_name = last.pass_name + " (Tamir Kapak)"
-                if hasattr(last, "pass_type"):
-                    last.pass_type = "cap"
-        per_layer = round(repair_depth / max(len(passes), 1), 2)
-        for _p in passes:
-            _p.layer_thickness_mm = per_layer
-            _p.repair_depth_mm = repair_depth
-            _p.repair_localized = True
-        notices.append(
-            f"API 1104 Section 10 (Repair): Lokalize tamir modeli uygulandı. Tamir tipi: {_rt}, "
-            f"tamir derinliği ≈ {repair_depth} mm, lokal paso sayısı: {len(passes)} (katman ≈ {per_layer} mm), "
-            f"tamir alanı uzunluğu: {req.repair_area_length_mm if req.repair_area_length_mm else 'belirtilmedi'} mm. "
-            f"Her tamir alanı min. 50 mm olmalıdır (10.2.6.2)."
-        )
-
+def _forecast_pqr_specimens(
+    req: GeneratePassesRequest,
+    passes: List[Any],
+    is_hot_tap: bool,
+    hot_tap_view: str,
+    notices: List[str],
+) -> tuple:
+    """Compute the destructive-test specimen forecast + active process + single-pass flag."""
     # Determine PQR Destructive Test Specimen Forecast
     smys_val = 42.0
     for mat in API5L_MATERIALS:
@@ -1113,6 +863,235 @@ def generate_passes(req: GeneratePassesRequest):
             single_pass_over_13mm=single_pass_over_13mm
         )
 
+    return forecast, active_proc, single_pass_over_13mm
+
+
+def _evaluate_inservice_burn_through(
+    req: GeneratePassesRequest,
+    passes: List[Any],
+    is_hot_tap: bool,
+    hot_tap_view: str,
+    tf: float,
+) -> Dict[str, Any]:
+    """Evaluate burn-through risk for hot-tap / Annex B in-service welding."""
+    root_net_hi = passes[0].net_heat_input_kj_mm if (passes and passes[0].net_heat_input_kj_mm) else (passes[0].heat_input_kj_mm if passes else 0.8)
+    root_net_hi = passes[0].net_heat_input_kj_mm if (passes and passes[0].net_heat_input_kj_mm) else (passes[0].heat_input_kj_mm if passes else 0.8)
+
+    if is_hot_tap:
+        if hot_tap_view in ("longitudinal", "sb_fillet"):
+            if hot_tap_view == "sb_fillet":
+                burn_through_eval = {
+                    "risk_level": "SAFE",
+                    "is_thin_wall": False,
+                    "remaining_thickness_mm": min(tf, 9.5),
+                    "heat_input_kj_mm": root_net_hi,
+                    "warning": "Manşon-branşman köşe kaynağı branşman borusu ile manşon boğazı arasında kaynatılmaktadır; ana boruda delinme riski yoktur."
+                }
+            elif req.hot_tap_fitting in ["split_tee", "full_encirclement_sleeve", "reinforcing_sleeve"]:
+                burn_through_eval = {
+                    "risk_level": "SAFE",
+                    "is_thin_wall": False,
+                    "remaining_thickness_mm": tf,
+                    "heat_input_kj_mm": root_net_hi,
+                    "warning": "Boyuna dikiş çelik altlık laması (backing strip) üzerinde kaynatılmaktadır; ana boru cidarında delinme (burn-through) riski yoktur."
+                }
+            else:
+                burn_through_eval = {
+                    "risk_level": "SAFE",
+                    "is_thin_wall": False,
+                    "remaining_thickness_mm": min(tf, 9.5),
+                    "heat_input_kj_mm": root_net_hi,
+                    "warning": "İç branşman boğaz kaynağı branşman borusu ile takviye elemanı arasında kaynatılmaktadır; ana boruda delinme riski yoktur."
+                }
+        elif req.hot_tap_fitting == "reinforcing_sleeve":
+            burn_through_eval = {
+                "risk_level": "SAFE",
+                "is_thin_wall": False,
+                "remaining_thickness_mm": req.wall_thickness_mm,
+                "heat_input_kj_mm": 0.0,
+                "warning": "Tip A manşonlarda ana boruya köşe kaynağı yapılmaz (ASME B31.8 §851.4). Delinme riski yoktur."
+            }
+        else:
+            burn_through_eval = evaluate_annex_b_burn_through(req.wall_thickness_mm, root_net_hi)
+    else:
+        # Burn-through evaluation only for hot-tap / Annex B in-service welding
+        is_hot_tap = req.manufacturing_type == "hot_tap" or req.category == "Annex B"
+        if is_hot_tap:
+            burn_through_eval = evaluate_annex_b_burn_through(
+                req.wall_thickness_mm,
+                root_net_hi,
+                flow_rate_m3s=req.flow_rate_m3s,
+                pressure_bar=req.pressure_bar,
+                fluid_type=req.fluid_type or "gas",
+            )
+        else:
+            burn_through_eval = {
+                "risk_level": "NOT_APPLICABLE",
+                "is_thin_wall": False,
+                "remaining_thickness_mm": req.wall_thickness_mm,
+                "heat_input_kj_mm": root_net_hi,
+                "warning": "Delinme (burn-through) riski yalnızca Annex B / Hot-Tap senaryolarında değerlendirilir."
+            }
+
+    return burn_through_eval
+
+
+def _apply_split_pass_model(req: GeneratePassesRequest, passes: List[Any], notices: List[str]) -> None:
+    """Mark fill/cap passes for side-by-side split-pass on wide/thick grooves."""
+    # ------------------------------------------------------------------
+    # P1.2 Split-Pass (Yan Yana Çoklu Paso) modeli
+    # Kalın cidar / geniş ağız (W > 16 mm) -> dolgu & kapak katmanlarında
+    # yan yana 2-3 bead. (Plaka ve hot-tap hariç; repair kendi modelini kullanır.)
+    # ------------------------------------------------------------------
+    if req.product_form != "plate" and req.manufacturing_type not in ("hot_tap", "repair_weld"):
+        _bev = float(req.bevel_angle or 30.0)
+        _gap = float(req.root_gap_mm if req.root_gap_mm is not None else 1.6)
+        _t = float(req.wall_thickness_mm)
+        _w = 2.0 * _t * math.tan(math.radians(_bev)) + _gap
+        _wmax = 16.0
+        _beads = max(1, min(3, int(math.ceil(_w / _wmax)))) if _t > 14.0 else 1
+        if _beads > 1:
+            _span = max(0.0, _w - 8.0)
+            _n = 0
+            for _p in passes:
+                if getattr(_p, "pass_type", "") in ("fill", "cap", "hot"):
+                    _p.bead_count = _beads
+                    _p.bead_index = 1
+                    _p.lateral_position_mm = 0.0
+                    _n += 1
+            if _n:
+                _suffix = "/B" if _beads == 2 else "/B/C"
+                notices.append(
+                    f"Split-Pass (API 1104): Ağız genişliği ≈ {_w:.1f} mm > {_wmax} mm olduğundan "
+                    f"{_n} dolgu/kapak katmanında yan yana {_beads} paso (A{_suffix}) uygulanır. "
+                    f"Hiyerarşik damla genişliği ≈ {_w / _beads:.1f} mm; ASME QW-410.1 ve ısı girdisi dağılımı etkilenir."
+                )
+
+
+
+def _apply_repair_weld_model(req: GeneratePassesRequest, passes: List[Any], notices: List[str]) -> List[Any]:
+    """Apply API 1104 Section 10 localized repair-pass model; returns (possibly trimmed) passes."""
+    # ------------------------------------------------------------------
+    # API 1104 Section 10 - Lokalize tamir paso modeli
+    # Tamir derinliği, tamir tipine göre belirlenir ve pasolar bu LOKAL
+    # derinlik/uzunluk boyunca üretilir (tüm çevresel kaynak değildir).
+    # ------------------------------------------------------------------
+    if req.manufacturing_type == "repair_weld":
+        _rt = (req.repair_type or "full_thickness").lower()
+        _t = float(req.wall_thickness_mm)
+        if _rt == "full_thickness":
+            repair_depth = round(_t, 2)
+        elif _rt in ("internal_partial", "external_partial"):
+            repair_depth = round(_t * 0.5, 2)
+        elif _rt == "cover_pass":
+            repair_depth = round(min(3.0, _t * 0.3), 2)
+        else:  # back_weld
+            repair_depth = round(min(2.5, _t * 0.3), 2)
+        # Katman kalınlığı ~2.2 mm hedefiyle lokal paso sayısı
+        target_beads = max(1, min(10, int(math.ceil(repair_depth / 2.2))))
+        # back_weld ve cover_pass tek katmanlıktır
+        if _rt in ("back_weld", "cover_pass"):
+            target_beads = 1
+        # Mevcut paso listesini lokal derinliğe göre kırp / katman kalınlıklarını ölçekle
+        if len(passes) > target_beads:
+            passes = passes[:target_beads]
+            if passes:
+                last = passes[-1]
+                if hasattr(last, "pass_name") and "kapak" not in last.pass_name.lower() and "cap" not in last.pass_name.lower():
+                    last.pass_name = last.pass_name + " (Tamir Kapak)"
+                if hasattr(last, "pass_type"):
+                    last.pass_type = "cap"
+        per_layer = round(repair_depth / max(len(passes), 1), 2)
+        for _p in passes:
+            _p.layer_thickness_mm = per_layer
+            _p.repair_depth_mm = repair_depth
+            _p.repair_localized = True
+        notices.append(
+            f"API 1104 Section 10 (Repair): Lokalize tamir modeli uygulandı. Tamir tipi: {_rt}, "
+            f"tamir derinliği ≈ {repair_depth} mm, lokal paso sayısı: {len(passes)} (katman ≈ {per_layer} mm), "
+            f"tamir alanı uzunluğu: {req.repair_area_length_mm if req.repair_area_length_mm else 'belirtilmedi'} mm. "
+            f"Her tamir alanı min. 50 mm olmalıdır (10.2.6.2)."
+        )
+
+    return passes
+
+
+def _pass_display_name(p_type: str, is_hot_tap: bool, hot_tap_view: str, hot_tap_fitting: str, fill_idx: int) -> tuple:
+    """Return the localized pass name and the updated fill index."""
+    if is_hot_tap and hot_tap_view == "fillet":
+        if p_type == "root":
+            p_name = "Kök Köşe Pasosu (Fillet Root)"
+        elif p_type == "temper_bead":
+            p_name = "TEMPER BEAD (Tavlama Pasosu - HAZ Sertlik Kırıcı)"
+        elif p_type == "cap":
+            p_name = "Kapak Köşe Pasosu (Fillet Cap)"
+        else:
+            p_name = f"Dolgu Köşe Pasosu {fill_idx} (Fillet Fill)"
+            fill_idx += 1
+    elif is_hot_tap and hot_tap_view == "branch":
+        if p_type == "root":
+            p_name = "Branşman Oluk Kök Pasosu (Branch Groove Root)"
+        elif p_type == "hot":
+            p_name = "Branşman Oluk Sıcak Pasosu (Branch Groove Hot Pass)"
+        elif p_type == "cap":
+            p_name = "Branşman Oluk Kapak Pasosu (Branch Groove Cap)"
+        else:
+            p_name = f"Branşman Oluk Dolgu Pasosu {fill_idx} (Branch Groove Fill)"
+            fill_idx += 1
+    elif is_hot_tap and hot_tap_view == "sb_fillet":
+        if p_type == "root":
+            p_name = "Manşon-Branşman Kök Köşe Pasosu (Sleeve-to-Branch Fillet Root)"
+        elif p_type == "cap":
+            p_name = "Manşon-Branşman Kapak Köşe Pasosu (Sleeve-to-Branch Fillet Cap)"
+        else:
+            p_name = f"Manşon-Branşman Dolgu Köşe Pasosu {fill_idx} (Sleeve-to-Branch Fillet Fill)"
+            fill_idx += 1
+    elif is_hot_tap and hot_tap_view == "longitudinal":
+        if hot_tap_fitting in ["split_tee", "full_encirclement_sleeve", "reinforcing_sleeve"]:
+            if p_type == "root":
+                p_name = "Kök Paso (Altlık Laması Üzeri)"
+            elif p_type == "hot":
+                p_name = "Sıcak Paso (Hot Pass)"
+            elif p_type == "cap":
+                p_name = "Kapak Paso (Cap)"
+            else:
+                p_name = f"Dolgu Paso {fill_idx} (Fill)"
+                fill_idx += 1
+        else:
+            # saddle or reinforcement_pad
+            if p_type == "root":
+                p_name = "Branşman Kök Pasosu (Branch Root)"
+            elif p_type == "cap":
+                p_name = "Branşman Kapak Pasosu (Branch Cap)"
+            else:
+                p_name = f"Boğaz Dolgu Pasosu {fill_idx} (Collar Fill)"
+                fill_idx += 1
+    else:
+        if p_type == "root":
+            p_name = "Kök Paso (Root)"
+        elif p_type == "hot":
+            p_name = "Sıcak Paso (Hot Pass)"
+        elif p_type == "cap":
+            p_name = "Kapak Paso (Cap)"
+        else:
+            p_name = f"Dolgu Paso {fill_idx} (Fill)"
+            fill_idx += 1
+
+    return p_name, fill_idx
+
+
+def _append_construction_notices(
+    req: GeneratePassesRequest,
+    passes: List[Any],
+    strategy: Dict[str, Any],
+    notices: List[str],
+    is_hot_tap: bool,
+    hot_tap_view: str,
+    single_pass_over_13mm: bool,
+    tf: float,
+    th: float,
+) -> None:
+    """Append fit-up / taper / undermatch / temper-bead / tie-in construction notices."""
     # Engineering notices for thin wall, single-pass limit, hot-tap & undermatch
     if req.wall_thickness_mm < 4.0:
         notices.append(
@@ -1294,65 +1273,166 @@ def generate_passes(req: GeneratePassesRequest):
                 f"Temper Bead doğrulaması: HI_TB ({tb_hi} kJ/mm) ≥ HI_kök ({root_hi} kJ/mm) sağlanmıştır."
             )
 
-    # In-service risk analysis (Annex B thermal conduction model uses net heat input: k * Arc Energy)
-    root_net_hi = passes[0].net_heat_input_kj_mm if (passes and passes[0].net_heat_input_kj_mm) else (passes[0].heat_input_kj_mm if passes else 0.8)
 
-    if is_hot_tap:
-        if hot_tap_view in ("longitudinal", "sb_fillet"):
-            if hot_tap_view == "sb_fillet":
-                burn_through_eval = {
-                    "risk_level": "SAFE",
-                    "is_thin_wall": False,
-                    "remaining_thickness_mm": min(tf, 9.5),
-                    "heat_input_kj_mm": root_net_hi,
-                    "warning": "Manşon-branşman köşe kaynağı branşman borusu ile manşon boğazı arasında kaynatılmaktadır; ana boruda delinme riski yoktur."
-                }
-            elif req.hot_tap_fitting in ["split_tee", "full_encirclement_sleeve", "reinforcing_sleeve"]:
-                burn_through_eval = {
-                    "risk_level": "SAFE",
-                    "is_thin_wall": False,
-                    "remaining_thickness_mm": tf,
-                    "heat_input_kj_mm": root_net_hi,
-                    "warning": "Boyuna dikiş çelik altlık laması (backing strip) üzerinde kaynatılmaktadır; ana boru cidarında delinme (burn-through) riski yoktur."
-                }
-            else:
-                burn_through_eval = {
-                    "risk_level": "SAFE",
-                    "is_thin_wall": False,
-                    "remaining_thickness_mm": min(tf, 9.5),
-                    "heat_input_kj_mm": root_net_hi,
-                    "warning": "İç branşman boğaz kaynağı branşman borusu ile takviye elemanı arasında kaynatılmaktadır; ana boruda delinme riski yoktur."
-                }
-        elif req.hot_tap_fitting == "reinforcing_sleeve":
-            burn_through_eval = {
-                "risk_level": "SAFE",
-                "is_thin_wall": False,
-                "remaining_thickness_mm": req.wall_thickness_mm,
-                "heat_input_kj_mm": 0.0,
-                "warning": "Tip A manşonlarda ana boruya köşe kaynağı yapılmaz (ASME B31.8 §851.4). Delinme riski yoktur."
-            }
-        else:
-            burn_through_eval = evaluate_annex_b_burn_through(req.wall_thickness_mm, root_net_hi)
-    else:
-        # Burn-through evaluation only for hot-tap / Annex B in-service welding
-        is_hot_tap = req.manufacturing_type == "hot_tap" or req.category == "Annex B"
-        if is_hot_tap:
-            burn_through_eval = evaluate_annex_b_burn_through(
-                req.wall_thickness_mm,
-                root_net_hi,
-                flow_rate_m3s=req.flow_rate_m3s,
-                pressure_bar=req.pressure_bar,
-                fluid_type=req.fluid_type or "gas",
+
+@router.post("/generate-passes")
+def generate_passes(req: GeneratePassesRequest):
+    """
+    Generates intelligent pass layers, consumable selections, manufacturer operating parameters,
+    dynamic heat input, and PQR destructive specimen forecast.
+    """
+    if req.wall_thickness_mm <= 0:
+        raise HTTPException(status_code=400, detail="Et kalınlığı (wall_thickness_mm) 0'dan büyük olmalıdır.")
+    if req.product_form == "plate" and req.standard.startswith("API"):
+        raise HTTPException(
+            status_code=400,
+            detail="API 1104 standardı plaka kaynağını kapsamaz (yalnızca boru ve boru hattı bağlantıları). Lütfen standardı ASME Section IX olarak seçiniz."
+        )
+    if req.product_form == "pipe" and req.pipe_od_mm is not None and req.pipe_od_mm <= 0:
+        raise HTTPException(status_code=400, detail="Boru dış çapı (pipe_od_mm) 0'dan büyük olmalıdır.")
+
+    # API 1104 Section 10 (Repair) doğrulaması
+    if req.manufacturing_type == "repair_weld" and not str(req.standard or "").startswith("ASME"):
+        _valid_rt = {"full_thickness", "internal_partial", "external_partial", "cover_pass", "back_weld"}
+        if (req.repair_type or "full_thickness") not in _valid_rt:
+            raise HTTPException(
+                status_code=400,
+                detail=("Geçersiz tamir tipi (repair_type). Geçerli değerler: "
+                        "full_thickness, internal_partial, external_partial, cover_pass, back_weld (API 1104 Table 11).")
             )
-        else:
-            burn_through_eval = {
-                "risk_level": "NOT_APPLICABLE",
-                "is_thin_wall": False,
-                "remaining_thickness_mm": req.wall_thickness_mm,
-                "heat_input_kj_mm": root_net_hi,
-                "warning": "Delinme (burn-through) riski yalnızca Annex B / Hot-Tap senaryolarında değerlendirilir."
-            }
 
+    t = req.wall_thickness_mm
+    passes = []
+    brand = req.selected_brand or "Lincoln Electric"
+
+    # Resolve active consumable strategy
+    strategy, notices = resolve_consumable_strategy(req)
+
+    def get_pass_overrides(pass_idx: int, pass_type: str, pass_name: str = ""):
+        keys = [str(pass_idx), str(pass_idx - 1), pass_type.lower(), pass_name.lower()]
+
+        prog = None
+        if req.pass_progressions:
+            for k, v in req.pass_progressions.items():
+                if k.lower() in keys or k == str(pass_idx):
+                    prog = v
+                    break
+        if not prog and strategy.get("id") in ("pipeline_hybrid", "api_pipeline_hybrid"):
+            prog = "vertical_down" if pass_type == "root" else "vertical_up"
+        if not prog and (req.consumable_strategy or "auto") != "auto":
+            # Explicit senaryo seçiminde strateji ilerleme yönü varsayılan olur
+            s_prog = strategy.get("progression")
+            if s_prog in ("vertical_up", "vertical_down"):
+                prog = s_prog
+            elif s_prog == "hybrid":
+                prog = "vertical_down" if pass_type == "root" else "vertical_up"
+        prog = prog or req.progression or "vertical_down"
+
+        p_brand = None
+        if req.pass_brands:
+            for k, v in req.pass_brands.items():
+                if k.lower() in keys or k == str(pass_idx):
+                    p_brand = v
+                    break
+        p_brand = p_brand or brand
+
+        p_dia = None
+        if req.pass_diameters:
+            for k, v in req.pass_diameters.items():
+                if k.lower() in keys or k == str(pass_idx):
+                    p_dia = v
+                    break
+
+        custom_f = None
+        if req.pass_fillers:
+            for k, v in req.pass_fillers.items():
+                if k.lower() in keys or k == str(pass_idx):
+                    custom_f = v
+                    break
+        if not custom_f and req.custom_fillers:
+            custom_f = req.custom_fillers.get(pass_type)
+
+        return prog, p_brand, p_dia, custom_f
+
+    is_hot_tap = (req.manufacturing_type == "hot_tap" or req.category == "Annex B")
+    hot_tap_fitting = (req.hot_tap_fitting or "split_tee").lower()
+    tf = float(req.fitting_thickness_mm or 9.5)
+    th = float(req.wall_thickness_mm)
+    # Bransman duvari B: kullanici girdisi (branch_thickness_mm) oncelikli, yoksa fitting kalinligi
+    branch_b = float(req.branch_thickness_mm or req.fitting_thickness_mm or 9.5)
+    # Branşman oluk / manşon-branşman köşe kalınlık tabanı (t_branch)
+    t_branch_groove = min(branch_b, 9.5)
+
+    # Fitting başına izinli kaynak görünümleri (kaynak kimlik modeli)
+    _allowed_views = {
+        "split_tee": ["fillet", "longitudinal"],
+        "full_encirclement_sleeve": ["fillet", "longitudinal", "branch", "sb_fillet"],
+        "reinforcement_pad": ["fillet", "longitudinal", "branch"],
+        "saddle": ["fillet", "longitudinal", "branch"],
+        "reinforcing_sleeve": ["fillet", "longitudinal"],
+    }
+    _raw_view = (req.hot_tap_view or "fillet").lower()
+    hot_tap_view = _raw_view if _raw_view in _allowed_views.get(hot_tap_fitting, ["fillet", "longitudinal"]) else "fillet"
+
+    # Determine pass types based on target_pass_count, thickness, and hot-tap weld seam
+    pass_types, thicknesses = _resolve_pass_types_and_thicknesses(
+        req, strategy, is_hot_tap, hot_tap_view, hot_tap_fitting, t, th, tf, branch_b, t_branch_groove
+    )
+
+    fill_idx = 1
+    for idx, p_type in enumerate(pass_types):
+        pass_num = idx + 1
+        p_name, fill_idx = _pass_display_name(p_type, is_hot_tap, hot_tap_view, hot_tap_fitting, fill_idx)
+        if is_hot_tap and hot_tap_view == "longitudinal":
+            effective_weld_t = tf
+        elif is_hot_tap and hot_tap_view == "branch":
+            effective_weld_t = round(0.707 * max(3.0 * branch_b / 8.0, 6.35), 2)
+        elif is_hot_tap and hot_tap_view == "sb_fillet":
+            effective_weld_t = t_branch_groove
+        else:
+            effective_weld_t = t
+        p_prog, p_brand, p_dia, custom_p = get_pass_overrides(pass_num, p_type, p_name)
+        p_class = resolve_electrode_for_pass(
+            base_metal=req.base_metal_1,
+            pass_type=p_type,
+            progression=p_prog,
+            welding_process=req.welding_process,
+            category=req.category,
+            wall_thickness_mm=effective_weld_t,
+            custom_filler=custom_p or (strategy.get(p_type) if req.consumable_strategy and req.consumable_strategy != "auto" else None)
+        )
+        param = build_pass_param(
+            pass_number=pass_num,
+            pass_name=p_name,
+            pass_type=p_type,
+            classification=p_class,
+            wall_thickness_mm=effective_weld_t,
+            selected_brand=p_brand,
+            default_process=req.welding_process,
+            forced_progression=p_prog,
+            forced_diameter_mm=p_dia,
+            layer_thickness_mm=thicknesses[idx] if idx < len(thicknesses) else None
+        )
+        passes.append(param)
+
+    if req.pass_overrides:
+        for po in req.pass_overrides:
+            p_idx = po.get("pass_number")
+            p_name = po.get("pass_name", "")
+            for p in passes:
+                if (p_idx is not None and p.pass_number == p_idx) or (p_name and p_name.lower() in p.pass_name.lower()):
+                    if "layer_thickness_mm" in po and po["layer_thickness_mm"] is not None:
+                        p.layer_thickness_mm = float(po["layer_thickness_mm"])
+
+    _apply_split_pass_model(req, passes, notices)
+
+    passes = _apply_repair_weld_model(req, passes, notices)
+
+    forecast, active_proc, single_pass_over_13mm = _forecast_pqr_specimens(
+        req, passes, is_hot_tap, hot_tap_view, notices
+    )
+    _append_construction_notices(req, passes, strategy, notices, is_hot_tap, hot_tap_view, single_pass_over_13mm, tf, th)
+    burn_through_eval = _evaluate_inservice_burn_through(req, passes, is_hot_tap, hot_tap_view, tf)
     # Dynamic thermal & metallurgical engineering recommendations
     is_cell = False
     if passes:
