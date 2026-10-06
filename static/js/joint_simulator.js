@@ -312,6 +312,8 @@ class JointSimulator2D {
                 const layerThicknessText = (typeof p.layer_thickness_mm === "number" && p.layer_thickness_mm > 0)
                     ? p.layer_thickness_mm.toFixed(1) + "mm"
                     : ((tVal / totalPasses).toFixed(1) + "mm");
+                const layerNum = Number(p.layer_index);
+                const layerPrefix = (Number.isFinite(layerNum) && layerNum > 0) ? `L${layerNum}·` : "";
 
                 svg += `
                 <path id="pass-path-${idx}"
@@ -346,7 +348,7 @@ class JointSimulator2D {
                       font-size="${totalPasses > 6 ? 9 : 10}" 
                       font-weight="bold" 
                       class="pointer-events-none select-none">
-                    P${idx + 1} <tspan font-size="${totalPasses > 6 ? 7 : 8}" fill="${isSelected ? '#fef3c7' : '#bae6fd'}">(${layerThicknessText})</tspan>
+                    ${layerPrefix}P${idx + 1} <tspan font-size="${totalPasses > 6 ? 7 : 8}" fill="${isSelected ? '#fef3c7' : '#bae6fd'}">(${layerThicknessText})</tspan>
                 </text>
                 `;
             });
@@ -461,7 +463,12 @@ class JointSimulator2D {
                 const q = (M, f) => [A[0] + (M[0] - A[0]) * f, A[1] + (M[1] - A[1]) * f];
                 const b1 = q(B, f0), b2 = q(B, f1), c2 = q(C, f1), c1 = q(C, f0);
                 const sel = this.selectedPassIndex === i;
-                s += `<polygon points="${ftF(b1)} ${ftF(b2)} ${ftF(c2)} ${ftF(c1)}" fill="${ftFillOf(ftPtOf(p, i))}" stroke="${sel ? "#ffffff" : "#e2e8f0"}" stroke-width="${sel ? 1.6 : 0.7}" opacity="0.92" onclick="window.jointSim.selectPass(${i})" style="cursor:pointer"><title>P${i + 1} ${ftPtOf(p, i)}</title></polygon>`;
+                const ftLayerNum = Number(p.layer_index);
+                const ftLayerPrefix = (Number.isFinite(ftLayerNum) && ftLayerNum > 0) ? `L${ftLayerNum}·` : "";
+                const ftHi = p.heat_input_kj_mm;
+                const ftHiTxt = (ftHi !== null && ftHi !== undefined && ftHi !== "") ? ` – ${ftHi} kJ/mm` : "";
+                const ftBeadTxt = (Number(p.bead_count) > 1) ? ` – yan yana ${p.bead_count} paso` : "";
+                s += `<polygon points="${ftF(b1)} ${ftF(b2)} ${ftF(c2)} ${ftF(c1)}" fill="${ftFillOf(ftPtOf(p, i))}" stroke="${sel ? "#ffffff" : "#e2e8f0"}" stroke-width="${sel ? 1.6 : 0.7}" opacity="0.92" onclick="window.jointSim.selectPass(${i})" style="cursor:pointer"><title>${ftLayerPrefix}P${i + 1} ${ftPtOf(p, i)}${ftHiTxt}${ftBeadTxt}</title></polygon>`;
                 // P1.2 Split-pass: yan yana bead sınırları
                 if (Number(p.bead_count) > 1) {
                     for (let k = 1; k < Number(p.bead_count); k++) {
@@ -473,7 +480,7 @@ class JointSimulator2D {
                 }
                 if (ftN <= 4) {
                     const fm = f0 + (f1 - f0) / 2, my = A[1] + (B[1] - A[1]) * fm;
-                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">P${i + 1}</text>`;
+                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${ftLayerPrefix}P${i + 1}</text>`;
                 }
             });
             if (ftN > 4) {
@@ -1128,7 +1135,7 @@ class JointSimulator2D {
                 s += `<polygon points="${F(b1)} ${F(b2)} ${F(c2)} ${F(c1)}" fill="${fillOf(ptOf(p, i))}" stroke="${sel ? "#ffffff" : "#e2e8f0"}" stroke-width="${sel ? 1.6 : 0.7}" opacity="0.92" onclick="window.jointSim.selectPass(${i})" style="cursor:pointer"><title>P${i + 1} ${ptOf(p, i)}</title></polygon>`;
                 if (showAll) {
                     const fm = f0 + (f1 - f0) / 2, my = A[1] + (B[1] - A[1]) * fm;
-                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">P${i + 1}</text>`;
+                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${ftLayerPrefix}P${i + 1}</text>`;
                 }
             });
             if (!showAll) {
@@ -1466,7 +1473,7 @@ class JointSimulator2D {
                 s += `<polygon points="${padF(b1)} ${padF(b2)} ${padF(c2)} ${padF(c1)}" fill="${padFillOf(padPtOf(p, i))}" stroke="${sel ? "#ffffff" : "#e2e8f0"}" stroke-width="${sel ? 1.6 : 0.7}" opacity="0.92" onclick="window.jointSim.selectPass(${i})" style="cursor:pointer"><title>P${i + 1} ${padPtOf(p, i)}</title></polygon>`;
                 if (padN <= 4) {
                     const fm = f0 + (f1 - f0) / 2, my = A[1] + (B[1] - A[1]) * fm;
-                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">P${i + 1}</text>`;
+                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${ftLayerPrefix}P${i + 1}</text>`;
                 }
             });
             if (padN > 4) {
@@ -1590,7 +1597,7 @@ class JointSimulator2D {
                 s += `<polygon points="${F(b1)} ${F(b2)} ${F(c2)} ${F(c1)}" fill="${fillOf(ptOf(p, i))}" stroke="${sel ? "#ffffff" : "#e2e8f0"}" stroke-width="${sel ? 1.6 : 0.7}" opacity="0.92" onclick="window.jointSim.selectPass(${i})" style="cursor:pointer"><title>P${i + 1} ${ptOf(p, i)}</title></polygon>`;
                 if (nPass <= 4) {
                     const fm = f0 + (f1 - f0) / 2, my = A[1] + (B[1] - A[1]) * fm;
-                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">P${i + 1}</text>`;
+                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${ftLayerPrefix}P${i + 1}</text>`;
                 }
             });
             if (nPass > 4) {
