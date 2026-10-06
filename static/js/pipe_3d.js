@@ -178,7 +178,7 @@ class PipeSpecimen3D {
         this.renderer.setSize(width, height);
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         this.renderer.shadowMap.enabled = true;
-        this.container.innerHTML = "";
+        this.container.querySelectorAll("canvas").forEach((c) => c.remove());
         this.container.style.position = "relative";
         this.container.appendChild(this.renderer.domElement);
 
@@ -491,6 +491,11 @@ class PipeSpecimen3D {
         return new THREE.TubeGeometry(curve, 64, tubeRadius, 12, true);
     }
 
+    _toggleWeldLegend(show) {
+        const el = document.getElementById("weld-layer-legend");
+        if (el) el.classList.toggle("hidden", !show);
+    }
+
     setWeldLayers(passes) {
         // Katman/paso (bead) görselleştirmesi: bir halka = bir paso.
         // Katmanlar dışa doğru yığılır; aynı katmandaki yan yana bead'ler
@@ -504,6 +509,7 @@ class PipeSpecimen3D {
             this.weldLayerGroup = null;
         }
         if (this.weldBead) this.weldBead.visible = true;
+        this._toggleWeldLegend(false);
 
         if (!Array.isArray(passes) || passes.length === 0) return;
         if (this.manufacturingType === "hot_tap" || this.productForm === "plate") return;
@@ -554,6 +560,7 @@ class PipeSpecimen3D {
         this.scene.add(group);
         this.weldLayerGroup = group;
         if (this.weldBead) this.weldBead.visible = false;
+        this._toggleWeldLegend(true);
     }
 
     buildCoupon() {
