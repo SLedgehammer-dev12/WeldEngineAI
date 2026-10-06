@@ -17,6 +17,12 @@ Kaynaklar (üretici ürün veri sayfaları):
   https://esab.com/lv/eur_en/products-solutions/product/filler-metals/mild-steel/mig-wires-tig-rods-gmaw-gtaw/ok-aristorod-12-50/
 - Lincoln Outershield 71M (E71T-1M):
   https://www.lincolnelectric.com/en/Products/outershield71m_fcawg
+- Lincoln Pipeliner Arc 80 (E8010-P1):
+  https://www.lincolnelectric.com/en/Products/pipelinerarc80_smaw
+- Lincoln Excalibur 7018-1 MR (E7018-1):
+  https://www.lincolnelectric.com/en/products/excalibur70181mr_smaw
+- Lincoln Innershield NR-207 (E71T-8):
+  https://www.lincolnelectric.com/en/Products/innershieldnr207_fcaws
 
 Not: Katalog çap anahtarları metrik nomimal (2.5/5.0) kullanır; üretici verilerindeki
 en yakın çapa eşlenir (örn. 3/16" -> 4.8 mm == 5.0 mm anahtarı). Tolerans ±5 A.
@@ -36,6 +42,9 @@ REFERENCE_AMPS = {
     ("E7018", "Böhler Welding"): {2.5: (80, 110), 3.2: (100, 140), 4.0: (130, 180), 5.0: (180, 230)},
     ("ER70S-6", "ESAB"): {0.8: (60, 200), 0.9: (70, 250), 1.0: (80, 300), 1.2: (120, 380)},
     ("E71T-1M", "Lincoln Electric"): {1.2: (140, 260), 1.6: (205, 445)},
+    ("E8010-P1", "Lincoln Electric"): {4.0: (100, 165), 4.8: (125, 205)},
+    ("E7018-1", "Lincoln Electric"): {2.5: (70, 110), 3.2: (90, 160), 4.0: (130, 210)},
+    ("E71T-8", "Lincoln Electric"): {1.6: (190, 295), 2.0: (205, 300)},
 }
 
 
