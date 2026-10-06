@@ -2753,7 +2753,18 @@ async function updatePassParam(index, field, value) {
     // Validate boundary enforcement via API
     try {
         const std = document.getElementById("pwps-standard")?.value || "API 1104";
-        const res = await fetch(`/api/pwps/validate-param?classification=${encodeURIComponent(p.filler_metal)}&diameter_mm=${p.diameter_mm}&amperage=${p.amperage}&voltage=${p.voltage}&travel_speed_mm_min=${p.travel_speed_mm_min}&layer_thickness_mm=${p.layer_thickness_mm || 0}&standard=${encodeURIComponent(std)}`, {
+        const params = new URLSearchParams({
+            classification: p.filler_metal,
+            diameter_mm: p.diameter_mm,
+            amperage: p.amperage,
+            voltage: p.voltage,
+            travel_speed_mm_min: p.travel_speed_mm_min,
+            layer_thickness_mm: p.layer_thickness_mm || 0,
+            standard: std,
+        });
+        const maxLayer = parseFloat(document.getElementById("pwps-layer-max")?.value);
+        if (Number.isFinite(maxLayer)) params.set("max_layer_thickness_mm", maxLayer);
+        const res = await fetch(`/api/pwps/validate-param?${params.toString()}`, {
             method: "POST"
         });
         const valData = await res.json();
@@ -2782,11 +2793,15 @@ async function updatePassParam(index, field, value) {
             alert(`Sınır Kontrol Hatası (${p.pass_name}):\n` + valData.errors.join("\n"));
         }
 
-        // ASME QW-403.9: >13 mm ihlal değil, 1.1T kısıtı — bloklamayan uyarı
+        // ASME QW-403.9 / katman kalınlığı sınırı — bloklamayan uyarı
         if (valData.warnings && valData.warnings.length && hiCell) {
+            const lim = valData.layer_limits;
+            const isLayerWarn = lim && lim.effective_max_mm != null &&
+                Number(p.layer_thickness_mm) > Number(lim.effective_max_mm);
+            const label = isLayerWarn ? "⚠ Katman Kalın." : "⚠ QW-403.9: Tmax=1.1T";
             hiCell.insertAdjacentHTML(
                 "beforeend",
-                `<div class="text-[9px] text-amber-300 font-mono mt-0.5" title="${valData.warnings.join(" ").replace(/"/g, "&quot;")}">⚠ QW-403.9: Tmax=1.1T</div>`
+                `<div class="text-[9px] text-amber-300 font-mono mt-0.5" title="${valData.warnings.join(" ").replace(/"/g, "&quot;")}">${label}</div>`
             );
         }
 

@@ -1787,7 +1787,9 @@ def validate_param(
     welding_process: str = "SMAW",
     layer_thickness_mm: Optional[float] = None,
     standard: Optional[str] = None,
-    coupon_thickness_mm: Optional[float] = None
+    coupon_thickness_mm: Optional[float] = None,
+    max_layer_thickness_mm: Optional[float] = None,
+    min_layer_thickness_mm: Optional[float] = None
 ):
     """
     Boundary enforcement: Checks against manufacturer catalog limits.
@@ -1836,6 +1838,32 @@ def validate_param(
     elif layer_thickness_mm is not None and layer_thickness_mm <= 13.0 and is_asme:
         qw403_9 = {"single_pass_over_13mm": False, "qualified_max_base_metal_mm": None, "rule": "ASME QW-403.9 / QW-451.1 Not 3"}
 
+    # Katman kalınlığı sınır kontrolü (süreç tabanlı + proje)
+    layer_limits = None
+    if layer_thickness_mm is not None:
+        proc_lt = (welding_process or "SMAW").upper()
+        proc_target = LAYER_TARGET_BY_PROCESS.get(proc_lt, 2.2)
+        proc_max = LAYER_MAX_BY_PROCESS.get(proc_lt, 3.5)
+        eff_max = max_layer_thickness_mm if (max_layer_thickness_mm and max_layer_thickness_mm > 0) else proc_max
+        layer_limits = {
+            "process": proc_lt,
+            "target_mm": proc_target,
+            "process_max_mm": proc_max,
+            "effective_max_mm": eff_max,
+        }
+        enforce_layer = bool(max_layer_thickness_mm and max_layer_thickness_mm > 0) or is_asme
+        if enforce_layer and layer_thickness_mm > eff_max:
+            warnings.append(
+                f"Katman kalınlığı ({layer_thickness_mm} mm), {proc_lt} için etkin maksimumu "
+                f"({eff_max} mm) aşıyor. Katman daha ince pasolara bölünmelidir (Split-Pass). "
+                f"(Tarama değeri; proje WPS/şartnamesine göre teyit edilmelidir.)"
+            )
+        if min_layer_thickness_mm is not None and min_layer_thickness_mm > 0 and layer_thickness_mm < min_layer_thickness_mm:
+            warnings.append(
+                f"Katman kalınlığı ({layer_thickness_mm} mm), belirtilen minimumun "
+                f"({min_layer_thickness_mm} mm) altındadır."
+            )
+
     arc_e = calculate_arc_energy(voltage, amperage, travel_speed_mm_min)
     proc_key = welding_process.upper() if welding_process else "SMAW"
     k_val = PROCESS_EFFICIENCY.get(proc_key, 0.80)
@@ -1850,6 +1878,7 @@ def validate_param(
         "errors": errors,
         "warnings": warnings,
         "qw403_9": qw403_9,
+        "layer_limits": layer_limits,
         "heat_input_kj_mm": hi_nom,
         "min_heat_input_kj_mm": hi_min,
         "max_heat_input_kj_mm": hi_max,
