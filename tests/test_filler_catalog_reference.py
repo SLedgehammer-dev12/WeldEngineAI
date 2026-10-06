@@ -27,6 +27,10 @@ Kaynaklar (üretici ürün veri sayfaları):
   https://www.cigweld.com.au/wp-content/uploads/ESAB-OK-63.30-PDS-V1-2024.pdf
 - ESAB OK NiCrMo-3 (ENiCrMo-3):
   https://expressweldcare.co.uk/wp-content/uploads/2025/10/ESAB-OK-NiCrMo-3-Nickel-Electrodes-Datasheet.pdf
+- Lincoln Excalibur 8018-B2 MR (E8018-B2):
+  https://www.lincolnelectric.com/en/Products/excalibur8018b2mr_smaw
+- Böhler FOX CM 2 Kb (E9018-B3) / FOX CM 1 Kb (E8018-B2):
+  https://arosaf.ro/wp-content/uploads/2024/03/10-BOHLER-FOX-CM-2-Kb.pdf
 
 Not: Katalog çap anahtarları metrik nomimal (2.5/5.0) kullanır; üretici verilerindeki
 en yakın çapa eşlenir (örn. 3/16" -> 4.8 mm == 5.0 mm anahtarı). Tolerans ±5 A.
@@ -52,6 +56,7 @@ REFERENCE_AMPS = {
     ("E308L-16", "ESAB"): {2.5: (50, 90), 3.2: (70, 130), 4.0: (90, 180)},
     ("E316L-16", "ESAB"): {2.5: (45, 90), 3.2: (60, 125), 4.0: (70, 190)},
     ("ENiCrMo-3", "ESAB"): {3.2: (65, 100)},
+    ("E8018-B2", "Lincoln Electric"): {3.2: (85, 160)},
 }
 
 
