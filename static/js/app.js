@@ -3928,6 +3928,17 @@ function setupPQRFormEvents() {
         });
     }
 
+    // Section (Half) View Toggle
+    const sectionBtn = document.getElementById("btn-toggle-section");
+    if (sectionBtn) {
+        sectionBtn.addEventListener("click", () => {
+            if (!pipe3D || typeof pipe3D.toggleSection !== "function") return;
+            const on = pipe3D.toggleSection();
+            const textEl = document.getElementById("btn-section-text");
+            if (textEl) textEl.textContent = on ? "Kesiti Kapat" : "Kesit (Yarım)";
+        });
+    }
+
     // Explosion Scrub Slider
     const expSlider = document.getElementById("slider-explosion");
     const expSliderVal = document.getElementById("slider-explosion-val");

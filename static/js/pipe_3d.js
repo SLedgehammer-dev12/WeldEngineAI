@@ -149,6 +149,8 @@ class PipeSpecimen3D {
         this.raycaster = new THREE.Raycaster();
         this.mouse = new THREE.Vector2();
         this.hoveredSpecimen = null;
+        this.sectionMode = false;
+        this.sectionPlane = null;
     }
 
     init() {
@@ -1895,6 +1897,20 @@ class PipeSpecimen3D {
         const target = this.centerTarget || new THREE.Vector3(0, 0, 0);
         this.camera.position.set(target.x, target.y + 16, target.z + 34);
         this.camera.lookAt(target);
+    }
+
+    toggleSection() {
+        // Yarım kesit: kameraya bakan yarıyı klibaj düzlemiyle kesip iç yapıyı
+        // (katman halkaları + cidar kesiti) açar.
+        if (!this.renderer || !window.THREE) return this.sectionMode;
+        this.sectionMode = !this.sectionMode;
+        if (this.sectionMode) {
+            this.sectionPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0.0);
+            this.renderer.clippingPlanes = [this.sectionPlane];
+        } else {
+            this.renderer.clippingPlanes = [];
+        }
+        return this.sectionMode;
     }
 
     animate() {
