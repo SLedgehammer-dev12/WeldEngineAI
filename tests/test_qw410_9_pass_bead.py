@@ -48,3 +48,23 @@ def test_qw410_9_expanded_bead_rows_max_per_layer():
         c["parameter"].startswith("Katman Başına Bead") and c["status"] == "PASS"
         for c in r["checks"]
     )
+
+
+def test_api1104_uses_api_rule_reference():
+    ctx = AuditContext(
+        {"standard": "API 1104", "category": "Category I",
+         "passes": [{"layer_index": 1, "bead_count": 1}]},
+        {"standard": "API 1104", "category": "Category I",
+         "passes": [{"layer_index": 1, "bead_count": 3}]},
+    )
+    r = check_single_multi_pass(ctx)
+    assert any("API 1104 Sec. 5.4" in c["rule"] for c in r["checks"])
+    assert any("5.2.15" in c["details"] for c in r["checks"])
+
+
+def test_asme_uses_qw410_9_reference():
+    r = check_single_multi_pass(_ctx(
+        {"passes": [{"layer_index": 1, "bead_count": 2}]},
+        {"passes": [{"layer_index": 1, "bead_count": 2}]},
+    ))
+    assert all(c["rule"] == "ASME QW-410.9" for c in r["checks"] if c["rule"])

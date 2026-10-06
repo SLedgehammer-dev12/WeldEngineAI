@@ -41,6 +41,14 @@ def check_single_multi_pass(ctx: AuditContext) -> CheckResult:
     qualified_ranges = {}
 
     rule = "ASME QW-410.9"
+    api_note = ""
+    if getattr(ctx, "is_api", False):
+        rule = "API 1104 Sec. 5.4 / 5.2.15"
+        api_note = (
+            " API 1104'te paso/bead sırası ve yan yana paso düzeni 'kaynak tekniği' "
+            "(Sec. 5.2.15) kapsamında değerlendirilir; zorunluluk prosese (özellikle GMAW/FCAW) "
+            "ve şartnameye göre değişir."
+        )
     pqr_passes = ctx.pqr_get("passes") or []
     wps_passes = ctx.wps_get("passes") or []
 
@@ -54,7 +62,7 @@ def check_single_multi_pass(ctx: AuditContext) -> CheckResult:
             act = "Çoklu pasodan tek pasoya geçiş" if wps_is_single else "Tek pasodan çoklu pasoya geçiş"
             msg = (
                 f"{rule}: ({act}) Essential Variable ihlalidir! "
-                f"Yeniden kalifikasyon gerekir."
+                f"Yeniden kalifikasyon gerekir." + api_note
             )
             violations.append(msg)
             checks.append(fail_check(
@@ -79,7 +87,7 @@ def check_single_multi_pass(ctx: AuditContext) -> CheckResult:
             msg = (
                 f"{rule} (Teknik): WPS'te katman başına en fazla {wps_max} yan yana paso (bead) "
                 f"tanımlı iken PQR kalifikasyonu en fazla {pqr_max} bead kapsıyor. Yan yana bead "
-                f"sayısındaki artış teknik değişkendir; PQR kapsamı/sertlik doğrulanmalıdır."
+                f"sayısındaki artış teknik değişkendir; PQR kapsamı/sertlik doğrulanmalıdır." + api_note
             )
             checks.append(warning_check("Katman Başına Bead Sayısı (QW-410.9)", rule, msg))
         else:
