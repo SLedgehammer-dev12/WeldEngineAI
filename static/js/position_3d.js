@@ -769,7 +769,8 @@ class PositionVisualizer3D {    constructor(containerId) {
 
         // 9. Initial Torch Model Placement
         if (isFilletActive) {
-            this.buildTorchModel(radius + 1.2, filletY + 0.55, 0);
+            // Torç, çevresel köşe kaynağı halkasının üzerinde (radyal = radius+0.30, Y = +kovan ucu)
+            this.buildTorchModel(radius + 0.30, sleeveLength / 2, 0);
         } else {
             this.buildTorchModel(0, 0, sleeveRadius + 1.25);
         }
@@ -1234,12 +1235,19 @@ class PositionVisualizer3D {    constructor(containerId) {
         if (showFitting) this.jointGroup.add(temper);
 
         // 8. Inner Fillet Weld (Branşman Nozul - Ped İç Kenarı İç Köşe Kaynağı)
-        // Ped iç kenarı (rIn = branşman OD + kaynak boşluğu) ile branşman dış çeperini
-        // birleşik gösterir.
-        const innerFilletGeo = new THREE.TorusGeometry(rIn, 0.24, 16, 36);
+        // Branşman groove kaynağına PARALEL: ped üst yüzeyi (R+padThickness) ile
+        // branşman OD'sinin kesişim eyer eğrisini izler; her noktada hem pede hem
+        // branşmana temas eder.
+        const padTopR = radius + padThickness;
+        const innerValid = this.saddleCurveValid(padTopR, branchRadius);
+        const innerFilletGeo = innerValid
+            ? new THREE.TubeGeometry(this.branchSaddleCurve(padTopR, branchRadius, 0.02), 64, 0.22, 12, true)
+            : new THREE.TorusGeometry(rIn, 0.22, 14, 36);
         const innerFillet = new THREE.Mesh(innerFilletGeo, isFilletActive ? inactiveWeldMat : activeWeldMat);
-        innerFillet.position.set(radius + padThickness, 0, 0);
-        innerFillet.rotation.y = Math.PI / 2;
+        if (!innerValid) {
+            innerFillet.position.set(radius + padThickness, 0, 0);
+            innerFillet.rotation.y = Math.PI / 2;
+        }
         if (showFitting) this.jointGroup.add(innerFillet);
 
         // 9. Initial Torch Model Placement
@@ -1591,19 +1599,21 @@ class PositionVisualizer3D {    constructor(containerId) {
                     const dir = new THREE.Vector3(targetX - torchX, targetY - torchY, targetZ - torchZ).normalize();
                     this.torchGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
                 } else {
-                    // İç Nozul Köşe Kaynağı (Branşman Çevresi)
+                    // İç Nozul Köşe Kaynağı (ped üst yüzeyi ↔ branşman): groova paralel
+                    // eyer eğrisini izler; torç her zaman kaynak dikişinin üzerinde
+                    const padTopR = this.pipeRadius + padThickness;
                     const phi = this.torchProgress * Math.PI * 2;
-                    const rInner = branchRadius + 0.65;
-                    const by = rInner * Math.cos(phi);
-                    const bz = rInner * Math.sin(phi);
-                    const bx = this.pipeRadius + padThickness + 0.85;
-
-                    const targetX = this.pipeRadius + padThickness;
-                    const targetY = branchRadius * Math.cos(phi);
-                    const targetZ = branchRadius * Math.sin(phi);
-
-                    this.torchGroup.position.set(bx, by, bz);
-                    const dir = new THREE.Vector3(targetX - bx, targetY - by, targetZ - bz).normalize();
+                    let P, N;
+                    if (this.saddleCurveValid(padTopR, branchRadius)) {
+                        P = this.branchSaddlePoint(padTopR, branchRadius, phi, 0.02);
+                        N = this.headerSurfaceNormal(P);
+                    } else {
+                        P = new THREE.Vector3(padTopR, branchRadius * Math.cos(phi), branchRadius * Math.sin(phi));
+                        N = new THREE.Vector3(1, 0, 0);
+                    }
+                    const T = P.clone().addScaledVector(N, 0.60).add(new THREE.Vector3(0.45, 0, 0));
+                    this.torchGroup.position.copy(T);
+                    const dir = P.clone().sub(T).normalize();
                     this.torchGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
                 }
             } else {
@@ -1644,19 +1654,21 @@ class PositionVisualizer3D {    constructor(containerId) {
                     const dir = new THREE.Vector3(sleeveRadius - bx, (brR + 0.30) * Math.cos(phi) - by, (brR + 0.30) * Math.sin(phi) - bz).normalize();
                     this.torchGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
                 } else if (isFillet) {
-                    // Çevresel Köşe & Temper Bead (Kovan ucunda 360° dönüş)
+                    // Çevresel Köşe & Temper Bead: torç kaynak halkasının ÜZERİNDE
                     const theta = this.torchProgress * Math.PI * 2;
-                    const r = sleeveRadius + 0.85;
-                    const filletY = sleeveLength / 2 + 0.45;
-                    const x = r * Math.cos(theta);
-                    const z = r * Math.sin(theta);
+                    const brA = this.pipeRadius * this.hotTapBranchRatio(0.52);
+                    const sleeveLenA = Math.max(8.4, brA * 2 * 3.0);
+                    const weldR = this.pipeRadius + 0.30;   // köşe kaynağı halka yarıçapı
+                    const weldY = sleeveLenA / 2;           // üst çevresel köşe kaynağı
+                    const x = weldR * Math.cos(theta);
+                    const z = weldR * Math.sin(theta);
 
-                    this.torchGroup.position.set(x, filletY, z);
+                    this.torchGroup.position.set(x, weldY, z);
 
-                    const angleNormal = Math.atan2(z, x);
-                    this.torchGroup.rotation.set(0, 0, 0);
-                    this.torchGroup.rotation.y = -angleNormal + Math.PI / 2;
-                    this.torchGroup.rotation.z = Math.PI / 2 + 0.45;
+                    // Nozzle (-Y yerel) içe-radyal ve aşağı, köşe dibine doğru
+                    const inward = new THREE.Vector3(-Math.cos(theta), 0, -Math.sin(theta));
+                    const dir = inward.multiplyScalar(0.55).add(new THREE.Vector3(0, -0.85, 0)).normalize();
+                    this.torchGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
                 } else {
                     // Boyuna Alın Kaynağı (Altlık Laması boyunca boyuna ilerleme)
                     const minY = -sleeveLength / 2 + 0.8;
