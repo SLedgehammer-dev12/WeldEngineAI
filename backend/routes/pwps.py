@@ -79,6 +79,7 @@ class PassParam(BaseModel):
     bead_span_mm: Optional[float] = None
     layer_index: Optional[int] = None
     expanded: Optional[bool] = None
+    brand_data_available: Optional[bool] = None
 
 class GeneratePassesRequest(SizeLimitedModel):
     standard: str = "API 1104"
@@ -604,6 +605,7 @@ def build_pass_param(
         selected_brand=selected_brand,
         selected_model=model_name,
         available_diameters=available_diameters,
+        brand_data_available=bool(detailed_brand_entry),
         mechanical_properties=filler.get("mechanical_properties"),
         is_low_hydrogen=filler.get("is_low_hydrogen", True),
         positions=filler.get("positions", ["1G", "5G"]),

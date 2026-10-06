@@ -1999,10 +1999,14 @@ function renderConsumableTechCard(strategy, brand, passes, activePassIndex = 0) 
 
     const modelTitle = document.getElementById("tech-card-model-title");
     if (modelTitle) {
+        const genericBadge = (selectedPass.brand_data_available === false)
+            ? ` <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 border border-amber-700/60" title="Bu marka için üretici bazlı çap/akım verisi girilmemiş; sarf geneli değerler kullanılıyor">Marka verisi yok (sarf geneli)</span>`
+            : "";
         modelTitle.innerHTML = `
             <span class="text-sky-400 font-mono font-bold mr-1">[${SecurityUtils.escapeHtml(selectedPass.pass_name)}]</span>
             ${SecurityUtils.escapeHtml(passBrand)} - ${SecurityUtils.escapeHtml(passModel)} 
             <span class="text-slate-400 font-normal ml-1">(${SecurityUtils.escapeHtml(selectedPass.filler_metal)} - Ø${SecurityUtils.escapeHtml(selectedPass.diameter_mm)}mm)</span>
+            ${genericBadge}
         `;
     }
 

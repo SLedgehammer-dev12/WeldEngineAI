@@ -89,3 +89,15 @@ def test_build_pass_param_snaps_to_brand_diameter():
     # Lincoln E7018-1 için varsayılan 4.0 mm; markada 4.0 var -> korunur.
     p = build_pass_param(1, "Dolgu", "fill", "E7018-1", 8.0, "Lincoln Electric", "SMAW")
     assert any(abs(d - p.diameter_mm) < 0.05 for d in p.available_diameters)
+
+
+def test_brand_data_available_flag_true_for_detailed_brand():
+    # AS Kaynak E71T-1 için marka-özel veri var.
+    p = build_pass_param(1, "Dolgu", "fill", "E71T-1", 8.0, "AS Kaynak", "FCAW")
+    assert p.brand_data_available is True
+
+
+def test_brand_data_available_flag_false_for_missing_brand():
+    # Böhler E71T-1 için marka-özel veri yok -> sarf geneli.
+    p = build_pass_param(1, "Dolgu", "fill", "E71T-1", 8.0, "Böhler Welding", "FCAW")
+    assert p.brand_data_available is False
