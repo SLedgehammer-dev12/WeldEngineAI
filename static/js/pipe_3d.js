@@ -182,6 +182,13 @@ class PipeSpecimen3D {
         this.container.style.position = "relative";
         this.container.appendChild(this.renderer.domElement);
 
+        // Weld-layer hover tooltip (katman/paso bilgisi)
+        if (this._layerTooltip) this._layerTooltip.remove();
+        this._layerTooltip = document.createElement("div");
+        this._layerTooltip.className = "hidden absolute z-20 pointer-events-none rounded bg-slate-900/95 border border-sky-500/50 px-2 py-1 text-[10px] font-mono text-slate-100 shadow-lg whitespace-nowrap";
+        this._layerTooltip.style.transform = "translate(-50%, calc(-100% - 8px))";
+        this.container.appendChild(this._layerTooltip);
+
         // CAD Studio 3-Point Enhanced Lighting
         const ambientLight = new THREE.AmbientLight(0xffffff, 1.25);
         this.scene.add(ambientLight);
@@ -283,6 +290,28 @@ class PipeSpecimen3D {
         });
     }
 
+    _showLayerTooltip(pass) {
+        const tip = this._layerTooltip;
+        if (!tip || !pass || !this.renderer) return;
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const x = (this.mouse.x * 0.5 + 0.5) * rect.width;
+        const y = (-this.mouse.y * 0.5 + 0.5) * rect.height;
+        const typeLbl = { root: "Kök", fill: "Dolgu", hot_pass: "Sıcak", cap: "Kapak" }[pass.type] || pass.type;
+        const parts = [`L${pass.layer}`];
+        if (pass.beadCount > 1) parts.push(`bead ${pass.beadIndex}/${pass.beadCount}`);
+        parts.push(typeLbl);
+        if (pass.diameter) parts.push(`Ø${pass.diameter} mm`);
+        if (pass.heat !== null && pass.heat !== undefined && pass.heat !== "") parts.push(`${pass.heat} kJ/mm`);
+        tip.textContent = parts.join(" • ");
+        tip.style.left = x + "px";
+        tip.style.top = y + "px";
+        tip.classList.remove("hidden");
+    }
+
+    _hideLayerTooltip() {
+        if (this._layerTooltip) this._layerTooltip.classList.add("hidden");
+    }
+
     checkHover() {
         if (!this.camera) return;
         this.raycaster.setFromCamera(this.mouse, this.camera);
@@ -300,6 +329,7 @@ class PipeSpecimen3D {
         const el = this.renderer.domElement;
 
         if (intersects.length > 0) {
+            this._hideLayerTooltip();
             el.style.cursor = 'pointer';
             let hitGroup = intersects[0].object;
             while (hitGroup && !this.specimenMeshes.includes(hitGroup) && hitGroup.parent) {
@@ -313,10 +343,22 @@ class PipeSpecimen3D {
                 this.hoveredSpecimen.scale.set(1.06, 1.06, 1.06);
             }
         } else {
-            el.style.cursor = 'default';
             if (this.hoveredSpecimen) {
                 this.hoveredSpecimen.scale.set(1.0, 1.0, 1.0);
                 this.hoveredSpecimen = null;
+            }
+            let layerHit = false;
+            if (this.weldLayerGroup && this.weldLayerGroup.children.length) {
+                const layerHits = this.raycaster.intersectObjects(this.weldLayerGroup.children, false);
+                if (layerHits.length > 0) {
+                    layerHit = true;
+                    el.style.cursor = 'pointer';
+                    this._showLayerTooltip(layerHits[0].object.userData.weldPass);
+                }
+            }
+            if (!layerHit) {
+                el.style.cursor = 'default';
+                this._hideLayerTooltip();
             }
         }
     }
@@ -558,6 +600,11 @@ class PipeSpecimen3D {
                 );
                 ring.rotation.y = Math.PI / 2;
                 ring.position.x = xOff;
+                ring.userData.weldPass = {
+                    layer: li, beadIndex: j + 1, beadCount: n,
+                    type: bd.pass_type || "fill", name: bd.pass_name || "",
+                    diameter: bd.diameter_mm, heat: bd.heat_input_kj_mm, process: bd.process,
+                };
                 group.add(ring);
             }
             cum += t;
