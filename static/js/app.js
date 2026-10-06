@@ -759,28 +759,54 @@ function setupPWPSFormEvents() {
         if (window.lucide) lucide.createIcons();
     }
 
-    // Helper to update positions based on product form & standard
+    // Köşe (fillet) kaynağı aktif mi? (hot-tap köşe görünümü; ileride genel ağız tipi)
+    function isFilletGeometryActive() {
+        const mfg = document.getElementById("pwps-manufacturing-type")?.value;
+        const cat = document.getElementById("pwps-category")?.value;
+        const view = (typeof jointSim !== "undefined" && jointSim && jointSim.hotTapView)
+            ? jointSim.hotTapView
+            : (state.currentHotTapView || "fillet");
+        const isHotTap = mfg === "hot_tap" || cat === "Annex B" || state.currentPWPS?.manufacturing_type === "hot_tap";
+        return isHotTap && view === "fillet";
+    }
+
+    // Helper to update positions based on product form, standard & weld geometry
     function updatePositionOptions() {
         const form = document.querySelector('input[name="pwps-product-form"]:checked')?.value || "pipe";
         const std = stdSelect ? stdSelect.value : "API 1104";
         const currentPos = posSelect?.value;
         if (!posSelect) return;
 
+        const fillet = isFilletGeometryActive();
+
         if (form === "plate") {
-            posSelect.innerHTML = `
-                <option value="1G">1G (Düz / Flat)</option>
-                <option value="2G">2G (Yatay / Horizontal)</option>
-                <option value="3G">3G (Düşey / Vertical - Dikey İlerleme)</option>
-                <option value="4G">4G (Tavan / Overhead)</option>
-            `;
-            if (["1G", "2G", "3G", "4G"].includes(currentPos)) {
-                posSelect.value = currentPos;
+            if (fillet) {
+                posSelect.innerHTML = `
+                    <option value="1F">1F (Düz Köşe / Flat Fillet)</option>
+                    <option value="2F">2F (Yatay Köşe / Horizontal Fillet)</option>
+                    <option value="3F">3F (Düşey Köşe / Vertical Fillet)</option>
+                    <option value="4F">4F (Tavan Köşe / Overhead Fillet)</option>
+                `;
+                posSelect.value = ["1F", "2F", "3F", "4F"].includes(currentPos) ? currentPos : "1F";
             } else {
-                posSelect.value = "1G";
+                posSelect.innerHTML = `
+                    <option value="1G">1G (Düz / Flat)</option>
+                    <option value="2G">2G (Yatay / Horizontal)</option>
+                    <option value="3G">3G (Düşey / Vertical - Dikey İlerleme)</option>
+                    <option value="4G">4G (Tavan / Overhead)</option>
+                `;
+                posSelect.value = ["1G", "2G", "3G", "4G"].includes(currentPos) ? currentPos : "1G";
             }
         } else {
             // Pipe
-            if (std === "ASME Section IX") {
+            if (fillet) {
+                posSelect.innerHTML = `
+                    <option value="2F">2F (Yatay Köşe / Horizontal Fillet)</option>
+                    <option value="3F">3F (Düşey Köşe / Vertical Fillet)</option>
+                    <option value="4F">4F (Tavan Köşe / Overhead Fillet)</option>
+                `;
+                posSelect.value = ["2F", "3F", "4F"].includes(currentPos) ? currentPos : "2F";
+            } else if (std === "ASME Section IX") {
                 posSelect.innerHTML = `
                     <option value="5G">5G (Sabit Yatay Eksen - Dikey İlerleme)</option>
                     <option value="1G">1G (Döndürülen Boru - Düz Kaynak)</option>
@@ -788,11 +814,7 @@ function setupPWPSFormEvents() {
                     <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
                     <option value="6GR">6GR (45° Eğimli Kısıtlı Halka / Restricted Ring)</option>
                 `;
-                if (["1G", "2G", "5G", "6G", "6GR"].includes(currentPos)) {
-                    posSelect.value = currentPos;
-                } else {
-                    posSelect.value = "5G";
-                }
+                posSelect.value = ["1G", "2G", "5G", "6G", "6GR"].includes(currentPos) ? currentPos : "5G";
             } else {
                 // API 1104
                 posSelect.innerHTML = `
@@ -801,11 +823,7 @@ function setupPWPSFormEvents() {
                     <option value="2G">2G (Sabit Düşey Eksen - Yatay Çevresel)</option>
                     <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
                 `;
-                if (["1G", "2G", "5G", "6G"].includes(currentPos)) {
-                    posSelect.value = currentPos;
-                } else {
-                    posSelect.value = "5G";
-                }
+                posSelect.value = ["1G", "2G", "5G", "6G"].includes(currentPos) ? currentPos : "5G";
             }
         }
     }
@@ -972,6 +990,7 @@ function setupPWPSFormEvents() {
             const fit = hotTapFittingSelect.value;
             const tf = parseFloat(document.getElementById("pwps-fitting-thickness")?.value) || 9.5;
             updateHotTapWeldSelector(fit === "reinforcing_sleeve" ? "longitudinal" : "fillet");
+            updatePositionOptions();
             const currentView = jointSim ? jointSim.hotTapView : "fillet";
             if (pos3D) {
                 pos3D.update({ hotTapFitting: fit, hotTapView: currentView, fittingThicknessMm: tf, branchDiameterMm: (typeof window.getBranchOdMm === "function") ? window.getBranchOdMm() : null, branchWallMm: (typeof window.getBranchWallMm === "function") ? window.getBranchWallMm() : null });
@@ -1133,6 +1152,7 @@ function setupPWPSFormEvents() {
     if (weldSelect) {
         weldSelect.addEventListener("change", () => {
             state.currentHotTapView = weldSelect.value;
+            updatePositionOptions();
             if (jointSim) {
                 jointSim.setHotTapView(weldSelect.value);
             } else {
@@ -1144,6 +1164,7 @@ function setupPWPSFormEvents() {
     if (jointSim) {
         jointSim.onHotTapViewChange = (view) => {
             state.currentHotTapView = view;
+            updatePositionOptions();
             if (pos3D) {
                 const fit = document.getElementById("pwps-hot-tap-fitting")?.value || "split_tee";
                 const tf = parseFloat(document.getElementById("pwps-fitting-thickness")?.value) || 9.5;

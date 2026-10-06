@@ -411,7 +411,11 @@ class PositionVisualizer3D {    constructor(containerId) {
 
     applyStandardPositionRotation(position) {
         if (!this.jointGroup) return;
-        const pos = (position || '5G').toUpperCase();
+        let pos = (position || '5G').toUpperCase();
+        // Fillet pozisyonlarını eşdeğer oluk pozisyonuna eşle (görsel dönüş için)
+        const filletMap = { "1F": "1G", "2F": "2G", "3F": "3G", "4F": "4G", "5F": "5G" };
+        const fm = pos.match(/[1-6]F/);
+        if (fm) pos = filletMap[fm[0]] || pos;
         if (pos.includes('1G')) {
             this.jointGroup.rotation.set(0, 0, Math.PI / 2);
         } else if (pos.includes('2G')) {
