@@ -130,6 +130,7 @@ class PipeSpecimen3D {
         this.pipeMesh = null;
         this.plateMesh = null;
         this.weldBead = null;
+        this.weldLayerGroup = null;
         this.cavityMeshes = [];
         this.specimenMeshes = [];
         this.guideLines = [];
@@ -490,6 +491,71 @@ class PipeSpecimen3D {
         return new THREE.TubeGeometry(curve, 64, tubeRadius, 12, true);
     }
 
+    setWeldLayers(passes) {
+        // Katman/paso (bead) görselleştirmesi: bir halka = bir paso.
+        // Katmanlar dışa doğru yığılır; aynı katmandaki yan yana bead'ler
+        // radyal olarak iç içe halkalar olarak çizilir. Renk paso tipine göre.
+        if (!this.scene || !window.THREE) return;
+        this._pendingWeldPasses = Array.isArray(passes) && passes.length ? passes : null;
+        const disp = window.disposeObject3D || function () {};
+        if (this.weldLayerGroup) {
+            disp(this.weldLayerGroup);
+            this.scene.remove(this.weldLayerGroup);
+            this.weldLayerGroup = null;
+        }
+        if (this.weldBead) this.weldBead.visible = true;
+
+        if (!Array.isArray(passes) || passes.length === 0) return;
+        if (this.manufacturingType === "hot_tap" || this.productForm === "plate") return;
+
+        const baseR = this._pipeRadius || 6.0;
+        const layers = new Map();
+        passes.forEach(p => {
+            const li = parseInt(p.layer_index) || 1;
+            if (!layers.has(li)) layers.set(li, []);
+            layers.get(li).push(p);
+        });
+
+        const colorByType = {
+            root: 0x10b981,
+            hot_pass: 0x8b5cf6,
+            fill: 0x0284c7,
+            cap: 0xf59e0b,
+        };
+        const scale = 0.06;
+        const group = new THREE.Group();
+        let cum = 0.0;
+        const sorted = [...layers.keys()].sort((a, b) => a - b);
+        sorted.forEach(li => {
+            const beads = layers.get(li);
+            const first = beads[0] || {};
+            const t = parseFloat(first.layer_thickness_mm) || 2.5;
+            const n = Math.max(1, Math.min(4, parseInt(first.bead_count) || 1));
+            const width = Math.max(t, parseFloat(first.bead_span_mm) || t);
+            for (let j = 0; j < n; j++) {
+                const radial = cum + width * (j + 0.5) / n;
+                const mainR = baseR + 0.2 + radial * scale;
+                const bd = beads[Math.min(j, beads.length - 1)] || first;
+                const col = colorByType[bd.pass_type] || 0x0284c7;
+                const tube = Math.max(0.09, Math.min(0.28, (width * scale) / n * 0.9));
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(mainR, tube, 12, 64),
+                    new THREE.MeshStandardMaterial({
+                        color: col, metalness: 0.85, roughness: 0.25,
+                        emissive: col, emissiveIntensity: 0.5,
+                    })
+                );
+                ring.rotation.y = Math.PI / 2;
+                group.add(ring);
+            }
+            cum += width * scale;
+        });
+        if (group.children.length === 0) return;
+        this.scene.add(group);
+        this.weldLayerGroup = group;
+        if (this.weldBead) this.weldBead.visible = false;
+    }
+
     buildCoupon() {
         // Clear previous coupon meshes
         const _seqLg = document.getElementById("pqr-seq-legend");
@@ -498,6 +564,7 @@ class PipeSpecimen3D {
         if (this.pipeMesh) { disp(this.pipeMesh); this.scene.remove(this.pipeMesh); this.pipeMesh = null; }
         if (this.plateMesh) { disp(this.plateMesh); this.scene.remove(this.plateMesh); this.plateMesh = null; }
         if (this.weldBead) { disp(this.weldBead); this.scene.remove(this.weldBead); this.weldBead = null; }
+        if (this.weldLayerGroup) { disp(this.weldLayerGroup); this.scene.remove(this.weldLayerGroup); this.weldLayerGroup = null; }
         if (this.extraMeshes) {
             this.extraMeshes.forEach(m => { disp(m); this.scene.remove(m); });
             this.extraMeshes = [];
@@ -512,6 +579,9 @@ class PipeSpecimen3D {
         }
 
         this.recalculateCenter();
+        if (this._pendingWeldPasses && this._pendingWeldPasses.length) {
+            this.setWeldLayers(this._pendingWeldPasses);
+        }
     }
 
     recalculateCenter() {
@@ -1034,6 +1104,7 @@ class PipeSpecimen3D {
     buildPipeCoupon() {
         const pipeRadius = 6.0;
         const pipeLength = 17.0;
+        this._pipeRadius = pipeRadius;
 
         // Steel Pipe Cylinder - Brushed Carbon Steel
         const pipeGeo = new THREE.CylinderGeometry(pipeRadius, pipeRadius, pipeLength, 48, 1, true);

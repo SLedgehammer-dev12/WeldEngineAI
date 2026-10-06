@@ -2068,6 +2068,11 @@ function renderPassTable(passes) {
     const tbody = document.getElementById("pwps-passes-tbody");
     if (!tbody) return;
     updateWeldSeamBadge();
+    try {
+        if (window.pipe3D && typeof window.pipe3D.setWeldLayers === "function") {
+            window.pipe3D.setWeldLayers(passes);
+        }
+    } catch (e) { console.error("3D katman görselleştirme hatası:", e); }
 
     const isTypeAFillet = state.currentPWPS?.manufacturing_type === "hot_tap" &&
                           state.currentPWPS?.hot_tap_fitting === "reinforcing_sleeve" &&
