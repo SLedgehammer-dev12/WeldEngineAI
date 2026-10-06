@@ -3275,6 +3275,73 @@ async function saveCurrentPWPS() {
     }
 }
 
+async function loadPWPSIntoForm(pwpsId) {
+    try {
+        const res = await fetch(`/api/pwps/${pwpsId}`);
+        if (!res.ok) { alert("pWPS kaydı alınamadı."); return; }
+        const w = await res.json();
+
+        const tab = document.getElementById("tab-pane-pwps");
+        if (tab) tab.click();
+
+        const setV = (id, val, evt = "input") => {
+            const el = document.getElementById(id);
+            if (!el || val === undefined || val === null) return;
+            el.value = String(val);
+            el.dispatchEvent(new Event(evt, { bubbles: true }));
+        };
+        const setRadio = (name, val) => {
+            document.querySelectorAll(`input[name="${name}"]`).forEach(r => {
+                if (r.value === val) {
+                    r.checked = true;
+                    r.dispatchEvent(new Event("change", { bubbles: true }));
+                }
+            });
+        };
+
+        // Bağımlı seçenekleri yeniden kuran alanlar önce
+        setV("pwps-standard", w.standard, "change");
+        setV("pwps-application-method", w.application_method, "change");
+        setRadio("pwps-product-form", w.product_form || "pipe");
+
+        setTimeout(() => {
+            const prodForm = w.product_form || "pipe";
+            const isHotTap = w.manufacturing_type === "hot_tap" ||
+                String(w.manufacturing_type || "").toLowerCase().includes("hot");
+            setV("pwps-manufacturing-type",
+                isHotTap ? "hot_tap" : (prodForm === "plate" ? "plate_butt" : "girth_weld"), "change");
+            if (isHotTap) setV("pwps-hot-tap-fitting", w.hot_tap_fitting || "split_tee", "change");
+            setV("pwps-fitting-thickness", w.fitting_thickness_mm);
+            setV("pwps-category", w.category, "change");
+            setV("pwps-nps-select", w.pipe_nps, "change");
+            setV("pwps-od", w.pipe_od_mm);
+            setV("pwps-thickness", w.wall_thickness_mm);
+            if (prodForm === "plate") setV("pwps-plate-thickness", w.wall_thickness_mm);
+            setV("pwps-base-metal-1", w.base_metal_1, "change");
+            setV("pwps-process", w.welding_process, "change");
+            setV("pwps-position", w.position, "change");
+            setV("pwps-bevel-angle", w.bevel_angle);
+            setV("pwps-root-gap", w.root_gap_mm);
+            setV("pwps-root-face", w.root_face_mm);
+            if (w.project_id) setV("pwps-project-select", w.project_id, "change");
+
+            const ls = (w.layer_settings && typeof w.layer_settings === "object") ? w.layer_settings : {};
+            setV("pwps-bead-dia-factor", ls.bead_dia_factor);
+            setV("pwps-max-bead-width", ls.max_bead_width_mm);
+            setV("pwps-min-bead-width", ls.min_bead_width_mm);
+            setV("pwps-layer-target", ls.target_layer_thickness_mm);
+            setV("pwps-layer-max", ls.max_layer_thickness_mm);
+
+            state.currentPWPS = { ...(state.currentPWPS || {}), ...w, passes: w.passes || [] };
+            if (Array.isArray(w.passes) && w.passes.length) renderPassTable(w.passes);
+            updateWeldSeamBadge();
+            console.info(`pWPS ${w.doc_number} forma yüklendi.`);
+        }, 250);
+    } catch (e) {
+        alert("Yükleme hatası: " + e.message);
+    }
+}
+
 function getFullClampDescription() {
     const clampType = document.getElementById("pwps-clamp-type")?.value || "external";
     if (clampType === "external") {
@@ -6008,7 +6075,10 @@ function renderProjectDetail() {
                         <td class="px-3 py-2 text-emerald-300">${SecurityUtils.escapeHtml(w.base_metal_1)}</td>
                         <td class="px-3 py-2 font-mono text-slate-300">${SecurityUtils.escapeHtml(w.welding_process)}</td>
                         <td class="px-3 py-2">${pqrStatusBadge(w.status)}</td>
-                        <td class="px-3 py-2 text-right"><a class="text-sky-300 underline" href="/api/pwps/${w.id}" target="_blank" rel="noopener noreferrer">Görüntüle</a></td>
+                        <td class="px-3 py-2 text-right whitespace-nowrap">
+                            <button type="button" onclick="loadPWPSIntoForm(${Number(w.id)})" class="text-emerald-300 underline mr-3">Forma Yükle</button>
+                            <a class="text-sky-300 underline" href="/api/pwps/${w.id}" target="_blank" rel="noopener noreferrer">Görüntüle</a>
+                        </td>
                     </tr>
                 `).join("") || `<tr><td colspan="6" class="px-3 py-4 text-center text-slate-500">pWPS kaydı yok.</td></tr>`}
                 </tbody>
