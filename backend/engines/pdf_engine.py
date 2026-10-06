@@ -239,6 +239,56 @@ def generate_audit_report_pdf(audit_result: Dict[str, Any], wps_data: Dict[str, 
     story.append(audit_table)
     story.append(Spacer(1, 14))
 
+    # Weld Pass / Layer Structure (katman / çoklu-bead) Summary
+    wps_passes = wps_data.get("passes") or []
+    if isinstance(wps_passes, list) and wps_passes:
+        layer_map: Dict[int, int] = {}
+        for _p in wps_passes:
+            if not isinstance(_p, dict):
+                continue
+            try:
+                _li = int(_p.get("layer_index") or 1)
+            except (TypeError, ValueError):
+                _li = 1
+            try:
+                _bc = int(_p.get("bead_count") or 1)
+            except (TypeError, ValueError):
+                _bc = 1
+            layer_map[_li] = max(layer_map.get(_li, 1), max(1, _bc))
+        _multi = {li: bc for li, bc in layer_map.items() if bc > 1}
+        story.append(Paragraph("Kaynak Paso / Katman Yapısı", h2_style))
+        layer_rows = [[
+            Paragraph("<b>Katman</b>", cell_bold),
+            Paragraph("<b>Yan Yana Pasolar (bead)</b>", cell_bold),
+            Paragraph("<b>Durum</b>", cell_bold),
+        ]]
+        for _li in sorted(layer_map.keys()):
+            _bc = layer_map[_li]
+            layer_rows.append([
+                Paragraph(f"L{_li}", cell_bold),
+                Paragraph(str(_bc), cell_style),
+                Paragraph("Çoklu-bead (Split-Pass)" if _bc > 1 else "Tek paso", cell_style),
+            ])
+        layer_table = Table(layer_rows, colWidths=[70, 120, 330])
+        layer_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f1f5f9')),
+            ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#94a3b8')),
+            ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#e2e8f0')),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('LEFTPADDING', (0, 0), (-1, -1), 4),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ]))
+        story.append(Paragraph(
+            f"<font size=7 color='#64748b'>Toplam {len(wps_passes)} paso / {len(layer_map)} katman; "
+            f"{len(_multi)} katmanda yan yana bead (Split-Pass). Tarama değeri; proje WPS/şartnamesine göre "
+            f"teyit edilmelidir. Standart dayanak: ASME QW-410.9 / API 1104 Sec. 5.2.15.</font>",
+            cell_style))
+        story.append(Spacer(1, 4))
+        story.append(layer_table)
+        story.append(Spacer(1, 14))
+
     # Qualified Range Table
     story.append(Paragraph("Yasal İmalat Kapsama Alanı (Qualified Range)", h2_style))
     ranges = audit_result.get("qualified_ranges", {})
