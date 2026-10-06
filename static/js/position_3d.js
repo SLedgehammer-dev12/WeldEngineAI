@@ -592,15 +592,16 @@ class PositionVisualizer3D {    constructor(containerId) {
     buildHotTapSplitTee(diameterMm, thicknessMm, position, progression, hotTapView) {
         this.pipeRadius = Math.min(Math.max((diameterMm / 219.1) * 3.5, 2.2), 5.5);
         const radius = this.pipeRadius;
-        const length = 15.0;
         const sleeveThickness = 0.55;
         const sleeveRadius = radius + sleeveThickness;
         const branchRadius = radius * this.hotTapBranchRatio(0.52);
         const branchDiameter = branchRadius * 2;
         // Kural: header'ı saran kovan (gövde) uzunluğu = 3× branşman çapı
         // (branşman çapı + her iki yanda 1×D), branşman boyun yüksekliği ≥ 1×D.
-        const sleeveLength = Math.min(length - 0.6, Math.max(8.4, branchDiameter * 3.0));
+        const sleeveLength = Math.max(8.4, branchDiameter * 3.0);
         const branchHeight = Math.max(2.5, branchDiameter * 1.0);
+        // Ana boru, fitting gövdesini her iki yanda en az 0.5× header çapı (=radius) taşar
+        const length = sleeveLength + 2 * radius;
         const isFilletActive = (hotTapView === 'fillet');
 
         // Steel Materials
