@@ -811,19 +811,23 @@ function setupPWPSFormEvents() {
                     <option value="5G">5G (Sabit Yatay Eksen - Dikey İlerleme)</option>
                     <option value="1G">1G (Döndürülen Boru - Düz Kaynak)</option>
                     <option value="2G">2G (Sabit Düşey Eksen - Yatay Çevresel)</option>
+                    <option value="3G">3G (Düşey / Vertical - Dikey İlerleme)</option>
+                    <option value="4G">4G (Tavan / Overhead)</option>
                     <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
                     <option value="6GR">6GR (45° Eğimli Kısıtlı Halka / Restricted Ring)</option>
                 `;
-                posSelect.value = ["1G", "2G", "5G", "6G", "6GR"].includes(currentPos) ? currentPos : "5G";
+                posSelect.value = ["1G", "2G", "3G", "4G", "5G", "6G", "6GR"].includes(currentPos) ? currentPos : "5G";
             } else {
                 // API 1104
                 posSelect.innerHTML = `
                     <option value="5G">5G (Sabit Yatay Eksen - Dikey İlerleme)</option>
                     <option value="1G">1G (Döndürülen Boru - Düz Kaynak)</option>
                     <option value="2G">2G (Sabit Düşey Eksen - Yatay Çevresel)</option>
+                    <option value="3G">3G (Düşey / Vertical - Dikey İlerleme)</option>
+                    <option value="4G">4G (Tavan / Overhead)</option>
                     <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
                 `;
-                posSelect.value = ["1G", "2G", "5G", "6G"].includes(currentPos) ? currentPos : "5G";
+                posSelect.value = ["1G", "2G", "3G", "4G", "5G", "6G"].includes(currentPos) ? currentPos : "5G";
             }
         }
     }
