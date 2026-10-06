@@ -6,7 +6,8 @@ ASME Section IX QW-405.1 / QW-405.2 / QW-405.3 / QW-461.9
 
 from ..base import (
     AuditContext, CheckResult, pass_check, fail_check, warning_check,
-    normalize_position, normalize_progression, ASME_POSITION_MATRIX_GROOVE
+    normalize_position, normalize_progression,
+    ASME_POSITION_MATRIX_GROOVE, ASME_POSITION_MATRIX_FILLET, is_fillet_position
 )
 
 
@@ -70,46 +71,78 @@ def check_position_progression(ctx: AuditContext) -> CheckResult:
             ))
     else:
         # ASME Section IX
-        # 1. Base Essential Variable: Table QW-461.9 groove weld position matrix
-        allowed_pos = ASME_POSITION_MATRIX_GROOVE.get(pqr_pos, [pqr_pos])
-        is_base_pos_qualified = (
-            wps_pos in allowed_pos 
-            or ("ALL" in allowed_pos and wps_pos != "6GR")
+        # Geometri tespiti: köşe (fillet) mi, oluk (groove) mu?
+        _jt_txt = (str(ctx.wps_get("joint_type") or "") + " " + str(ctx.pqr_get("joint_type") or "")).lower()
+        fillet_geom = (
+            "fillet" in _jt_txt or "köşe" in _jt_txt or "kose" in _jt_txt or "corner" in _jt_txt
+            or is_fillet_position(pqr_pos) or is_fillet_position(wps_pos)
         )
-        
-        # Special Rule: 6GR (Restricted Ring for T-, K-, Y-joints)
-        if wps_pos == "6GR" and pqr_pos != "6GR":
-            is_base_pos_qualified = False
-        
-        if not is_base_pos_qualified:
-            if wps_pos == "6GR":
+
+        if fillet_geom:
+            # ASME QW-461.4: köşe (fillet) kaynağı pozisyon matrisi
+            allowed_pos = ASME_POSITION_MATRIX_FILLET.get(pqr_pos, [pqr_pos])
+            is_base_pos_qualified = wps_pos in allowed_pos
+            if not is_base_pos_qualified:
                 msg = (
-                    "ASME Section IX Table QW-461.9 / AWS D1.1: 6GR pozisyonu "
-                    "(Kısıtlama Halkalı / Restriction Ring) standart 6G PQR ile "
-                    "kalifiye edilemez! T-, K-, Y-bağlantıları için 6GR test kuponu zorunludur."
-                )
-            else:
-                msg = (
-                    f"ASME Section IX Table QW-461.9: PQR test pozisyonu ({pqr_pos}), "
+                    f"ASME Section IX QW-461.4: PQR köşe pozisyonu ({pqr_pos}), "
                     f"WPS pozisyonunu ({wps_pos}) kapsamaz! "
                     f"(İzin verilen pozisyonlar: {allowed_pos}). "
-                    f"Not: 5G pozisyonu yatay (2G) oluk kaynağını kalifiye etmez."
+                    f"Tarama matrisidir; nihai kapsam standart metni ve şartnameye göre teyit edilmelidir."
                 )
-            violations.append(msg)
-            checks.append(fail_check(
-                "ASME Kaynak Pozisyonu",
-                "ASME QW-461.9",
-                msg
-            ))
+                violations.append(msg)
+                checks.append(fail_check(
+                    "ASME Köşe Kaynak Pozisyonu",
+                    "ASME QW-461.4",
+                    msg
+                ))
+            else:
+                checks.append(pass_check(
+                    "ASME Köşe Kaynak Pozisyonu",
+                    "ASME QW-405.1 / QW-461.4",
+                    f"PQR {pqr_pos} köşe pozisyonu WPS {wps_pos} pozisyonunu kalifiye eder."
+                ))
         else:
-            checks.append(pass_check(
-                "ASME Kaynak Pozisyonu",
-                "ASME QW-405.1 / QW-461.9",
-                f"PQR {pqr_pos} pozisyonu WPS {wps_pos} pozisyonunu kalifiye eder."
-            ))
+            # 1. Base Essential Variable: Table QW-461.9 groove weld position matrix
+            allowed_pos = ASME_POSITION_MATRIX_GROOVE.get(pqr_pos, [pqr_pos])
+            is_base_pos_qualified = (
+                wps_pos in allowed_pos
+                or ("ALL" in allowed_pos and wps_pos != "6GR")
+            )
+
+            # Special Rule: 6GR (Restricted Ring for T-, K-, Y-joints)
+            if wps_pos == "6GR" and pqr_pos != "6GR":
+                is_base_pos_qualified = False
+
+            if not is_base_pos_qualified:
+                if wps_pos == "6GR":
+                    msg = (
+                        "ASME Section IX Table QW-461.9 / AWS D1.1: 6GR pozisyonu "
+                        "(Kısıtlama Halkalı / Restriction Ring) standart 6G PQR ile "
+                        "kalifiye edilemez! T-, K-, Y-bağlantıları için 6GR test kuponu zorunludur."
+                    )
+                else:
+                    msg = (
+                        f"ASME Section IX Table QW-461.9: PQR test pozisyonu ({pqr_pos}), "
+                        f"WPS pozisyonunu ({wps_pos}) kapsamaz! "
+                        f"(İzin verilen pozisyonlar: {allowed_pos}). "
+                        f"Not: 5G pozisyonu yatay (2G) oluk kaynağını kalifiye etmez."
+                    )
+                violations.append(msg)
+                checks.append(fail_check(
+                    "ASME Kaynak Pozisyonu",
+                    "ASME QW-461.9",
+                    msg
+                ))
+            else:
+                checks.append(pass_check(
+                    "ASME Kaynak Pozisyonu",
+                    "ASME QW-405.1 / QW-461.9",
+                    f"PQR {pqr_pos} pozisyonu WPS {wps_pos} pozisyonunu kalifiye eder."
+                ))
         
         # 2. Supplementary Essential Variable: QW-405.2 (when notch toughness / CVN is required)
-        if ctx.impact_required:
+        # Köşe (fillet) kaynağında QW-405.2 pozisyon/dikey-yukarı mantığı uygulanmaz.
+        if ctx.impact_required and not fillet_geom:
             pqr_prog_clean = str(pqr_prog).lower()
             wps_prog_clean = str(wps_prog).lower()
             is_pqr_uphill = "up" in pqr_prog_clean or "dikey yukarı" in pqr_prog_clean

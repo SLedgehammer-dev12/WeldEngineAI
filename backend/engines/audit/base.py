@@ -54,16 +54,36 @@ ASME_POSITION_MATRIX_GROOVE = {
     "ALL": ["1G", "2G", "3G", "4G", "5G", "6G", "ALL"]
 }
 
+# Köşe (fillet) kaynağı pozisyon matrisi (ASME QW-461.4 analog).
+# Not: Tarama değeridir; nihai kapsam standart metni ve şartnameye göre teyit edilmelidir.
+FILLET_POSITION_CODES = ("5F", "4F", "3F", "2F", "1F")
+ASME_POSITION_MATRIX_FILLET = {
+    "1F": ["1F"],
+    "2F": ["1F", "2F"],
+    "3F": ["1F", "3F"],
+    "4F": ["1F", "4F"],
+    "5F": ["1F", "2F", "3F", "4F", "5F"],
+    "ALL": ["1F", "2F", "3F", "4F", "ALL"],
+}
+
+
+def is_fillet_position(pos: Any) -> bool:
+    """Pozisyon kodunun köşe (fillet, F) pozisyonu olup olmadığını döndürür."""
+    return str(pos or "").strip().upper().endswith("F")
+
+
 def normalize_position(pos: Any) -> str:
     """
     Normalizes welding position strings from UI, PQR certificates, or legacy databases
     (e.g., '5G (Sabit)', '5G (Fixed Horizontal)', '1G (Döner)', '6G (Pipe Inclined 45°)', '6GR')
-    into standardized canonical codes: '1G', '2G', '3G', '4G', '5G', '6G', '6GR', 'ALL'.
+    into standardized canonical codes: '1G', '2G', '3G', '4G', '5G', '6G', '6GR', 'ALL'
+    and fillet codes '1F', '2F', '3F', '4F', '5F'.
     """
     if not pos:
         return "1G"
     p = str(pos).strip().upper()
-    if p in ["1G", "2G", "3G", "4G", "5G", "6G", "6GR", "ALL"]:
+    if p in ["1G", "2G", "3G", "4G", "5G", "6G", "6GR", "ALL",
+             "1F", "2F", "3F", "4F", "5F"]:
         return p
     if "6GR" in p:
         return "6GR"
@@ -79,6 +99,16 @@ def normalize_position(pos: Any) -> str:
         return "2G"
     if "1G" in p:
         return "1G"
+    if "5F" in p:
+        return "5F"
+    if "4F" in p:
+        return "4F"
+    if "3F" in p:
+        return "3F"
+    if "2F" in p:
+        return "2F"
+    if "1F" in p:
+        return "1F"
     if "ALL" in p:
         return "ALL"
     return p

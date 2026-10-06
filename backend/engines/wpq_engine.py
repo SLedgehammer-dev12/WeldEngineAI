@@ -30,12 +30,22 @@ API_POSITION_MATRIX = {
     "6G": ["1G", "2G", "5G", "6G"],
 }
 
+# Köşe (fillet) kaynağı pozisyon matrisi (ASME QW-461.4 analog; tarama değeri)
+ASME_FILLET_POSITION_MATRIX = {
+    "1F": ["1F"],
+    "2F": ["1F", "2F"],
+    "3F": ["1F", "3F"],
+    "4F": ["1F", "4F"],
+    "5F": ["1F", "2F", "3F", "4F", "5F"],
+    "ALL": ["1F", "2F", "3F", "4F", "ALL"],
+}
+
 
 def _norm_pos(p: str) -> str:
     s = str(p or "5G").upper()
     if "ALL" in s:
         return "ALL"
-    for k in ["6GR", "6G", "5G", "4G", "3G", "2G", "1G"]:
+    for k in ["6GR", "6G", "5G", "4G", "3G", "2G", "1G", "5F", "4F", "3F", "2F", "1F"]:
         if k in s:
             return k
     return "5G"
@@ -62,7 +72,10 @@ def evaluate_wpq(standard: str, position: str, coupon_thickness_mm: float,
 
     # Pozisyon yeterliliği
     if std == "ASME":
-        positions = POSITION_MATRIX.get(pos, [pos])
+        if pos.endswith("F"):
+            positions = ASME_FILLET_POSITION_MATRIX.get(pos, [pos])
+        else:
+            positions = POSITION_MATRIX.get(pos, [pos])
     else:
         positions = API_POSITION_MATRIX.get(pos, [pos])
 
@@ -97,7 +110,7 @@ def evaluate_wpq(standard: str, position: str, coupon_thickness_mm: float,
 
     # Progresyon (yalnızca dikey pozisyonlarda kısıt)
     prog_note = ""
-    if pos in ("3G", "5G", "6G", "6GR"):
+    if pos in ("3G", "5G", "6G", "6GR", "3F"):
         prog = str(progression or "vertical_down")
         prog_note = f"İlerleme yönü: {prog}. Dikey pozisyonda yön (uphill/downhill) kaynakçı yeterliliğinde ayrıca değerlendirilir."
 
