@@ -179,6 +179,31 @@ def generate_audit_remediations(pqr_data: Dict[str, Any], wps_data: Dict[str, An
             can_auto_fix = True
             action_title = f"Et Kalınlığını {pqr_t} mm Olarak Ayarla"
 
+        # Layer / Bead (split-pass) danışmanlık
+        elif ("Çoklu-Bead" in param or "Katman Başına Bead" in param
+              or "Katman / Paso Yapısı" in param or "Split-Pass" in param
+              or "Tek/Çok Paso" in param):
+            remedy = (
+                "Yan yana bead (split-pass) / katman yapısını PQR kalifikasyon kapsamı ve proje şartnamesiyle doğrulayınız: "
+                "her bead için ısı girdisi tanımlayın ve kalifiye aralıkta tutun; çoklu-bead tekniğinde sertlik ve temper-bead "
+                "gereklerini kontrol edin. Gerekiyorsa PQR yeniden kalifiye edilmelidir. "
+                "Standart dayanak: ASME QW-410.9 / QW-409; API 1104 Sec. 5.2.15."
+            )
+            auto_fix = {}
+            can_auto_fix = False
+            action_title = "Katman/Bead Yapısını Doğrula"
+
+        # Hot-Tap sıra/katman (API 1104 Annex B / Fig B.8)
+        elif "Hot-Tap" in param:
+            remedy = (
+                "Hot-tap kaynak sırasını Fig B.8'e göre doğrulayın: kök→dolgu→kapak katmanları eksiksiz ve sıralı olmalı; "
+                "çoklu-bead katmanlarda sıra ve her bead için ısı girdisi kontrol edilmelidir. "
+                "Standart dayanak: API 1104 Annex B (Fig B.8) / Sec. 5.2.15."
+            )
+            auto_fix = {}
+            can_auto_fix = False
+            action_title = "Hot-Tap Kaynak Sırasını Doğrula"
+
         # 10. Heat Input
         elif "Isı Girdisi" in param or "Heat Input" in param:
             pqr_hi = _as_float(pqr_data.get("heat_input_kj_mm") or 1.0, 1.0)
