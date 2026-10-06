@@ -243,7 +243,7 @@ def test_individual_pass_brand_and_electrode_selection():
     assert p0["selected_brand"] == "Lincoln Electric"
     assert p0["selected_model"] == "Fleetweld 5P+"
     assert p0["available_diameters"] == [2.4, 3.2, 4.0, 5.0, 6.0]
-    assert p0["amperage"] == 100.0 # 3.2mm Fleetweld 5P+
+    assert p0["amperage"] == 105.0 # 3.2mm Fleetweld 5P+ (Lincoln datasheet 75-135 A, mid 105)
     assert p0["heat_input_kj_mm"] > 0
 
     p1 = passes[1] # Hot

@@ -1,0 +1,62 @@
+"""Sarf (elektrot) akım aralıklarının üretici kataloglarına göre referans doğrulaması.
+
+Kaynaklar (üretici ürün veri sayfaları):
+- Lincoln Fleetweld 5P+ (E6010):
+  https://www.lincolnelectric.com/en/Products/fleetweld5pplus_smaw
+- ESAB Pipeweld 6010 Plus (E6010):
+  https://esab.com/us/nam_en/products-solutions/product/filler-metals/mild-steel/stick-electrodes-smaw/pipeweld-6010-plus/
+- Lincoln Excalibur 7018 MR (E7018):
+  https://www.lincolnelectric.com/en/products/excalibur7018mr_smaw
+- ESAB OK 48.00 (E7018):
+  https://www.elmdale.co.uk/files/ESAB_OK_4800_PDS.pdf
+- Böhler FOX EV 50 (E7018-1 / E 42 5 B):
+  https://www.spawelding.com/wp-content/uploads/2024/04/Datasheet-BOHLER-FOX-EV-50.pdf
+
+Not: Katalog çap anahtarları metrik nomimal (2.5/5.0) kullanır; üretici verilerindeki
+en yakın çapa eşlenir (örn. 3/16" -> 4.8 mm == 5.0 mm anahtarı). Tolerans ±5 A.
+"""
+
+from backend.database.seed_data import FILLER_METALS
+
+TOL = 5.0
+
+# (classification, brand) -> {diameter_mm: (min_amps, max_amps)}
+REFERENCE_AMPS = {
+    ("E6010", "Lincoln Electric"): {2.4: (50, 85), 3.2: (75, 135), 4.0: (100, 175), 5.0: (140, 225)},
+    ("E6010", "ESAB"): {2.4: (60, 80), 3.2: (75, 130), 4.0: (100, 190), 5.0: (160, 240)},
+    ("E7018", "Lincoln Electric"): {2.5: (70, 110), 3.2: (90, 160), 4.0: (130, 210), 5.0: (180, 300)},
+    ("E7018", "ESAB"): {2.5: (70, 110), 3.2: (90, 140), 4.0: (120, 190), 5.0: (190, 260)},
+    ("E7018", "Böhler Welding"): {2.5: (80, 110), 3.2: (100, 140), 4.0: (130, 180), 5.0: (180, 230)},
+}
+
+
+def _filler(cls):
+    return next(f for f in FILLER_METALS if f["classification"] == cls)
+
+
+def _nearest_entry(recommended, dia):
+    best, best_diff = None, 1e9
+    for k, v in recommended.items():
+        diff = abs(float(k) - float(dia))
+        if diff < best_diff:
+            best, best_diff = v, diff
+    return best if best_diff <= 0.3 else None
+
+
+def test_reference_amp_ranges_match_catalog():
+    checked = 0
+    for (cls, brand), dia_map in REFERENCE_AMPS.items():
+        entry = (_filler(cls).get("detailed_brands") or {}).get(brand)
+        assert entry, f"{cls}/{brand}: detailed_brands kaydı yok"
+        rec = entry.get("recommended_by_dia") or {}
+        for dia, (ref_min, ref_max) in dia_map.items():
+            got = _nearest_entry(rec, dia)
+            assert got is not None, f"{cls}/{brand}: Ø{dia} yakınında kayıt yok ({list(rec)})"
+            assert abs(got["min_amps"] - ref_min) <= TOL, (
+                f"{cls}/{brand} Ø{dia}: min_amps {got['min_amps']} != katalog {ref_min} (±{TOL})"
+            )
+            assert abs(got["max_amps"] - ref_max) <= TOL, (
+                f"{cls}/{brand} Ø{dia}: max_amps {got['max_amps']} != katalog {ref_max} (±{TOL})"
+            )
+            checked += 1
+    assert checked >= 16
