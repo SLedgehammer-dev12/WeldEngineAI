@@ -26,6 +26,7 @@ from .checks.waveform import check_waveform
 from .checks.temper_bead import check_temper_bead
 from .checks.cleaning import check_cleaning
 from .checks.single_multi_pass import check_single_multi_pass
+from .checks.hot_tap_sequence import check_hot_tap_sequence
 from .checks.technique import check_technique
 from .checks.clamp_type import check_clamp_type
 from .checks.travel_speed import check_travel_speed
@@ -55,6 +56,7 @@ AUDIT_CHECKS = [
     check_temper_bead,
     check_cleaning,
     check_single_multi_pass,
+    check_hot_tap_sequence,
     check_technique,
     check_clamp_type,
     check_travel_speed,
