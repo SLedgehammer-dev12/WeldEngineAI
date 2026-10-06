@@ -497,9 +497,9 @@ class PipeSpecimen3D {
     }
 
     setWeldLayers(passes) {
-        // Katman/paso (bead) görselleştirmesi: bir halka = bir paso.
-        // Katmanlar dışa doğru yığılır; aynı katmandaki yan yana bead'ler
-        // radyal olarak iç içe halkalar olarak çizilir. Renk paso tipine göre.
+        // Katman kalınlığı RADYAL yığılır (köke göre dışa doğru); aynı katmandaki
+        // yan yana bead'ler boru EKSENİ boyunca (oluk genişliği) yerleştirilir.
+        // Radyal/eksenel ölçek mm -> dünya birimi; renk paso tipine göre.
         if (!this.scene || !window.THREE) return;
         this._pendingWeldPasses = Array.isArray(passes) && passes.length ? passes : null;
         const disp = window.disposeObject3D || function () {};
@@ -528,7 +528,8 @@ class PipeSpecimen3D {
             fill: 0x0284c7,
             cap: 0xf59e0b,
         };
-        const scale = 0.06;
+        const radialScale = 0.05;   // dünya birimi / mm katman kalınlığı
+        const axialScale = 0.05;    // dünya birimi / mm yan yana bead açıklığı
         const group = new THREE.Group();
         let cum = 0.0;
         const sorted = [...layers.keys()].sort((a, b) => a - b);
@@ -537,13 +538,17 @@ class PipeSpecimen3D {
             const first = beads[0] || {};
             const t = parseFloat(first.layer_thickness_mm) || 2.5;
             const n = Math.max(1, Math.min(4, parseInt(first.bead_count) || 1));
-            const width = Math.max(t, parseFloat(first.bead_span_mm) || t);
+            const span = parseFloat(first.bead_span_mm) || t * n;
+            const positions = (Array.isArray(first.bead_positions_mm) && first.bead_positions_mm.length === n)
+                ? first.bead_positions_mm
+                : Array.from({ length: n }, (_, k) => span * (k + 0.5) / n);
+            const mainR = baseR + 0.15 + (cum + t / 2) * radialScale;
+            const tube = Math.max(0.08, Math.min(0.32, (t / 2) * radialScale * 1.8));
             for (let j = 0; j < n; j++) {
-                const radial = cum + width * (j + 0.5) / n;
-                const mainR = baseR + 0.2 + radial * scale;
+                const lateral = parseFloat(positions[j]);
+                const xOff = Number.isFinite(lateral) ? (lateral - span / 2) * axialScale : 0;
                 const bd = beads[Math.min(j, beads.length - 1)] || first;
                 const col = colorByType[bd.pass_type] || 0x0284c7;
-                const tube = Math.max(0.09, Math.min(0.28, (width * scale) / n * 0.9));
                 const ring = new THREE.Mesh(
                     new THREE.TorusGeometry(mainR, tube, 12, 64),
                     new THREE.MeshStandardMaterial({
@@ -552,9 +557,10 @@ class PipeSpecimen3D {
                     })
                 );
                 ring.rotation.y = Math.PI / 2;
+                ring.position.x = xOff;
                 group.add(ring);
             }
-            cum += width * scale;
+            cum += t;
         });
         if (group.children.length === 0) return;
         this.scene.add(group);
