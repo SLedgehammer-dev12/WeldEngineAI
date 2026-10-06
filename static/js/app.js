@@ -1412,6 +1412,7 @@ function setupPWPSFormEvents() {
     // Katman ayarları: proje varsayılanı kaydet/yükle + proje seçilince otomatik uygula
     document.getElementById("btn-save-project-layer-defaults")?.addEventListener("click", saveProjectLayerDefaults);
     document.getElementById("btn-load-project-layer-defaults")?.addEventListener("click", () => loadProjectLayerDefaults(false));
+    document.getElementById("btn-reset-layer-defaults")?.addEventListener("click", resetLayerSettingsToDefaults);
     const projSelForLayer = document.getElementById("pwps-project-select");
     if (projSelForLayer) {
         projSelForLayer.addEventListener("change", () => loadProjectLayerDefaults(true));
@@ -3325,6 +3326,16 @@ function _applyLayerSettingsToForm(ls) {
     set("pwps-layer-target", ls.target_layer_thickness_mm);
     set("pwps-layer-max", ls.max_layer_thickness_mm);
 }
+
+function resetLayerSettingsToDefaults() {
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    set("pwps-bead-dia-factor", "3.0");
+    set("pwps-max-bead-width", "16");
+    set("pwps-min-bead-width", "6");
+    set("pwps-layer-target", "");
+    set("pwps-layer-max", "");
+}
+window.resetLayerSettingsToDefaults = resetLayerSettingsToDefaults;
 
 async function saveProjectLayerDefaults() {
     const pid = parseInt(document.getElementById("pwps-project-select")?.value, 10);
