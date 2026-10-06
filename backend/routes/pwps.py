@@ -1007,13 +1007,33 @@ def _max_bead_width_mm(
     return max(floor, min(cap, f * dia))
 
 
-def _groove_width_at_height(height_mm: float, bevel_half_deg: float, root_gap_mm: float) -> float:
-    """Alın (V/bevel) ağız genişliği: W(y) = 2·y·tan(α) + kök boşluğu."""
-    return (
-        2.0 * max(0.0, float(height_mm))
-        * math.tan(math.radians(max(1.0, float(bevel_half_deg))))
-        + max(0.0, float(root_gap_mm))
+def _groove_width_at_height(height_mm: float, joint_type: str, bevel_half_deg: float, root_gap_mm: float) -> float:
+    """Ağız genişliği W(y) — ağız tipine duyarlı.
+
+    - Square / I-groove: W ≈ kök boşluğu (tek bead).
+    - U / J: yanlar hemen hemen paralel; W ≈ kök + küçük land (tek bead).
+    - Single-Bevel (tek taraflı): W(y) = y·tan(α) + kök.
+    - Single-V / Compound-V / Double-Bevel (iki taraflı): W(y) = 2·y·tan(α) + kök.
+    """
+    jt = str(joint_type or "").lower()
+    y = max(0.0, float(height_mm))
+    gap = max(0.0, float(root_gap_mm))
+    slope = math.tan(math.radians(max(1.0, float(bevel_half_deg))))
+
+    if ("square" in jt) or ("kare" in jt) or ("i-groove" in jt) or ("i groove" in jt) or ("flat butt" in jt):
+        return gap
+    if any(k in jt for k in (
+        "single-u", "single u", "double-u", "double u", "tek u", "çift u", "cift u",
+        "u-groove", "u groove", "single-j", "single j", "double-j", "double j",
+        "tek j", "çift j", "cift j", "j-groove", "j groove",
+    )):
+        return gap + 2.0 * min(y, 1.5)  # U/J: neredeyse paralel kenar -> tek bead
+
+    one_sided = ("single-bevel" in jt) or ("tek yarık" in jt) or ("tek yarik" in jt) or (
+        "bevel" in jt and "double" not in jt and "compound" not in jt
     )
+    factor = 1.0 if one_sided else 2.0
+    return factor * y * slope + gap
 
 
 def _apply_split_pass_model(req: GeneratePassesRequest, passes: List[Any], notices: List[str]) -> None:
@@ -1028,9 +1048,6 @@ def _apply_split_pass_model(req: GeneratePassesRequest, passes: List[Any], notic
     QW-409 (ısı girdisi), API 1104 Tablo 1.
     """
     if req.manufacturing_type in ("hot_tap", "repair_weld"):
-        return
-    jt = str(req.joint_type or "").lower()
-    if not any(k in jt for k in ("v", "bevel")):
         return
 
     bevel_half = float(req.bevel_angle or 30.0)
@@ -1060,7 +1077,7 @@ def _apply_split_pass_model(req: GeneratePassesRequest, passes: List[Any], notic
         if getattr(p, "pass_type", "") not in ("fill", "cap"):
             continue
 
-        w = _groove_width_at_height(y_mid, bevel_half, gap)
+        w = _groove_width_at_height(y_mid, req.joint_type, bevel_half, gap)
         w_max = _max_bead_width_mm(
             getattr(p, "diameter_mm", 3.2),
             factor=req.bead_dia_factor,

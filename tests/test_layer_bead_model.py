@@ -141,3 +141,24 @@ def test_fill_layer_respects_max_thickness():
     for p in d["passes"]:
         if p.get("pass_type") == "fill":
             assert p["layer_thickness_mm"] <= 2.05
+
+
+def _total_beads(d):
+    return sum((p.get("bead_count") or 1) for p in d["passes"])
+
+
+def test_single_bevel_is_narrower_than_v():
+    v = _gen(wall_thickness_mm=40.0, joint_type="Single-V (Tek V)")
+    b = _gen(wall_thickness_mm=40.0, joint_type="Single-Bevel")
+    assert _total_beads(b) < _total_beads(v)
+
+
+def test_u_groove_stays_single_bead():
+    d = _gen(wall_thickness_mm=40.0, joint_type="Single-U (U-Ağız)")
+    assert all((p.get("bead_count") or 1) == 1 for p in d["passes"])
+
+
+def test_larger_bevel_angle_increases_beads():
+    narrow = _gen(wall_thickness_mm=40.0, joint_type="Single-V (Tek V)", bevel_angle=20.0)
+    wide = _gen(wall_thickness_mm=40.0, joint_type="Single-V (Tek V)", bevel_angle=37.5)
+    assert _total_beads(wide) >= _total_beads(narrow)
