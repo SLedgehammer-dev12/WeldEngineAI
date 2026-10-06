@@ -821,6 +821,33 @@ def create_pqr_specimen_layout_drawing(pwps_data: Dict[str, Any]) -> Drawing:
 
 
 
+def _layer_bead_annotation(p: Dict[str, Any]) -> str:
+    """Paso adı hücresine katman/bead (split-pass) ek açıklaması üretir."""
+    parts = []
+    li = p.get("layer_index")
+    if li:
+        try:
+            parts.append(f"L{int(li)}")
+        except (TypeError, ValueError):
+            pass
+    try:
+        bc = int(p.get("bead_count") or 1)
+    except (TypeError, ValueError):
+        bc = 1
+    if bc > 1:
+        seg = f"{bc} yan yana paso"
+        span = p.get("bead_span_mm")
+        if span:
+            try:
+                seg += f" / {float(span):.1f} mm"
+            except (TypeError, ValueError):
+                pass
+        parts.append(seg)
+    if not parts:
+        return ""
+    return f"<br/><font size=6 color='#64748b'>Katman: {' • '.join(parts)}</font>"
+
+
 def generate_api1104_pwps_pdf(pwps_data: Dict[str, Any]) -> bytes:
     """
     Produces official API Standard 1104 (22nd Edition) Welding Procedure Specification (WPS / pWPS).
@@ -1029,7 +1056,7 @@ def generate_api1104_pwps_pdf(pwps_data: Dict[str, Any]) -> bytes:
         hi_str = f"<b>{min_hi:.2f} - {max_hi:.2f}</b><br/><font size=6 color='#64748b'>Nom: {nom_hi:.2f} (±%20)</font>"
 
         pass_rows.append([
-            Paragraph(str(p.get("pass_name", "")), cell_style),
+            Paragraph(str(p.get("pass_name", "")) + _layer_bead_annotation(p), cell_style),
             Paragraph(str(p.get("process", "")), cell_style),
             Paragraph(f"<b>{p.get('filler_metal', '')}</b>{model_str}", cell_style),
             Paragraph(f"{p.get('diameter_mm', '')}", cell_style),
@@ -1052,6 +1079,24 @@ def generate_api1104_pwps_pdf(pwps_data: Dict[str, Any]) -> bytes:
     ]))
     story.append(t_passes)
     
+    # Split-Pass / Layer-Bead Notice
+    split_pass_count = 0
+    for p in passes:
+        try:
+            if int(p.get("bead_count") or 1) > 1:
+                split_pass_count += 1
+        except (TypeError, ValueError):
+            continue
+    if split_pass_count:
+        story.append(Paragraph(
+            "<font size=6 color='#64748b'><b>Not (Split-Pass / Katman):</b> Paso adı altında 'L#' katman numarasını, "
+            "'yan yana paso' ise katmanın tek geçişte birden fazla bead ile doldurulduğunu gösterir. "
+            f"Toplam {split_pass_count} paso çoklu-bead olarak planlanmıştır. "
+            "(Tarama değeri; proje WPS/şartnamesine göre teyit edilmelidir.)</font>",
+            cell_style
+        ))
+        story.append(Spacer(1, 3))
+
     # Commercial Equivalents Note
     commercial_notes = []
     for p in passes:
@@ -1389,7 +1434,7 @@ def generate_asme_qw482_pdf(pwps_data: Dict[str, Any]) -> bytes:
         model_str = f"<br/><font size=6 color='#64748b'>{brand_name}: {model_name}</font>" if model_name else ""
         
         pass_rows.append([
-            Paragraph(str(p.get("pass_name", "")), cell_style),
+            Paragraph(str(p.get("pass_name", "")) + _layer_bead_annotation(p), cell_style),
             Paragraph(str(p.get("process", proc)), cell_style),
             Paragraph(f"<b>{p.get('filler_metal', 'E7018')}</b>{model_str}", cell_bold),
             Paragraph(str(p.get("diameter_mm", "3.2")), cell_style),
@@ -1412,6 +1457,24 @@ def generate_asme_qw482_pdf(pwps_data: Dict[str, Any]) -> bytes:
     ]))
     story.append(t_passes)
     
+    # Split-Pass / Layer-Bead Notice
+    split_pass_count = 0
+    for p in passes:
+        try:
+            if int(p.get("bead_count") or 1) > 1:
+                split_pass_count += 1
+        except (TypeError, ValueError):
+            continue
+    if split_pass_count:
+        story.append(Paragraph(
+            "<font size=6 color='#64748b'><b>Note (Split-Pass / Layer):</b> 'L#' in the pass name is the layer number; "
+            "'yan yana paso' indicates the layer is filled with multiple side-by-side beads. "
+            f"{split_pass_count} pass(es) are planned as multi-bead. "
+            "(Screening value; confirm against project WPS/spec.)</font>",
+            cell_style
+        ))
+        story.append(Spacer(1, 3))
+
     # Commercial Equivalents Note
     commercial_notes = []
     for p in passes:
