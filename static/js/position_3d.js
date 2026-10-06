@@ -593,11 +593,14 @@ class PositionVisualizer3D {    constructor(containerId) {
         this.pipeRadius = Math.min(Math.max((diameterMm / 219.1) * 3.5, 2.2), 5.5);
         const radius = this.pipeRadius;
         const length = 15.0;
-        const sleeveLength = 8.4;
         const sleeveThickness = 0.55;
         const sleeveRadius = radius + sleeveThickness;
         const branchRadius = radius * this.hotTapBranchRatio(0.52);
-        const branchHeight = 2.5;
+        const branchDiameter = branchRadius * 2;
+        // Kural: header'ı saran kovan (gövde) uzunluğu ≥ 2× branşman çapı,
+        // branşman boyun yüksekliği ≥ 1× branşman çapı.
+        const sleeveLength = Math.min(length - 0.6, Math.max(8.4, branchDiameter * 2.0));
+        const branchHeight = Math.max(2.5, branchDiameter * 1.0);
         const isFilletActive = (hotTapView === 'fillet');
 
         // Steel Materials
@@ -700,11 +703,10 @@ class PositionVisualizer3D {    constructor(containerId) {
         const lowerSleeve = new THREE.Mesh(lowerSleeveGeo, sleeveMat);
         this.jointGroup.add(lowerSleeve);
 
-        // 3. Branch Neck (Tapping Nozzle) on Upper Shell
-        const branchGeo = new THREE.CylinderGeometry(branchRadius, branchRadius, branchHeight, 32, 1, true);
+        // 3. Branch Neck (Tapping Nozzle) on Upper Shell — kovan dış yüzeyine
+        // saddle-cut oturacak şekilde (taban kovan eğrisini takip eder)
+        const branchGeo = this.createSaddleBranchTube(sleeveRadius, branchRadius, sleeveRadius + branchHeight, 48);
         const branch = new THREE.Mesh(branchGeo, sleeveMat);
-        branch.rotation.z = -Math.PI / 2;
-        branch.position.set(sleeveRadius + branchHeight / 2, 0, 0);
         this.jointGroup.add(branch);
 
         // Forged Junction Collar at base of branch
@@ -935,6 +937,32 @@ class PositionVisualizer3D {    constructor(containerId) {
         return r > 0 && r < R * 0.98;
     }
 
+    // Saddle-cut branşman borusu: taban halkası ana gövde (R) yüzeyinin eğrisini
+    // takip eder (x = sqrt(R² − z²)), üst halka düz (x = topX). Böylece branşman
+    // ağızı, üzerine kaynaklandığı borunun/kova dış yüzeyine oturur.
+    createSaddleBranchTube(R, r, topX, segs = 48) {
+        const geo = new THREE.BufferGeometry();
+        const verts = [];
+        const idx = [];
+        for (let j = 0; j <= segs; j++) {
+            const phi = (j / segs) * Math.PI * 2;
+            const y = r * Math.cos(phi);
+            const z = r * Math.sin(phi);
+            const xBase = Math.sqrt(Math.max(R * R - z * z, 0.0001));
+            verts.push(xBase, y, z);   // taban (gövde yüzeyinde)
+            verts.push(topX, y, z);    // üst (düz kesim)
+        }
+        for (let j = 0; j < segs; j++) {
+            const a = j * 2, b = a + 1, c = a + 2, d = a + 3;
+            idx.push(a, c, b);
+            idx.push(b, c, d);
+        }
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+
     createCurvedWeldRing(pipeRadius, rWeld, tubeRadius, isSaddle = false) {
         const points = [];
         const segs = 64;
@@ -1060,11 +1088,10 @@ class PositionVisualizer3D {    constructor(containerId) {
         endRing2.position.y = -length / 2;
         this.jointGroup.add(endRing2);
 
-        // 2. Direct Stub-On Branch Nozzle (Doğrudan Saplama Branşman Borusu) along +X axis
-        const branchGeo = new THREE.CylinderGeometry(branchRadius, branchRadius, branchHeight, 32, 1, true);
+        // 2. Direct Stub-On Branch Nozzle — ana boru (header) üst yüzeyini takip
+        // eden saddle-cut ağız ile (taban x = sqrt(R² − z²))
+        const branchGeo = this.createSaddleBranchTube(radius, branchRadius, radius + branchHeight, 48);
         const branch = new THREE.Mesh(branchGeo, branchMat);
-        branch.rotation.z = -Math.PI / 2;
-        branch.position.set(radius + branchHeight / 2, 0, 0);
         this.jointGroup.add(branch);
 
         // 3. Weld Neck Flange (WNRF) at top of branch
@@ -1086,7 +1113,7 @@ class PositionVisualizer3D {    constructor(containerId) {
             grooveWeld.position.set(radius + 0.05, 0, 0);
             grooveWeld.rotation.y = Math.PI / 2;
         }
-        grooveWeld.visible = isBranchActive;
+        grooveWeld.visible = (isBranchActive || showFitting);
         // Eyer eğrisi yörünge kılavuzu (torçun izlediği yol)
         if (grooveValid && isBranchActive) {
             const guideGeo = new THREE.BufferGeometry().setFromPoints(
@@ -1203,8 +1230,10 @@ class PositionVisualizer3D {    constructor(containerId) {
         const temper = new THREE.Mesh(temperGeo, isFilletActive ? activeTemperMat : inactiveTemperMat);
         if (showFitting) this.jointGroup.add(temper);
 
-        // 8. Inner Fillet Weld (Branşman Nozul - Ped İç Köşe Kaynağı)
-        const innerFilletGeo = new THREE.TorusGeometry(branchRadius + 0.12, 0.24, 16, 36);
+        // 8. Inner Fillet Weld (Branşman Nozul - Ped İç Kenarı İç Köşe Kaynağı)
+        // Ped iç kenarı (rIn = branşman OD + kaynak boşluğu) ile branşman dış çeperini
+        // birleşik gösterir.
+        const innerFilletGeo = new THREE.TorusGeometry(rIn, 0.24, 16, 36);
         const innerFillet = new THREE.Mesh(innerFilletGeo, isFilletActive ? inactiveWeldMat : activeWeldMat);
         innerFillet.position.set(radius + padThickness, 0, 0);
         innerFillet.rotation.y = Math.PI / 2;
