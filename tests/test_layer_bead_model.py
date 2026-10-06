@@ -162,3 +162,23 @@ def test_larger_bevel_angle_increases_beads():
     narrow = _gen(wall_thickness_mm=40.0, joint_type="Single-V (Tek V)", bevel_angle=20.0)
     wide = _gen(wall_thickness_mm=40.0, joint_type="Single-V (Tek V)", bevel_angle=37.5)
     assert _total_beads(wide) >= _total_beads(narrow)
+
+
+def test_hot_tap_fillet_multi_bead_for_wide_leg():
+    d = _gen(manufacturing_type="hot_tap", category="Annex B", hot_tap_fitting="split_tee",
+             hot_tap_view="fillet", wall_thickness_mm=20.0, fitting_thickness_mm=30.0)
+    assert any((p.get("bead_count") or 1) > 1 for p in d["passes"])
+    assert any("Köşe/Fillet" in n for n in d["notices"])
+    assert all((p.get("bead_count") or 1) == 1 for p in d["passes"] if p.get("pass_type") == "root")
+
+
+def test_hot_tap_narrow_fillet_single_bead():
+    d = _gen(manufacturing_type="hot_tap", category="Annex B", hot_tap_fitting="split_tee",
+             hot_tap_view="fillet", wall_thickness_mm=10.0, fitting_thickness_mm=12.0)
+    assert all((p.get("bead_count") or 1) == 1 for p in d["passes"])
+
+
+def test_hot_tap_branch_stays_single_bead():
+    d = _gen(manufacturing_type="hot_tap", category="Annex B", hot_tap_fitting="split_tee",
+             hot_tap_view="branch", wall_thickness_mm=20.0, fitting_thickness_mm=30.0)
+    assert all((p.get("bead_count") or 1) == 1 for p in d["passes"])

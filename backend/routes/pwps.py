@@ -1036,6 +1036,64 @@ def _groove_width_at_height(height_mm: float, joint_type: str, bevel_half_deg: f
     return factor * y * slope + gap
 
 
+def _apply_fillet_split_model(req: GeneratePassesRequest, passes: List[Any], notices: List[str]) -> None:
+    """Köşe (fillet) kaynağında köşe bacağı genişliğine göre yan yana paso.
+
+    Köşe bacağı (leg) tek paso genişliği sınırını aşarsa dolgu/kapak katmanları
+    yan yana N pasoya bölünür (N = clamp(1..4, ceil(leg / w_max))). Yalnızca
+    'fillet' görünümü için; branşman/boyuna/sb köşe kendi modellerini kullanır.
+    Tarama değeri; proje WPS/şartnamesine göre teyit edilmelidir.
+    """
+    view = (req.hot_tap_view or "fillet").lower()
+    if view != "fillet":
+        return
+    th = float(req.wall_thickness_mm or 8.18)
+    tf = float(req.fitting_thickness_mm or 9.5)
+    gap = 1.6
+    fitting = (req.hot_tap_fitting or "split_tee").lower()
+    if fitting == "saddle":
+        leg = round(min(tf, th), 2)
+    else:
+        leg_min = 1.0 * th + gap
+        leg = round(max(leg_min, min(tf, 1.2 * th + gap)), 2)
+
+    split_layers = 0
+    total_beads = 0
+    for idx, p in enumerate(passes):
+        p.layer_index = idx + 1
+        p.bead_index = 0
+        p.lateral_position_mm = 0.0
+        p.bead_count = 1
+        p.bead_positions_mm = None
+        p.bead_span_mm = None
+
+        if getattr(p, "pass_type", "") not in ("fill", "cap"):
+            continue
+        w_max = _max_bead_width_mm(
+            getattr(p, "diameter_mm", 3.2),
+            factor=req.bead_dia_factor,
+            cap_mm=req.max_bead_width_mm,
+            floor_mm=req.min_bead_width_mm,
+        )
+        if leg <= w_max:
+            continue
+        n = max(1, min(4, int(math.ceil(leg / w_max))))
+        if n <= 1:
+            continue
+        p.bead_count = n
+        p.bead_span_mm = leg
+        p.bead_positions_mm = [round(leg * (k + 0.5) / n, 2) for k in range(n)]
+        split_layers += 1
+        total_beads += n
+
+    if split_layers:
+        notices.append(
+            f"Split-Pass (Köşe/Fillet): Köşe bacağı ({leg:.1f} mm) tek paso genişliği sınırını "
+            f"(5×elektrot çapı, ≤16 mm) aştığından {split_layers} dolgu/kapak katmanı yan yana paso ile doldurulur. "
+            f"Toplam yan yana paso: {total_beads}. (Tarama değeri; proje WPS/şartnamesine göre teyit edilmelidir.)"
+        )
+
+
 def _apply_split_pass_model(req: GeneratePassesRequest, passes: List[Any], notices: List[str]) -> None:
     """Katman bazlı çoklu paso (split-pass) planı.
 
@@ -1047,7 +1105,10 @@ def _apply_split_pass_model(req: GeneratePassesRequest, passes: List[Any], notic
     Standart dayanak: ASME QW-410.9 (tek/çok paso per side Essential Variable),
     QW-409 (ısı girdisi), API 1104 Tablo 1.
     """
-    if req.manufacturing_type in ("hot_tap", "repair_weld"):
+    if req.manufacturing_type == "repair_weld":
+        return
+    if req.manufacturing_type == "hot_tap":
+        _apply_fillet_split_model(req, passes, notices)
         return
 
     bevel_half = float(req.bevel_angle or 30.0)
