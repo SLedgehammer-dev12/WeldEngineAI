@@ -8,6 +8,80 @@ from ..base import AuditContext, CheckResult, pass_check, fail_check, warning_ch
 from backend.engines.heat_input import check_heat_input_category2_compliance
 
 
+def _bead_count(p) -> int:
+    try:
+        return max(1, int(p.get("bead_count") or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _pass_hi(p):
+    for key in ("heat_input_kj_mm", "heat_input"):
+        val = p.get(key)
+        if val is None or val == "":
+            continue
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def _split_pass_heat_input(ctx: AuditContext, checks: list, qualified_ranges: dict, pqr_hi) -> None:
+    """Çoklu-bead (split-pass) katmanlarda ısı girdisi bütünlüğü/aralığı denetimi."""
+    passes = None
+    for src in (ctx.wps_get("passes"), ctx.pqr_get("passes")):
+        if isinstance(src, list) and src:
+            passes = [p for p in src if isinstance(p, dict)]
+            break
+    if not passes:
+        return
+    multi = [p for p in passes if _bead_count(p) > 1]
+    if not multi:
+        return
+
+    rule = "ASME QW-409.1 / API 1104 5.4.2.8.c (Split-Pass)"
+    his, missing = [], 0
+    for p in multi:
+        h = _pass_hi(p)
+        if h is None:
+            missing += 1
+        else:
+            his.append(h)
+    if missing:
+        checks.append(warning_check(
+            "Çoklu-Bead Isı Girdisi",
+            rule,
+            f"{len(multi)} yan yana bead'li pasodan {missing} tanesinde ısı girdisi tanımlı değil. "
+            "Her bead için ısı girdisi belirlenmelidir.",
+        ))
+    else:
+        checks.append(pass_check(
+            "Çoklu-Bead Isı Girdisi",
+            rule,
+            f"{len(multi)} çoklu-bead paso için ısı girdisi tanımlı "
+            f"({min(his):.2f}–{max(his):.2f} kJ/mm).",
+        ))
+
+    lo = ctx.pqr_float("heat_input_min")
+    up = ctx.pqr_float("heat_input_max")
+    if lo is None and pqr_hi:
+        lo = round(pqr_hi * 0.8, 3)
+    if up is None and pqr_hi:
+        up = round(pqr_hi * 1.2, 3)
+    if lo is not None and up is not None and his:
+        out = [h for h in his if h < lo or h > up]
+        if out:
+            checks.append(warning_check(
+                "Çoklu-Bead Isı Girdisi Aralığı",
+                rule,
+                f"{len(out)} çoklu-bead paso ısı girdisi kalifiye aralık dışında "
+                f"({lo}–{up} kJ/mm; en düşük {min(out):.2f}, en yüksek {max(out):.2f}).",
+            ))
+        else:
+            qualified_ranges["split_pass_heat_input"] = f"{lo} - {up} kJ/mm"
+
+
 def check_heat_input(ctx: AuditContext) -> CheckResult:
     """Check heat input compatibility."""
     checks = []
@@ -16,7 +90,10 @@ def check_heat_input(ctx: AuditContext) -> CheckResult:
     
     pqr_hi = ctx.pqr_float("heat_input_kj_mm")
     wps_hi = ctx.wps_float("heat_input_kj_mm")
-    
+
+    # Split-pass (çoklu-bead) katmanlarda ısı girdisi kontrolü (üst-düzey HI yoksa da çalışır)
+    _split_pass_heat_input(ctx, checks, qualified_ranges, pqr_hi)
+
     if not (pqr_hi and wps_hi):
         return {"checks": checks, "violations": violations, "qualified_ranges": qualified_ranges}
     
