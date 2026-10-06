@@ -23,6 +23,8 @@ Kaynaklar (üretici ürün veri sayfaları):
   https://www.lincolnelectric.com/en/products/excalibur70181mr_smaw
 - Lincoln Innershield NR-207 (E71T-8):
   https://www.lincolnelectric.com/en/Products/innershieldnr207_fcaws
+- ESAB OK 61.30 (E308L-16/17) and OK 63.30 (E316L-16/17):
+  https://www.cigweld.com.au/wp-content/uploads/ESAB-OK-63.30-PDS-V1-2024.pdf
 
 Not: Katalog çap anahtarları metrik nomimal (2.5/5.0) kullanır; üretici verilerindeki
 en yakın çapa eşlenir (örn. 3/16" -> 4.8 mm == 5.0 mm anahtarı). Tolerans ±5 A.
@@ -45,6 +47,8 @@ REFERENCE_AMPS = {
     ("E8010-P1", "Lincoln Electric"): {4.0: (100, 165), 4.8: (125, 205)},
     ("E7018-1", "Lincoln Electric"): {2.5: (70, 110), 3.2: (90, 160), 4.0: (130, 210)},
     ("E71T-8", "Lincoln Electric"): {1.6: (190, 295), 2.0: (205, 300)},
+    ("E308L-16", "ESAB"): {2.5: (50, 90), 3.2: (70, 130), 4.0: (90, 180)},
+    ("E316L-16", "ESAB"): {2.5: (45, 90), 3.2: (60, 125), 4.0: (70, 190)},
 }
 
 
