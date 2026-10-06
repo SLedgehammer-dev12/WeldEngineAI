@@ -10,6 +10,7 @@ from backend.validation import SizeLimitedModel
 from typing import List, Optional, Dict, Any
 import json
 import math
+import sqlite3
 from backend.engines.heat_input import (
     calculate_arc_energy,
     calculate_net_heat_input,
@@ -186,6 +187,11 @@ class SavePWPSRequest(SizeLimitedModel):
     author: Optional[str] = "Kaynak Koordinatörü"
     project_id: Optional[int] = None
     status: Optional[str] = None
+    bead_dia_factor: Optional[float] = None
+    max_bead_width_mm: Optional[float] = None
+    min_bead_width_mm: Optional[float] = None
+    target_layer_thickness_mm: Optional[float] = None
+    max_layer_thickness_mm: Optional[float] = None
 
 def get_filler_by_classification(cls_name: str) -> Optional[Dict[str, Any]]:
     for f in FILLER_METALS:
@@ -1856,18 +1862,34 @@ def validate_param(
         "api1104_rule": "API 1104 22. Baskı Tablo 1 (5.4.2.8.c) & Tablo 20 (12.5.2.9.c): ±%20 Isı Girdisi Essential Variable'dır."
     }
 
+def _build_layer_settings(req: SavePWPSRequest) -> Optional[str]:
+    """Katman/çoklu-paso eşiklerini JSON olarak serileştirir (yoksa None)."""
+    data = {
+        k: v for k, v in {
+            "bead_dia_factor": req.bead_dia_factor,
+            "max_bead_width_mm": req.max_bead_width_mm,
+            "min_bead_width_mm": req.min_bead_width_mm,
+            "target_layer_thickness_mm": req.target_layer_thickness_mm,
+            "max_layer_thickness_mm": req.max_layer_thickness_mm,
+        }.items() if v is not None
+    }
+    return json.dumps(data) if data else None
+
+
 @router.post("/save")
 def save_pwps(req: SavePWPSRequest):
     conn = get_db_connection()
     cursor = conn.cursor()
+    layer_settings_json = _build_layer_settings(req)
     try:
         cursor.execute("""
         INSERT INTO pwps_records (
             doc_number, standard, manufacturing_type, application_method, category,
             pipe_nps, pipe_od_mm, pipe_od_in, wall_thickness_mm, wall_thickness_in,
             base_metal_1, base_metal_2, joint_type, bevel_angle, root_face_mm, root_gap_mm,
-            welding_process, position, progression, passes_data, author, project_id, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            welding_process, position, progression, passes_data, author, project_id, status,
+            layer_settings
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(doc_number) DO UPDATE SET
             standard=excluded.standard,
             manufacturing_type=excluded.manufacturing_type,
@@ -1889,13 +1911,14 @@ def save_pwps(req: SavePWPSRequest):
             progression=excluded.progression,
             passes_data=excluded.passes_data,
             author=excluded.author,
-            project_id=COALESCE(excluded.project_id, pwps_records.project_id)
+            project_id=COALESCE(excluded.project_id, pwps_records.project_id),
+            layer_settings=excluded.layer_settings
         """, (
             req.doc_number, req.standard, req.manufacturing_type, req.application_method, req.category,
             req.pipe_nps, req.pipe_od_mm, req.pipe_od_in, req.wall_thickness_mm, req.wall_thickness_in,
             req.base_metal_1, req.base_metal_2, req.joint_type, req.bevel_angle, req.root_face_mm, req.root_gap_mm,
             req.welding_process, req.position, req.progression, json.dumps([p.model_dump() for p in req.passes]),
-            req.author, req.project_id, (req.status or "DRAFT")
+            req.author, req.project_id, (req.status or "DRAFT"), layer_settings_json
         ))
         conn.commit()
         return {"success": True, "message": f"{req.doc_number} başarıyla kaydedildi."}
@@ -1953,4 +1976,11 @@ def get_pwps(pwps_id: int):
             d["passes"] = json.loads(d["passes_data"])
         except (json.JSONDecodeError, TypeError):
             d["passes"] = []
+    if d.get("layer_settings"):
+        try:
+            d["layer_settings"] = json.loads(d["layer_settings"])
+        except (json.JSONDecodeError, TypeError):
+            d["layer_settings"] = {}
+    else:
+        d["layer_settings"] = {}
     return d

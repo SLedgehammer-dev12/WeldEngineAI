@@ -126,6 +126,12 @@ def init_db():
     if "registration_note" not in pqr_cols:
         cursor.execute("ALTER TABLE pqr_records ADD COLUMN registration_note TEXT")
 
+    # Dynamic migrations for pwps_records
+    cursor.execute("PRAGMA table_info(pwps_records)")
+    pwps_cols = [c[1] for c in cursor.fetchall()]
+    if "layer_settings" not in pwps_cols:
+        cursor.execute("ALTER TABLE pwps_records ADD COLUMN layer_settings TEXT")
+
     # Project Management Tables
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS projects (

@@ -3254,7 +3254,12 @@ async function saveCurrentPWPS() {
         position: pos,
         progression: prog,
         passes: state.currentPWPS.passes,
-        project_id: parseInt(document.getElementById("pwps-project-select")?.value, 10) || null
+        project_id: parseInt(document.getElementById("pwps-project-select")?.value, 10) || null,
+        bead_dia_factor: parseFloat(document.getElementById("pwps-bead-dia-factor")?.value) || null,
+        max_bead_width_mm: parseFloat(document.getElementById("pwps-max-bead-width")?.value) || null,
+        min_bead_width_mm: parseFloat(document.getElementById("pwps-min-bead-width")?.value) || null,
+        target_layer_thickness_mm: parseFloat(document.getElementById("pwps-layer-target")?.value) || null,
+        max_layer_thickness_mm: parseFloat(document.getElementById("pwps-layer-max")?.value) || null
     };
 
     try {
