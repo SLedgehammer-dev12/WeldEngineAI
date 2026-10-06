@@ -11,6 +11,12 @@ Kaynaklar (üretici ürün veri sayfaları):
   https://www.elmdale.co.uk/files/ESAB_OK_4800_PDS.pdf
 - Böhler FOX EV 50 (E7018-1 / E 42 5 B):
   https://www.spawelding.com/wp-content/uploads/2024/04/Datasheet-BOHLER-FOX-EV-50.pdf
+- Lincoln Shield-Arc 85 (E7010-P1):
+  https://www.lincolnelectric.com/en-GB/Products/shieldarc85_smaw
+- ESAB OK AristoRod 12.50 (ER70S-6):
+  https://esab.com/lv/eur_en/products-solutions/product/filler-metals/mild-steel/mig-wires-tig-rods-gmaw-gtaw/ok-aristorod-12-50/
+- Lincoln Outershield 71M (E71T-1M):
+  https://www.lincolnelectric.com/en/Products/outershield71m_fcawg
 
 Not: Katalog çap anahtarları metrik nomimal (2.5/5.0) kullanır; üretici verilerindeki
 en yakın çapa eşlenir (örn. 3/16" -> 4.8 mm == 5.0 mm anahtarı). Tolerans ±5 A.
@@ -24,9 +30,12 @@ TOL = 5.0
 REFERENCE_AMPS = {
     ("E6010", "Lincoln Electric"): {2.4: (50, 85), 3.2: (75, 135), 4.0: (100, 175), 5.0: (140, 225)},
     ("E6010", "ESAB"): {2.4: (60, 80), 3.2: (75, 130), 4.0: (100, 190), 5.0: (160, 240)},
+    ("E7010-P1", "Lincoln Electric"): {3.2: (75, 130), 4.0: (90, 175), 4.8: (140, 225)},
     ("E7018", "Lincoln Electric"): {2.5: (70, 110), 3.2: (90, 160), 4.0: (130, 210), 5.0: (180, 300)},
     ("E7018", "ESAB"): {2.5: (70, 110), 3.2: (90, 140), 4.0: (120, 190), 5.0: (190, 260)},
     ("E7018", "Böhler Welding"): {2.5: (80, 110), 3.2: (100, 140), 4.0: (130, 180), 5.0: (180, 230)},
+    ("ER70S-6", "ESAB"): {0.8: (60, 200), 0.9: (70, 250), 1.0: (80, 300), 1.2: (120, 380)},
+    ("E71T-1M", "Lincoln Electric"): {1.2: (140, 260), 1.6: (205, 445)},
 }
 
 

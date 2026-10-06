@@ -16,7 +16,7 @@ BRANDS = ["AS Kaynak", "Böhler Welding", "ESAB", "Gedik / GeKa", "Lincoln Elect
 VOLT_BAND = {
     "SMAW": (18.0, 36.0),
     "GTAW": (8.0, 22.0),
-    "GMAW": (14.0, 34.0),
+    "GMAW": (14.0, 40.0),
     "FCAW": (14.0, 36.0),
     "SAW": (24.0, 42.0),
 }

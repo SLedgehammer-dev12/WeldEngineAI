@@ -26,7 +26,7 @@ API1104_HEAT_INPUT_ESSENTIAL_PCT = 20.0
 PROCESS_VOLT_BAND = {
     "SMAW": (18.0, 36.0),
     "GTAW": (8.0, 22.0),
-    "GMAW": (14.0, 34.0),
+    "GMAW": (14.0, 38.0),
     "FCAW": (16.0, 36.0),
     "SAW": (22.0, 42.0),
 }

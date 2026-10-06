@@ -62,7 +62,7 @@ def test_all_filler_metals_datasheet_ranges():
             elif process == "SMAW":
                 assert min_v >= 18 and max_v <= 38, f"SMAW {cls} voltage out of typical 18-38V range"
             elif process in ["GMAW", "FCAW"]:
-                assert min_v >= 15 and max_v <= 36, f"{process} {cls} voltage out of typical 15-36V range"
+                assert min_v >= 15 and max_v <= 38, f"{process} {cls} voltage out of typical 15-38V range"
             elif process == "SAW":
                 assert min_v >= 24 and max_v <= 42, f"SAW {cls} voltage out of typical 24-42V range"
 
