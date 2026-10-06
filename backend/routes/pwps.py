@@ -486,7 +486,18 @@ def build_pass_param(
         elif process == "SAW":
             dia_mm = 2.4 if pass_type == "root" else 3.2
 
+    # Marka-özel parametreler (varsa)
+    detailed_brand_entry = filler.get("detailed_brands", {}).get(selected_brand)
+
+    # Çap listesi: seçilen markanın kendi çap seti varsa onu kullan, yoksa sarf geneli
     available_diameters = [float(s["diameter_mm"]) for s in filler.get("sizes", [])]
+    if detailed_brand_entry:
+        _rec_map = detailed_brand_entry.get("recommended_by_dia") or {}
+        brand_dias = sorted({float(k) for k in _rec_map.keys()})
+        if brand_dias:
+            available_diameters = brand_dias
+            if not any(abs(d - dia_mm) < 0.2 for d in brand_dias):
+                dia_mm = min(brand_dias, key=lambda d: abs(d - dia_mm))
     if not available_diameters:
         available_diameters = [2.4, 3.2, 4.0, 5.0] if process == "SMAW" else [1.6, 2.0, 2.4, 3.2]
 
@@ -511,7 +522,6 @@ def build_pass_param(
     max_volts = matching_size["max_volts"] if matching_size else rec_volts * 1.1
 
     # Check detailed_brands for exact manufacturer parameters
-    detailed_brand_entry = filler.get("detailed_brands", {}).get(selected_brand)
     if detailed_brand_entry:
         model_name = detailed_brand_entry.get("model_name", model_name)
         rec_map = detailed_brand_entry.get("recommended_by_dia", {})
