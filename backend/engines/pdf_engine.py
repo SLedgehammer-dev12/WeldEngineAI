@@ -848,6 +848,58 @@ def _layer_bead_annotation(p: Dict[str, Any]) -> str:
     return f"<br/><font size=6 color='#64748b'>Katman: {' • '.join(parts)}</font>"
 
 
+def _layer_settings_dict(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Katman/paso eşiklerini (layer_settings veya düz alanlar) döndürür."""
+    ls = data.get("layer_settings")
+    if isinstance(ls, dict) and ls:
+        return ls
+    flat = {}
+    for key in ("bead_dia_factor", "max_bead_width_mm", "min_bead_width_mm",
+                "target_layer_thickness_mm", "max_layer_thickness_mm"):
+        val = data.get(key)
+        if val is not None:
+            flat[key] = val
+    return flat
+
+
+def _layer_settings_note(data: Dict[str, Any], en: bool = False) -> str:
+    """Katman/paso tasarım varsayımlarını PDF notu olarak biçimlendirir."""
+    ls = _layer_settings_dict(data)
+    if not ls:
+        return ""
+    if en:
+        parts = []
+        if ls.get("bead_dia_factor"):
+            parts.append(f"Bead width factor = {ls['bead_dia_factor']}x electrode dia")
+        if ls.get("max_bead_width_mm"):
+            parts.append(f"Max bead width = {ls['max_bead_width_mm']} mm")
+        if ls.get("min_bead_width_mm"):
+            parts.append(f"Min bead width = {ls['min_bead_width_mm']} mm")
+        if ls.get("target_layer_thickness_mm"):
+            parts.append(f"Target layer thickness = {ls['target_layer_thickness_mm']} mm")
+        if ls.get("max_layer_thickness_mm"):
+            parts.append(f"Max layer thickness = {ls['max_layer_thickness_mm']} mm")
+        if not parts:
+            return ""
+        return ("<font size=6 color='#64748b'><b>Note (Layer/Pass Design Assumptions):</b> "
+                + " • ".join(parts) + ". (Screening value; confirm against project WPS/spec.)</font>")
+    parts = []
+    if ls.get("bead_dia_factor"):
+        parts.append(f"Bead genişliği faktörü = {ls['bead_dia_factor']}× elektrot çapı")
+    if ls.get("max_bead_width_mm"):
+        parts.append(f"Maks. bead genişliği = {ls['max_bead_width_mm']} mm")
+    if ls.get("min_bead_width_mm"):
+        parts.append(f"Min. bead genişliği = {ls['min_bead_width_mm']} mm")
+    if ls.get("target_layer_thickness_mm"):
+        parts.append(f"Hedef katman kalınlığı = {ls['target_layer_thickness_mm']} mm")
+    if ls.get("max_layer_thickness_mm"):
+        parts.append(f"Maks. katman kalınlığı = {ls['max_layer_thickness_mm']} mm")
+    if not parts:
+        return ""
+    return ("<font size=6 color='#64748b'><b>Not (Katman/Paso Tasarım Varsayımları):</b> "
+            + " • ".join(parts) + ". (Tarama değeri; proje WPS/şartnamesine göre teyit edilmelidir.)</font>")
+
+
 def generate_api1104_pwps_pdf(pwps_data: Dict[str, Any]) -> bytes:
     """
     Produces official API Standard 1104 (22nd Edition) Welding Procedure Specification (WPS / pWPS).
@@ -1095,6 +1147,11 @@ def generate_api1104_pwps_pdf(pwps_data: Dict[str, Any]) -> bytes:
             "(Tarama değeri; proje WPS/şartnamesine göre teyit edilmelidir.)</font>",
             cell_style
         ))
+        story.append(Spacer(1, 3))
+
+    _ls_note = _layer_settings_note(pwps_data)
+    if _ls_note:
+        story.append(Paragraph(_ls_note, cell_style))
         story.append(Spacer(1, 3))
 
     # Commercial Equivalents Note
@@ -1473,6 +1530,11 @@ def generate_asme_qw482_pdf(pwps_data: Dict[str, Any]) -> bytes:
             "(Screening value; confirm against project WPS/spec.)</font>",
             cell_style
         ))
+        story.append(Spacer(1, 3))
+
+    _ls_note = _layer_settings_note(pwps_data, en=True)
+    if _ls_note:
+        story.append(Paragraph(_ls_note, cell_style))
         story.append(Spacer(1, 3))
 
     # Commercial Equivalents Note

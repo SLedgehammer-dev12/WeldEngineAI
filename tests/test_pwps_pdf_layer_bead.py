@@ -51,3 +51,25 @@ def test_asme_qw482_pwps_pdf_includes_layer_and_bead():
     assert "Layer" in txt
     assert "L2" in txt
     assert "Split-Pass" in txt
+
+
+def test_api1104_pwps_pdf_includes_layer_settings_note():
+    d = _pwps("API 1104")
+    d.update({"bead_dia_factor": 3.0, "max_bead_width_mm": 16.0,
+              "min_bead_width_mm": 6.0, "target_layer_thickness_mm": 2.2,
+              "max_layer_thickness_mm": 3.5})
+    txt = _text(generate_api1104_pwps_pdf(d))
+    assert "Katman/Paso Tasarım Varsayımları" in txt
+    assert "elektrot" in txt
+
+
+def test_asme_pwps_pdf_includes_layer_settings_note():
+    d = _pwps("ASME IX")
+    d.update({"layer_settings": {"bead_dia_factor": 3.0, "max_bead_width_mm": 16.0}})
+    txt = _text(generate_asme_qw482_pdf(d))
+    assert "Layer/Pass Design Assumptions" in txt
+
+
+def test_layer_settings_note_absent_when_missing():
+    txt = _text(generate_api1104_pwps_pdf(_pwps("API 1104")))
+    assert "Tasarım Varsayımları" not in txt
