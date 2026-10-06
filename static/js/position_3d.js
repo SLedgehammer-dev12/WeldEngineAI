@@ -597,9 +597,9 @@ class PositionVisualizer3D {    constructor(containerId) {
         const sleeveRadius = radius + sleeveThickness;
         const branchRadius = radius * this.hotTapBranchRatio(0.52);
         const branchDiameter = branchRadius * 2;
-        // Kural: header'ı saran kovan (gövde) uzunluğu ≥ 2× branşman çapı,
-        // branşman boyun yüksekliği ≥ 1× branşman çapı.
-        const sleeveLength = Math.min(length - 0.6, Math.max(8.4, branchDiameter * 2.0));
+        // Kural: header'ı saran kovan (gövde) uzunluğu = 3× branşman çapı
+        // (branşman çapı + her iki yanda 1×D), branşman boyun yüksekliği ≥ 1×D.
+        const sleeveLength = Math.min(length - 0.6, Math.max(8.4, branchDiameter * 3.0));
         const branchHeight = Math.max(2.5, branchDiameter * 1.0);
         const isFilletActive = (hotTapView === 'fillet');
 
@@ -991,7 +991,9 @@ class PositionVisualizer3D {    constructor(containerId) {
 
         const branchRadius = radius * this.hotTapBranchRatio(0.50);
         const branchHeight = 3.6;
-        const rIn = branchRadius + 0.08;
+        // Pad iç kenarı branşman dış çeperini küçük kaynak boşluğuyla takip eder
+        const weldGap = 0.04;
+        const rIn = branchRadius + weldGap;
         // Semer eksenel yarı-boy = r_OD + ID (2D kesitle birebir); ID sahne-orantılı
         const bWallCfg = parseFloat(this.currentConfig.branchWallMm);
         const bOdCfg = parseFloat(this.currentConfig.branchDiameterMm);
