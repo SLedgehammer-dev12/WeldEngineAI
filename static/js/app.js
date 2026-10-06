@@ -4931,7 +4931,10 @@ function collectPWPSRegisterPayload(docNo, projectId) {
         position: state.currentPWPS.position || "5G",
         progression: state.currentPWPS.progression || "vertical_down",
         passes: state.currentPWPS.passes,
-        project_id: projectId || null
+        project_id: projectId || null,
+        ...Object.fromEntries(
+            Object.entries(_collectLayerSettingsFromForm()).filter(([, v]) => v !== null)
+        )
     };
 }
 

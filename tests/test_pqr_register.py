@@ -293,3 +293,23 @@ def test_audit_records_project_id_and_document_integrity_warning():
 
     audits = client.get(f"/api/audit/list?project_id={pid}").json()
     assert any(a["audit_number"] == audit_number for a in audits)
+
+
+def test_register_persists_layer_settings():
+    pid, _ = _create_project()
+    pwps = _pwps_payload(f"pWPS-LS-{_suffix()}")
+    pwps.update({"bead_dia_factor": 3.0, "max_bead_width_mm": 16.0, "min_bead_width_mm": 6.0})
+    res = client.post("/api/pqr/register", json={
+        "project_id": pid,
+        "pwps": pwps,
+        "pqr": _pqr_payload(f"PQR-LS-{_suffix()}"),
+    })
+    assert res.status_code == 200, res.text
+    data = res.json()
+    g = client.get(f"/api/pwps/{data['pwps_id']}").json()
+    assert g["layer_settings"] == {
+        "bead_dia_factor": 3.0,
+        "max_bead_width_mm": 16.0,
+        "min_bead_width_mm": 6.0,
+    }
+    client.delete(f"/api/projects/{pid}")

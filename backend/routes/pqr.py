@@ -43,7 +43,7 @@ from backend.storage import (
     resolve_upload,
     save_bytes,
 )
-from backend.routes.pwps import SavePWPSRequest
+from backend.routes.pwps import SavePWPSRequest, _build_layer_settings
 import math
 
 logger = logging.getLogger(__name__)
@@ -233,8 +233,9 @@ def _upsert_pwps_record(cursor, req: SavePWPSRequest, project_id: Optional[int])
         doc_number, standard, manufacturing_type, application_method, category,
         pipe_nps, pipe_od_mm, pipe_od_in, wall_thickness_mm, wall_thickness_in,
         base_metal_1, base_metal_2, joint_type, bevel_angle, root_face_mm, root_gap_mm,
-        welding_process, position, progression, passes_data, author, project_id, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REGISTERED')
+        welding_process, position, progression, passes_data, author, project_id, status,
+        layer_settings
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REGISTERED', ?)
     ON CONFLICT(doc_number) DO UPDATE SET
         standard=excluded.standard,
         manufacturing_type=excluded.manufacturing_type,
@@ -257,13 +258,15 @@ def _upsert_pwps_record(cursor, req: SavePWPSRequest, project_id: Optional[int])
         passes_data=excluded.passes_data,
         author=excluded.author,
         project_id=excluded.project_id,
-        status='REGISTERED'
+        status='REGISTERED',
+        layer_settings=excluded.layer_settings
     """, (
         req.doc_number, req.standard, req.manufacturing_type, req.application_method, req.category,
         req.pipe_nps, req.pipe_od_mm, req.pipe_od_in, req.wall_thickness_mm, req.wall_thickness_in,
         req.base_metal_1, req.base_metal_2, req.joint_type, req.bevel_angle, req.root_face_mm, req.root_gap_mm,
         req.welding_process, req.position, req.progression,
-        json.dumps([p.model_dump() for p in req.passes]), req.author, project_id
+        json.dumps([p.model_dump() for p in req.passes]), req.author, project_id,
+        _build_layer_settings(req)
     ))
     row = cursor.execute("SELECT id FROM pwps_records WHERE doc_number = ?", (req.doc_number,)).fetchone()
     return int(row[0]) if row else None
