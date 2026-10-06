@@ -598,6 +598,7 @@ class PipeSpecimen3D {
                     new THREE.MeshStandardMaterial({
                         color: col, metalness: 0.85, roughness: 0.25,
                         emissive: col, emissiveIntensity: 0.5,
+                        side: THREE.DoubleSide,
                     })
                 );
                 ring.rotation.y = Math.PI / 2;
