@@ -26,6 +26,32 @@ python3 run.py
 python3 -m pytest tests/ -q
 ```
 
+## Kaynak Katmanı / Çoklu Paso (Split-Pass)
+
+pWPS paso tablosu katman/çoklu-paso (split-pass) modeliyle üretilir:
+
+- **Tek paso genişliği sınırı:** `w_max = clamp(taban, faktör × elektrot_çapı, üst_sınır)`.
+  Varsayılanlar: faktör **3.0**, taban **6 mm**, üst sınır **16 mm** ("Katman / Çoklu Paso
+  Kuralları" grubundan değiştirilebilir).
+- **Bölme:** İlgili "kapsama genişliği" `w_max`'ı aşarsa katman
+  `N = clamp(1..4, ceil(w / w_max))` yan yana bead'e bölünür. Kapsama genişliği görünüme
+  göre: fillet→bacak, sb_fillet→t_groove, branch→oluk açıklığı W1=max(3B/8, 6.35),
+  longitudinal→altlık lamalı V-alın (yüksekliğe bağlı). Kök paso her zaman tek.
+- **Katman kalınlığı:** süreç bazlı hedef/maks (örn. SMAW 2.2/3.5 mm), dikey/tepe (3G–6GR)
+  pozisyonlarda ×0.9 ile sınırlanır.
+- **Veri modeli:** her paso `layer_index`, `bead_count`, `bead_positions_mm`,
+  `bead_span_mm` taşır; `expand_beads` ile her bead ayrı düzenlenebilir satır olur.
+
+**Kalıcılık ve tümleşme:** Katman eşikleri pWPS kaydına (`pwps_records.layer_settings`),
+tescile ve **proje varsayılanına** (`projects.layer_settings`, `PUT
+/api/projects/{id}/layer-settings`) yazılır; proje seçilince otomatik uygulanır.
+pWPS kaydı "Forma Yükle" ile geri yüklenir. Katman/bead yapısı pWPS PDF'lerinde, denetim
+PDF'inde ve denetimde (ASME **QW-410.9** / API 1104 Sec. 5.2.15; hot-tap Fig B.8)
+raporlanır. 3D kuponda her bead bir renkli halka; **Kesit (Yarım)** modu iç yapıyı açar.
+
+> Not: ASME IX ve API 1104 sayısal weave/bead genişliği veya katman kalınlığı sınırı
+> vermez. Bu değerler **tarama varsayımıdır**; proje WPS/şartnamesine göre teyit edilmelidir.
+
 ## Geliştirme araçları (opencode)
 
 Proje-yerel ajanlar `.opencode/agents/`, beceriler `.opencode/skills/<ad>/SKILL.md`,
