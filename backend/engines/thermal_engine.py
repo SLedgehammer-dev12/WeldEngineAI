@@ -687,12 +687,9 @@ def evaluate_temper_bead_qw290(
         }
     
     # QW-290.1: Minimum temper bead passes based on thickness
-    min_temper_passes = 1
-    if wall_thickness_mm > 50.0:
-        min_temper_passes = 2
-    elif wall_thickness_mm > 25.0:
-        min_temper_passes = 1
-    
+    # (screening: kalın cidarda ek temper paso gerekir)
+    min_temper_passes = 2 if wall_thickness_mm > 50.0 else 1
+
     if temper_bead_passes < min_temper_passes:
         violations.append({
             "parameter": "Temper Bead Passes",
@@ -713,17 +710,16 @@ def evaluate_temper_bead_qw290(
                 "details": f"Temper bead ısı girdisi oranı ({hi_ratio:.2f}) 0.8-1.2 aralığı dışında. Kök paso ısı girdisine oran 0.8-1.2 arasında olmalıdır."
             })
     
-    # QW-290.3: Temper bead heat input vs fill pass
-    if temper_bead_heat_input_kj_mm is not None and fill_pass_heat_input_kj_mm is not None:
+    # QW-290.3: Temper bead heat input vs fill pass (advisory)
+    if temper_bead_heat_input_kj_mm is not None and fill_pass_heat_input_kj_mm:
         hi_ratio_fill = temper_bead_heat_input_kj_mm / fill_pass_heat_input_kj_mm
         if hi_ratio_fill < 0.8 or hi_ratio_fill > 1.2:
-            warnings_list = {
+            warnings.append({
                 "parameter": "Temper Bead vs Fill Pass Heat Input Ratio",
                 "status": "WARNING",
                 "rule": "ASME QW-290",
-                "details": f"Temper bead ısı girdisi dolgu paso ısı girdisine oranı ({hi_ratio_fill:.2f}) 0.8-1.2 aralığı önerilir. Mevcut: {hi_ratio_fill:.2f}"
-            }
-            # We'll add this as a warning note in the result
+                "details": f"Temper bead ısı girdisi dolgu paso ısı girdisine oranı ({hi_ratio_fill:.2f}) 0.8-1.2 aralığı önerilir."
+            })
     
     # QW-290.4: Interpass temperature control
     if interpass_temp_c is not None:
