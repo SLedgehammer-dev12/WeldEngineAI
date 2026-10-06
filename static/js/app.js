@@ -1413,6 +1413,7 @@ function setupPWPSFormEvents() {
     document.getElementById("btn-save-project-layer-defaults")?.addEventListener("click", saveProjectLayerDefaults);
     document.getElementById("btn-load-project-layer-defaults")?.addEventListener("click", () => loadProjectLayerDefaults(false));
     document.getElementById("btn-reset-layer-defaults")?.addEventListener("click", resetLayerSettingsToDefaults);
+    document.getElementById("layer-defaults-badge")?.addEventListener("click", resetLayerSettingsToDefaults);
     const projSelForLayer = document.getElementById("pwps-project-select");
     if (projSelForLayer) {
         projSelForLayer.addEventListener("change", () => loadProjectLayerDefaults(true));
@@ -3327,6 +3328,17 @@ function _applyLayerSettingsToForm(ls) {
     set("pwps-layer-max", ls.max_layer_thickness_mm);
 }
 
+function _setLayerDefaultsBadge(text) {
+    const el = document.getElementById("layer-defaults-badge");
+    if (!el) return;
+    if (text) {
+        el.textContent = text;
+        el.classList.remove("hidden");
+    } else {
+        el.classList.add("hidden");
+    }
+}
+
 function resetLayerSettingsToDefaults() {
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
     set("pwps-bead-dia-factor", "3.0");
@@ -3334,6 +3346,7 @@ function resetLayerSettingsToDefaults() {
     set("pwps-min-bead-width", "6");
     set("pwps-layer-target", "");
     set("pwps-layer-max", "");
+    _setLayerDefaultsBadge(null);
 }
 window.resetLayerSettingsToDefaults = resetLayerSettingsToDefaults;
 
@@ -3364,6 +3377,7 @@ async function loadProjectLayerDefaults(silent = false) {
         const ls = p.layer_settings;
         if (ls && typeof ls === "object" && Object.keys(ls).length) {
             _applyLayerSettingsToForm(ls);
+            _setLayerDefaultsBadge(`✓ ${p.project_code || "Proje"} varsayılanı`);
             if (!silent) {
                 alert("Proje katman varsayılanları yüklendi.\n(Hatırlatma: ASME/API sayısal sınır vermez; şartnameye göre teyit edin.)");
             }
