@@ -234,6 +234,14 @@ def init_db():
         if "project_id" not in _cols:
             cursor.execute(f"ALTER TABLE {_table} ADD COLUMN project_id INTEGER")
 
+    # Dynamic migration: projects.layer_settings (proje bazlı katman varsayılanları)
+    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='projects'")
+    if cursor.fetchone() is not None:
+        cursor.execute("PRAGMA table_info(projects)")
+        _project_cols = [c[1] for c in cursor.fetchall()]
+        if "layer_settings" not in _project_cols:
+            cursor.execute("ALTER TABLE projects ADD COLUMN layer_settings TEXT")
+
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_pwps_project ON pwps_records(project_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_pqr_project ON pqr_records(project_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_project ON audit_records(project_id)")

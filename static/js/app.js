@@ -1408,6 +1408,14 @@ function setupPWPSFormEvents() {
     if (stdSelect) {
         stdSelect.addEventListener("change", () => updateStandardVariablesDefaults());
     }
+
+    // Katman ayarları: proje varsayılanı kaydet/yükle + proje seçilince otomatik uygula
+    document.getElementById("btn-save-project-layer-defaults")?.addEventListener("click", saveProjectLayerDefaults);
+    document.getElementById("btn-load-project-layer-defaults")?.addEventListener("click", () => loadProjectLayerDefaults(false));
+    const projSelForLayer = document.getElementById("pwps-project-select");
+    if (projSelForLayer) {
+        projSelForLayer.addEventListener("change", () => loadProjectLayerDefaults(true));
+    }
 }
 
 function updateHotTapWeldSelector(preferredView = null) {
@@ -3272,6 +3280,72 @@ async function saveCurrentPWPS() {
         alert(data.message || "pWPS Başarıyla Kaydedildi!");
     } catch (e) {
         alert("Kaydetme hatası: " + e.message);
+    }
+}
+
+function _collectLayerSettingsFromForm() {
+    const num = (id) => {
+        const raw = document.getElementById(id)?.value;
+        const v = parseFloat(String(raw ?? "").replace(",", "."));
+        return Number.isFinite(v) ? v : null;
+    };
+    return {
+        bead_dia_factor: num("pwps-bead-dia-factor"),
+        max_bead_width_mm: num("pwps-max-bead-width"),
+        min_bead_width_mm: num("pwps-min-bead-width"),
+        target_layer_thickness_mm: num("pwps-layer-target"),
+        max_layer_thickness_mm: num("pwps-layer-max"),
+    };
+}
+
+function _applyLayerSettingsToForm(ls) {
+    if (!ls || typeof ls !== "object") return;
+    const set = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && val !== null && val !== undefined && val !== "") el.value = val;
+    };
+    set("pwps-bead-dia-factor", ls.bead_dia_factor);
+    set("pwps-max-bead-width", ls.max_bead_width_mm);
+    set("pwps-min-bead-width", ls.min_bead_width_mm);
+    set("pwps-layer-target", ls.target_layer_thickness_mm);
+    set("pwps-layer-max", ls.max_layer_thickness_mm);
+}
+
+async function saveProjectLayerDefaults() {
+    const pid = parseInt(document.getElementById("pwps-project-select")?.value, 10);
+    if (!pid) { alert("Önce bir proje seçiniz."); return; }
+    const data = _collectLayerSettingsFromForm();
+    try {
+        const res = await fetch(`/api/projects/${pid}/layer-settings`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        alert("Katman ayarları proje varsayılanı olarak kaydedildi.");
+    } catch (e) {
+        alert("Kaydetme hatası: " + e.message);
+    }
+}
+
+async function loadProjectLayerDefaults(silent = false) {
+    const pid = parseInt(document.getElementById("pwps-project-select")?.value, 10);
+    if (!pid) { if (!silent) alert("Önce bir proje seçiniz."); return; }
+    try {
+        const res = await fetch(`/api/projects/${pid}`);
+        if (!res.ok) return;
+        const p = await res.json();
+        const ls = p.layer_settings;
+        if (ls && typeof ls === "object" && Object.keys(ls).length) {
+            _applyLayerSettingsToForm(ls);
+            if (!silent) {
+                alert("Proje katman varsayılanları yüklendi.\n(Hatırlatma: ASME/API sayısal sınır vermez; şartnameye göre teyit edin.)");
+            }
+        } else if (!silent) {
+            alert("Bu projede kayıtlı katman varsayılanı yok.");
+        }
+    } catch (e) {
+        if (!silent) alert("Yükleme hatası: " + e.message);
     }
 }
 

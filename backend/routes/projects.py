@@ -6,6 +6,7 @@ doküman numarası önerisi ve depolama yönetimi uçlarını sağlar.
 """
 
 import sqlite3
+import json
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
@@ -62,6 +63,14 @@ class MemberCreate(SizeLimitedModel):
     role: Optional[str] = None
     company: Optional[str] = None
     email: Optional[str] = None
+
+
+class ProjectLayerSettings(SizeLimitedModel):
+    bead_dia_factor: Optional[float] = None
+    max_bead_width_mm: Optional[float] = None
+    min_bead_width_mm: Optional[float] = None
+    target_layer_thickness_mm: Optional[float] = None
+    max_layer_thickness_mm: Optional[float] = None
 
 
 def _project_counts(conn) -> Dict[int, Dict[str, int]]:
@@ -224,6 +233,13 @@ def get_project(project_id: int):
     conn = get_db_connection()
     try:
         project = _get_project_or_404(conn, project_id)
+        if project.get("layer_settings"):
+            try:
+                project["layer_settings"] = json.loads(project["layer_settings"])
+            except (json.JSONDecodeError, TypeError):
+                project["layer_settings"] = {}
+        else:
+            project["layer_settings"] = {}
 
         pwps_rows = [
             dict(r)
@@ -329,6 +345,26 @@ def update_project(project_id: int, req: ProjectUpdate):
             conn.rollback()
             raise HTTPException(status_code=409, detail="Proje kodu başka bir projede kayıtlı.")
         return {"success": True, "id": project_id, "updated": list(updates.keys())}
+    finally:
+        conn.close()
+
+
+@router.put("/{project_id}/layer-settings")
+def set_project_layer_settings(project_id: int, req: ProjectLayerSettings):
+    conn = get_db_connection()
+    try:
+        _get_project_or_404(conn, project_id)
+        data = {k: v for k, v in req.model_dump().items() if v is not None}
+        try:
+            conn.execute(
+                "UPDATE projects SET layer_settings = ? WHERE id = ?",
+                (json.dumps(data) if data else None, project_id),
+            )
+            conn.commit()
+        except sqlite3.Error as e:
+            conn.rollback()
+            raise_db_http_error(e, "Proje katman ayarları")
+        return {"success": True, "layer_settings": data}
     finally:
         conn.close()
 
