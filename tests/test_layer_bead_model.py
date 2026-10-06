@@ -168,7 +168,7 @@ def test_hot_tap_fillet_multi_bead_for_wide_leg():
     d = _gen(manufacturing_type="hot_tap", category="Annex B", hot_tap_fitting="split_tee",
              hot_tap_view="fillet", wall_thickness_mm=20.0, fitting_thickness_mm=30.0)
     assert any((p.get("bead_count") or 1) > 1 for p in d["passes"])
-    assert any("Köşe/Fillet" in n for n in d["notices"])
+    assert any("Köşe/Fillet" in n or "Hot-Tap fillet" in n for n in d["notices"])
     assert all((p.get("bead_count") or 1) == 1 for p in d["passes"] if p.get("pass_type") == "root")
 
 
@@ -182,3 +182,23 @@ def test_hot_tap_branch_stays_single_bead():
     d = _gen(manufacturing_type="hot_tap", category="Annex B", hot_tap_fitting="split_tee",
              hot_tap_view="branch", wall_thickness_mm=20.0, fitting_thickness_mm=30.0)
     assert all((p.get("bead_count") or 1) == 1 for p in d["passes"])
+
+
+def test_hot_tap_branch_multi_bead_for_wide_branch():
+    d = _gen(manufacturing_type="hot_tap", category="Annex B", hot_tap_fitting="split_tee",
+             hot_tap_view="branch", wall_thickness_mm=20.0, fitting_thickness_mm=30.0,
+             branch_thickness_mm=40.0)
+    assert any((p.get("bead_count") or 1) > 1 for p in d["passes"])
+
+
+def test_hot_tap_sb_fillet_multi_bead():
+    d = _gen(manufacturing_type="hot_tap", category="Annex B",
+             hot_tap_fitting="full_encirclement_sleeve", hot_tap_view="sb_fillet",
+             wall_thickness_mm=20.0, fitting_thickness_mm=30.0)
+    assert any((p.get("bead_count") or 1) > 1 for p in d["passes"])
+
+
+def test_hot_tap_longitudinal_multi_bead():
+    d = _gen(manufacturing_type="hot_tap", category="Annex B", hot_tap_fitting="split_tee",
+             hot_tap_view="longitudinal", wall_thickness_mm=20.0, fitting_thickness_mm=30.0)
+    assert any((p.get("bead_count") or 1) > 1 for p in d["passes"])
