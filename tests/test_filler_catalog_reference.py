@@ -31,6 +31,8 @@ Kaynaklar (üretici ürün veri sayfaları):
   https://www.lincolnelectric.com/en/Products/excalibur8018b2mr_smaw
 - Böhler FOX CM 2 Kb (E9018-B3) / FOX CM 1 Kb (E8018-B2):
   https://arosaf.ro/wp-content/uploads/2024/03/10-BOHLER-FOX-CM-2-Kb.pdf
+- Lincoln ER80S-B2 (Cr-Mo TIG):
+  https://ch-delivery.lincolnelectric.com/api/public/content/56ea21b7b5524623a2e7bb3dda089391?v=6a36bcec
 
 Not: Katalog çap anahtarları metrik nomimal (2.5/5.0) kullanır; üretici verilerindeki
 en yakın çapa eşlenir (örn. 3/16" -> 4.8 mm == 5.0 mm anahtarı). Tolerans ±5 A.
@@ -57,6 +59,7 @@ REFERENCE_AMPS = {
     ("E316L-16", "ESAB"): {2.5: (45, 90), 3.2: (60, 125), 4.0: (70, 190)},
     ("ENiCrMo-3", "ESAB"): {3.2: (65, 100)},
     ("E8018-B2", "Lincoln Electric"): {3.2: (85, 160)},
+    ("ER80S-B2", "Lincoln Electric"): {2.4: (100, 160), 3.2: (125, 200)},
 }
 
 
