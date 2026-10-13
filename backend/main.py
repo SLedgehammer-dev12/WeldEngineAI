@@ -73,11 +73,15 @@ async def _api_key_guard(request: Request, call_next):
             except ValueError:
                 pass
     response = await call_next(request)
-    # Güvenlik başlıkları (frame-ancestors meta'da yok sayıldığı için HTTP header ile verilir)
+    # Güvenlik ve önbellek bayatlamasını önleme başlıkları
     try:
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
+        if request.url.path.startswith("/static/") or request.url.path == "/":
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
     except (AttributeError, TypeError):
         pass
     return response
