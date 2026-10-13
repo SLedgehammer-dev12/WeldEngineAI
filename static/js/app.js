@@ -2269,6 +2269,15 @@ function buildPassRowHtml(p, idx, ctx) {
     const progCellDisplay = ctx.isVertical ? "" : 'style="display:none;"';
 
     const isTemperBead = p.pass_type === "temper_bead";
+    const nameColor = (p.pass_type === "root")
+        ? "text-amber-400"
+        : (p.pass_type === "cap"
+            ? "text-emerald-400"
+            : (p.pass_type === "hot"
+                ? "text-rose-400"
+                : (p.pass_type === "temper_bead"
+                    ? "text-amber-300"
+                    : "text-sky-300")));
     const passNameBadge = isTemperBead ?
         `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-700 ml-1" title="API 1104 Annex B: HAZ Sertlik Kırıcı Tavlama Pasosu">TEMPER BEAD</span>` : '';
     const layerNo = (p.layer_index != null) ? p.layer_index : (idx + 1);
