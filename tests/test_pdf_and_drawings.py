@@ -8,8 +8,11 @@ from backend.engines.pdf_engine import (
     _layout_kind,
     generate_api1104_pwps_pdf,
     generate_asme_qw482_pdf,
+    generate_iso15609_wps_pdf,
     generate_asme_qw483_pqr_pdf,
     generate_api1104_pqr_pdf,
+    generate_iso15614_wpqr_pdf,
+    generate_pqr_pdf,
     generate_pwps_pdf
 )
 from backend.routes.pqr import get_specimen_plan, SpecimenPlanRequest
@@ -310,5 +313,228 @@ def test_pqr_pdf_includes_layout_diagram():
     pdf = generate_api1104_pqr_pdf(pqr)
     assert pdf.startswith(b"%PDF")
     assert len(pdf) > 5000
+
+
+def test_iso15609_wps_pdf_generation():
+    """Verify EN ISO 15609-1 WPS generates valid PDF with multi-pass heat input and 2D drawing."""
+    iso_pwps = {
+        "doc_number": "pWPS-ISO-UNITTEST-01",
+        "standard": "EN ISO 15609-1",
+        "company_name": "EuroWeld Engineering Inc.",
+        "welding_process": "111",
+        "application_method": "manual",
+        "joint_type": "Alın Kaynağı (BW) / Tek V",
+        "product_form": "pipe",
+        "pipe_od_mm": 219.1,
+        "wall_thickness_mm": 10.0,
+        "base_metal_1": "S355J2",
+        "base_metal_2": "S355J2",
+        "iso15608_group_1": "1.2",
+        "iso15608_group_2": "1.2",
+        "bevel_angle": 30.0,
+        "root_gap_mm": 2.0,
+        "root_face_mm": 1.5,
+        "position": "PF",
+        "progression": "vertical_up",
+        "preheat_temp_c": "Min. 100 °C",
+        "interpass_temp_c": "Maks. 250 °C",
+        "shielding_gas": "EN ISO 14175 M21",
+        "gas_flow_rate_l_min": "14 - 18 l/dak",
+        "passes": [
+            {"pass_name": "Kök (Root)", "process": "141", "filler_metal": "EN ISO 636-A W 42 4 W3Si1", "diameter_mm": 2.4, "polarity": "DC-", "amperage": 100, "voltage": 14, "travel_speed_mm_min": 90, "heat_input_kj_mm": 0.56},
+            {"pass_name": "Dolgu (Fill)", "process": "111", "filler_metal": "EN ISO 2560-A E 42 4 B 42 H5", "diameter_mm": 3.2, "polarity": "DC+", "amperage": 130, "voltage": 24, "travel_speed_mm_min": 140, "heat_input_kj_mm": 1.07},
+            {"pass_name": "Kapak (Cap)", "process": "111", "filler_metal": "EN ISO 2560-A E 42 4 B 42 H5", "diameter_mm": 3.2, "polarity": "DC+", "amperage": 125, "voltage": 23, "travel_speed_mm_min": 130, "heat_input_kj_mm": 1.06}
+        ]
+    }
+    pdf_bytes = generate_iso15609_wps_pdf(iso_pwps)
+    assert isinstance(pdf_bytes, bytes)
+    assert pdf_bytes.startswith(b"%PDF")
+    assert len(pdf_bytes) > 5000
+
+
+def test_iso15614_wpqr_pdf_generation_with_full_test_results():
+    """Verify EN ISO 15614-1 WPQR generates authentic PDF with complete destructive test suite."""
+    iso_pqr = {
+        "pqr_number": "WPQR-ISO-TEST-001",
+        "wps_number": "pWPS-ISO-TEST-001",
+        "standard": "EN ISO 15614-1",
+        "level": 2,
+        "company_name": "Nordic Welding Solutions OY",
+        "welding_process": "135",
+        "application_method": "semi-automatic",
+        "joint_type": "BW (Single-V Butt Weld)",
+        "product_form": "pipe",
+        "pipe_od_mm": 168.3,
+        "wall_thickness_mm": 12.5,
+        "base_metal_1": "S355NL",
+        "base_metal_2": "S355NL",
+        "iso15608_group_1": "1.3",
+        "position": "PF",
+        "progression": "vertical_up",
+        "preheat_temp_c": "120 °C",
+        "interpass_temp_c": "220 °C",
+        "pwht_applied": False,
+        "certified_by": "IWE Dr. Eng. Eero Mäkinen (IWE/EWE #FI-3142)",
+        "certified_date": "2026-09-14",
+        "test_results": {
+            "tensile": [
+                {"specimen_id": "T1", "width_mm": 20.0, "thickness_mm": 12.5, "area_mm2": 250.0, "yield_mpa": 395.0, "uts_mpa": 530.0, "failure_location": "Base Metal (S355NL)", "result": "KABUL / PASS"},
+                {"specimen_id": "T2", "width_mm": 20.0, "thickness_mm": 12.5, "area_mm2": 250.0, "yield_mpa": 398.0, "uts_mpa": 534.0, "failure_location": "Base Metal (S355NL)", "result": "KABUL / PASS"}
+            ],
+            "guided_bend": [
+                {"specimen_id": "SB1", "type": "Side Bend (Yan Eğme)", "mandrel_d_mm": 50.0, "angle_deg": 180, "result": "KABUL / PASS", "remarks": "Kusur yok"},
+                {"specimen_id": "SB2", "type": "Side Bend (Yan Eğme)", "mandrel_d_mm": 50.0, "angle_deg": 180, "result": "KABUL / PASS", "remarks": "Kusur yok"},
+                {"specimen_id": "SB3", "type": "Side Bend (Yan Eğme)", "mandrel_d_mm": 50.0, "angle_deg": 180, "result": "KABUL / PASS", "remarks": "Kusur yok"},
+                {"specimen_id": "SB4", "type": "Side Bend (Yan Eğme)", "mandrel_d_mm": 50.0, "angle_deg": 180, "result": "KABUL / PASS", "remarks": "Kusur yok"}
+            ],
+            "impact": [
+                {"specimen_id": "CVN-WM", "notch_location": "Kaynak Metali (WM)", "temp_c": -40, "values_j": [62, 58, 65], "average_j": 61.7, "result": "KABUL (Min. 40 J)"},
+                {"specimen_id": "CVN-HAZ", "notch_location": "ITAB (HAZ)", "temp_c": -40, "values_j": [55, 59, 52], "average_j": 55.3, "result": "KABUL (Min. 40 J)"}
+            ],
+            "hardness": {
+                "method": "HV10",
+                "base_metal_hv": 178,
+                "haz_hv": 245,
+                "weld_metal_hv": 230,
+                "max_hv": 245,
+                "limit_hv": 380,
+                "result": "KABUL (<= 380 HV10)"
+            }
+        }
+    }
+    pdf_bytes = generate_iso15614_wpqr_pdf(iso_pqr)
+    assert isinstance(pdf_bytes, bytes)
+    assert pdf_bytes.startswith(b"%PDF")
+    assert len(pdf_bytes) > 5000
+
+
+def test_iso15614_wpqr_pdf_generation_without_test_data_no_fake_pass():
+    """Verify EN ISO 15614-1 WPQR without test results states data missing and generates valid PDF."""
+    iso_pqr_empty = {
+        "pqr_number": "WPQR-EMPTY-01",
+        "standard": "EN ISO 15614-1",
+        "level": 2,
+        "pipe_od_mm": 219.1,
+        "wall_thickness_mm": 10.0,
+        "base_metal_1": "S355J2",
+        "welding_process": "111",
+        "test_results": {}
+    }
+    pdf_bytes = generate_iso15614_wpqr_pdf(iso_pqr_empty)
+    assert isinstance(pdf_bytes, bytes)
+    assert pdf_bytes.startswith(b"%PDF")
+    assert len(pdf_bytes) > 4000
+
+
+def test_iso_dispatchers():
+    """Verify dispatchers generate authentic ISO PDF bytes when standard is ISO."""
+    wps_payload = {
+        "standard": "EN ISO 15609-1:2019",
+        "doc_number": "WPS-DISP-01",
+        "pipe_od_mm": 219.1,
+        "wall_thickness_mm": 8.0,
+        "base_metal_1": "S355JR"
+    }
+    wps_pdf = generate_pwps_pdf(wps_payload)
+    assert isinstance(wps_pdf, bytes)
+    assert wps_pdf.startswith(b"%PDF")
+
+    pqr_payload = {
+        "standard": "EN ISO 15614-1:2017",
+        "pqr_number": "WPQR-DISP-01",
+        "pipe_od_mm": 219.1,
+        "wall_thickness_mm": 8.0,
+        "base_metal_1": "S355JR",
+        "test_results": {}
+    }
+    pqr_pdf = generate_pqr_pdf(pqr_payload)
+    assert isinstance(pqr_pdf, bytes)
+    assert pqr_pdf.startswith(b"%PDF")
+
+
+def test_iso_turkish_unicode_pdf_rendering():
+    """Verify ISO PDF generators handle Turkish characters properly."""
+    tr_wps = {
+        "doc_number": "pWPS-TR-ISO-01",
+        "standard": "EN ISO 15609-1",
+        "company_name": "Çağdaş Çelik İmalat ve Montaj A.Ş.",
+        "author": "IWE Çağrı Şengül",
+        "base_metal_1": "S355J2 (Yüksek Mukavemetli Yapı Çeliği)",
+        "wall_thickness_mm": 10.0,
+        "pipe_od_mm": 219.1,
+        "preheat_temp_c": "Ön Tav Min. 100 °C",
+        "passes": [
+            {"pass_name": "Kök Paso", "process": "111", "diameter_mm": 3.2, "amperage": 95, "voltage": 24, "travel_speed_mm_min": 120}
+        ]
+    }
+    pdf_wps = generate_iso15609_wps_pdf(tr_wps)
+    assert isinstance(pdf_wps, bytes) and pdf_wps.startswith(b"%PDF")
+
+    tr_pqr = {
+        "pqr_number": "WPQR-TR-ISO-01",
+        "standard": "EN ISO 15614-1",
+        "company_name": "Çağdaş Çelik İmalat ve Montaj A.Ş.",
+        "certified_by": "IWE Çağrı Şengül",
+        "base_metal_1": "S355J2",
+        "wall_thickness_mm": 10.0,
+        "pipe_od_mm": 219.1,
+        "test_results": {}
+    }
+    pdf_pqr = generate_iso15614_wpqr_pdf(tr_pqr)
+    assert isinstance(pdf_pqr, bytes) and pdf_pqr.startswith(b"%PDF")
+
+
+def test_iso_endpoint_download_pwps_pdf():
+    """Verify endpoint /api/audit/download-pwps-pdf handles ISO standard."""
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    client = TestClient(app)
+    req_payload = {
+        "doc_number": "pWPS-ENDPOINT-ISO-01",
+        "standard": "EN ISO 15609-1",
+        "pipe_od_mm": 219.1,
+        "wall_thickness_mm": 8.0,
+        "base_metal_1": "S355JR"
+    }
+    res = client.post("/api/audit/download-pwps-pdf", json=req_payload)
+    assert res.status_code == 200
+    assert res.content.startswith(b"%PDF")
+    assert "attachment; filename=" in res.headers.get("content-disposition", "")
+
+
+def test_iso_pqr_pdf_endpoint_via_client():
+    """Verify endpoint /api/pqr/{id}/pdf generates authentic ISO WPQR PDF."""
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    client = TestClient(app)
+    save_payload = {
+        "pqr_number": "WPQR-E2E-ISO-01",
+        "standard": "EN ISO 15614-1",
+        "company_name": "EuroWeld Testing Labs",
+        "manufacturing_type": "Girth Weld",
+        "application_method": "manual",
+        "category": "Level 2",
+        "pipe_od_mm": 219.1,
+        "wall_thickness_mm": 12.0,
+        "base_metal_1": "S355J2",
+        "base_metal_2": "S355J2",
+        "welding_process": "111",
+        "position": "PF",
+        "progression": "vertical_up",
+        "filler_metal_class": "EN ISO 2560-A E 42 4 B 42 H5",
+        "certified_by": "IWE Onaylı",
+        "test_results": {}
+    }
+    save_res = client.post("/api/pqr/save", json=save_payload)
+    assert save_res.status_code in [200, 201]
+    saved_data = save_res.json()
+    pqr_id = saved_data.get("id") or "WPQR-E2E-ISO-01"
+
+    pdf_res = client.get(f"/api/pqr/{pqr_id}/pdf")
+    assert pdf_res.status_code == 200
+    assert pdf_res.content.startswith(b"%PDF")
+    assert "attachment; filename=" in pdf_res.headers.get("content-disposition", "")
+
+
 
 

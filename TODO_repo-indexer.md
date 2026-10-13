@@ -39,35 +39,35 @@
 
 ## Indexing Plan
 
-- [ ] **RI-PLAN-1.1 [Structure Scan & Taxonomy]**:
+- [x] **RI-PLAN-1.1 [Structure Scan & Taxonomy]**:
   - **Scope**: Parallel glob scans across source code, tests, configuration, documentation, scripts, and media assets.
   - **Dependencies**: Filesystem access, `.gitignore` evaluation, manifest inspection (`requirements.txt`, `alembic.ini`).
 
-- [ ] **RI-PLAN-1.2 [Entry Point & Service Mapping]**:
+- [x] **RI-PLAN-1.2 [Entry Point & Service Mapping]**:
   - **Scope**: Identify CLI execution targets, FastAPI application bootstrap, router tree, static mount, and frontend SPA initialization.
   - **Dependencies**: AST parsing of `run.py`, `backend/main.py`, `backend/routes/*.py`, and `static/index.html`.
 
-- [ ] **RI-PLAN-1.3 [Dependency Graphing & Coupling Analysis]**:
+- [x] **RI-PLAN-1.3 [Dependency Graphing & Coupling Analysis]**:
   - **Scope**: Map module imports, calculate fan-in, fan-out, and instability index ($I = \frac{\text{fan-out}}{\text{fan-in} + \text{fan-out}}$), detect circular imports, and catalog third-party packages.
   - **Dependencies**: Python AST import resolution, package manifest inspection.
 
-- [ ] **RI-PLAN-1.4 [Change Hotspots & Maintenance Risk Analysis]**:
+- [x] **RI-PLAN-1.4 [Change Hotspots & Maintenance Risk Analysis]**:
   - **Scope**: Identify churn hotspots using filesystem timestamps, calculate god-module complexity risks, audit test association density, and highlight supply chain boundaries.
   - **Dependencies**: Filesystem mtime logs, line count profiling, test cross-reference mapping.
 
-- [ ] **RI-PLAN-1.5 [Index Documents Generation & Token Optimization]**:
+- [x] **RI-PLAN-1.5 [Index Documents Generation & Token Optimization]**:
   - **Scope**: Synthesize human-readable `PROJECT_INDEX.md` and machine-parseable `PROJECT_INDEX.json`.
   - **Dependencies**: Scanned metadata, dependency matrices, risk summaries.
 
-- [ ] **RI-PLAN-1.6 [Schema & Documentation Discovery]**:
+- [x] **RI-PLAN-1.6 [Schema & Documentation Discovery]**:
   - **Scope**: Catalog database schemas, Alembic migrations, environment variable contracts, API schemas, and reference standards.
   - **Dependencies**: SQLite PRAGMA inspection, OpenAPI specification extraction, Markdown audit logs.
 
-- [ ] **RI-PLAN-1.7 [Quality Assurance & Freshness Management]**:
+- [x] **RI-PLAN-1.7 [Quality Assurance & Freshness Management]**:
   - **Scope**: Path validation, JSON schema validation, drift tracking setup, and secret scanning verification.
   - **Dependencies**: In-memory validation scripts, path resolution checks.
 
-- [ ] **RI-PLAN-1.8 [Skill Integration & Tooling Automation]**:
+- [x] **RI-PLAN-1.8 [Skill Integration & Tooling Automation]**:
   - **Scope**: Register the `repo-indexer` workflow as a persistent Antigravity skill in `.agents/skills/repo-indexer/SKILL.md`.
   - **Dependencies**: Antigravity Customization System specification.
 

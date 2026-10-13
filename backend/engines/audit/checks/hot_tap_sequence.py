@@ -10,7 +10,8 @@ Hot-tap (branşman/manşon üzerine) imalatlarında paso/katman yapısı denetle
 Yalnızca manufacturing_type == hot_tap olduğunda çalışır; aksi halde boş döner.
 """
 
-from ..base import AuditContext, CheckResult, pass_check, warning_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, warning_check, skipped_check
 
 _HOT_TAP_VALUES = {"hot_tap", "hot_tap_repair", "hot tap"}
 
@@ -38,9 +39,9 @@ def _bead_count(p) -> int:
 
 def check_hot_tap_sequence(ctx: AuditContext) -> CheckResult:
     """Hot-tap paso/katman dizilimini API 1104 Annex B (Fig B.8) ile karşılaştırır."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
 
     if not _is_hot_tap(ctx):
         return {"checks": checks, "violations": violations, "qualified_ranges": qualified_ranges}
@@ -48,12 +49,11 @@ def check_hot_tap_sequence(ctx: AuditContext) -> CheckResult:
     rule = "API 1104 Annex B (Fig B.8) / Sec. 5.2.15"
     passes = _pass_list(ctx)
     if not passes:
-        checks.append({
-            "parameter": "Hot-Tap Paso/Katman Yapısı",
-            "status": "SKIPPED",
-            "rule": rule,
-            "details": "Paso listesi verilmediği için hot-tap sıra/katman denetimi atlandı (NOT CHECKED).",
-        })
+        checks.append(skipped_check(
+            "Hot-Tap Paso/Katman Yapısı",
+            rule,
+            "Paso listesi verilmediği için hot-tap sıra/katman denetimi atlandı (NOT CHECKED).",
+        ))
         return {"checks": checks, "violations": violations, "qualified_ranges": qualified_ranges}
 
     types = [str(p.get("pass_type") or "").lower() for p in passes]

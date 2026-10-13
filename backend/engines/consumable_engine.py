@@ -154,33 +154,45 @@ def validate_filler_database() -> List[Dict[str, Any]]:
 
     for f in FILLER_METALS:
         cls = f.get("classification")
-        proc = f.get("process")
-        band = PROCESS_VOLT_BAND.get(proc, (10.0, 42.0))
-        for s in f.get("sizes") or []:
-            dia = s.get("diameter_mm")
-            for key in required:
-                if key not in s:
-                    issues.append({"classification": cls, "diameter_mm": dia, "issue": f"eksik alan: {key}"})
-            if all(k in s for k in required):
-                if not (s["min_amps"] <= s["rec_amps"] <= s["max_amps"]):
-                    issues.append({"classification": cls, "diameter_mm": dia, "issue": "amperaj sırası bozuk"})
-                if not (s["min_volts"] <= s["rec_volts"] <= s["max_volts"]):
-                    issues.append({"classification": cls, "diameter_mm": dia, "issue": "voltaj sırası bozuk"})
-                if not (band[0] <= s["min_volts"] and s["max_volts"] <= band[1]):
-                    issues.append({"classification": cls, "diameter_mm": dia,
-                                   "issue": f"voltaj bant dışı ({s['min_volts']}-{s['max_volts']} V, {proc} bandı {band})"})
-                if s["rec_speed"] <= 0:
-                    issues.append({"classification": cls, "diameter_mm": dia, "issue": "ilerleme hızı <= 0"})
+        proc_str = str(f.get("process") or "")
+        band = PROCESS_VOLT_BAND.get(proc_str, (10.0, 42.0))
+        sizes = f.get("sizes")
+        if isinstance(sizes, list):
+            for s in sizes:
+                if not isinstance(s, dict):
+                    continue
+                dia = s.get("diameter_mm")
+                for key in required:
+                    if key not in s:
+                        issues.append({"classification": cls, "diameter_mm": dia, "issue": f"eksik alan: {key}"})
+                if all(k in s for k in required):
+                    if not (s["min_amps"] <= s["rec_amps"] <= s["max_amps"]):
+                        issues.append({"classification": cls, "diameter_mm": dia, "issue": "amperaj sırası bozuk"})
+                    if not (s["min_volts"] <= s["rec_volts"] <= s["max_volts"]):
+                        issues.append({"classification": cls, "diameter_mm": dia, "issue": "voltaj sırası bozuk"})
+                    if not (band[0] <= s["min_volts"] and s["max_volts"] <= band[1]):
+                        issues.append({"classification": cls, "diameter_mm": dia,
+                                       "issue": f"voltaj bant dışı ({s['min_volts']}-{s['max_volts']} V, {proc_str} bandı {band})"})
+                    if s["rec_speed"] <= 0:
+                        issues.append({"classification": cls, "diameter_mm": dia, "issue": "ilerleme hızı <= 0"})
 
-        for brand, d in (f.get("detailed_brands") or {}).items():
-            rec_map = d.get("recommended_by_dia") or {}
-            for dia, p in rec_map.items():
-                if all(k in p for k in required):
-                    if not (p["min_amps"] <= p["rec_amps"] <= p["max_amps"]):
-                        issues.append({"classification": cls, "brand": brand, "diameter_mm": dia, "issue": "amperaj sırası bozuk"})
-                    if not (p["min_volts"] <= p["rec_volts"] <= p["max_volts"]):
-                        issues.append({"classification": cls, "brand": brand, "diameter_mm": dia, "issue": "voltaj sırası bozuk"})
+        detailed_brands = f.get("detailed_brands")
+        if isinstance(detailed_brands, dict):
+            for brand, d in detailed_brands.items():
+                if not isinstance(d, dict):
+                    continue
+                rec_map = d.get("recommended_by_dia") or {}
+                if not isinstance(rec_map, dict):
+                    continue
+                for dia, p in rec_map.items():
+                    if not isinstance(p, dict):
+                        continue
+                    if all(k in p for k in required):
+                        if not (p["min_amps"] <= p["rec_amps"] <= p["max_amps"]):
+                            issues.append({"classification": cls, "brand": brand, "diameter_mm": dia, "issue": "amperaj sırası bozuk"})
+                        if not (p["min_volts"] <= p["rec_volts"] <= p["max_volts"]):
+                            issues.append({"classification": cls, "brand": brand, "diameter_mm": dia, "issue": "voltaj sırası bozuk"})
                     if not (band[0] <= p["min_volts"] and p["max_volts"] <= band[1]):
                         issues.append({"classification": cls, "brand": brand, "diameter_mm": dia,
-                                       "issue": f"voltaj bant dışı ({p['min_volts']}-{p['max_volts']} V, {proc})"})
+                                       "issue": f"voltaj bant dışı ({p['min_volts']}-{p['max_volts']} V, {proc_str})"})
     return issues

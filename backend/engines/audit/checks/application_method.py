@@ -4,14 +4,15 @@ API 1104 Table 1 (5.4.2.1.b) / Section 12
 ASME Section IX QW-401
 """
 
-from ..base import AuditContext, CheckResult, pass_check, fail_check, warning_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, fail_check, warning_check
 
 
 def check_application_method(ctx: AuditContext) -> CheckResult:
     """Check application method compatibility between PQR and WPS."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_app = ctx.pqr_app
     wps_app = ctx.wps_app

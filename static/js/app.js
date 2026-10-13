@@ -45,6 +45,39 @@ function parseLocaleFloat(val, fallback = 0) {
     return isNaN(num) ? fallback : num;
 }
 
+// Centralized constants and UI formatting helpers (CR-ITEM-4.1)
+const HOT_TAP_FITTING_NAMES = {
+    split_tee: "Split-Tee (API 1104 Şekil B.3)",
+    full_encirclement_sleeve: "Tip B Tam Saran Kovan",
+    reinforcing_sleeve: "Tip A Açık Uçlu Kovan",
+    reinforcement_pad: "Dairesel Takviye Pedi",
+    saddle: "Takviye Semeri (Saddle)"
+};
+
+const HOT_TAP_FITTING_SHORT_NAMES = {
+    split_tee: "Split-Tee",
+    full_encirclement_sleeve: "Tam Saran Manşon (Tip B)",
+    reinforcing_sleeve: "Takviye Kovanı (Tip A)",
+    reinforcement_pad: "Takviye Pedi",
+    saddle: "Semer"
+};
+
+
+const CLAMP_DESCRIPTIONS = {
+    external: {
+        condition: "kök paso min %50 tamamlanmadan sökülemez",
+        full: "Dış Kelepçe (External Clamp); kök paso min %50 tamamlanmadan sökülemez"
+    },
+    internal: {
+        condition: "kök paso %100 tamamlanmadan sökülemez",
+        full: "İç Kelepçe (Internal Clamp); kök paso %100 tamamlanmadan sökülemez"
+    },
+    none: {
+        condition: "Kelepçe kullanılmaz; punta kaynağı veya kılavuz aparat uygulanır",
+        full: "Ağızlama Ekipmanı Yok (No Clamp); kök paso punta kaynağı ile sabitlenir"
+    }
+};
+
 // API 1104 Section 10 (Repair) parametrelerini toplar (pWPS veya PQR panosundan).
 function collectRepairParams() {
     const t = document.getElementById("pwps-manufacturing-type")?.value;
@@ -380,12 +413,15 @@ function openStrategyInfoModal() {
     } else {
         if (title) title.innerText = meta.name || meta.id;
         if (sub) sub.innerText = `${meta.id} • ${meta.standard_scope || ""} • Kök ${meta.root || "-"} / Kapak ${meta.cap || "-"}`;
-        const card = (h, v) => `<div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800"><h4 class="font-bold text-sky-300 mb-1">${h}</h4><p class="text-slate-300 leading-relaxed">${v || "—"}</p></div>`;
+        const esc = (t) => SecurityUtils.escapeHtml(t || "");
+        const card = (h, v) => `<div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800"><h4 class="font-bold text-sky-300 mb-1">${esc(h)}</h4><p class="text-slate-300 leading-relaxed">${v || "—"}</p></div>`;
+        const consumablesReason_html = `${esc(meta.why_selected)}<br><span class="font-mono text-sky-200">Kök ${esc(meta.root || "-")} • Sıcak ${esc(meta.hot || "-")} • Dolgu ${esc(meta.fill || "-")} • Kapak ${esc(meta.cap || "-")}</span>`;
+        const codeRefs_html = `<span class="font-mono">${esc(meta.standard_code_refs)}</span>`;
         body.innerHTML =
-            card("1) Nerede ve Hangi Koşullarda Seçilmeli?", meta.where_used) +
-            card("2) Neden Bu Sarf Malzemeler? (Metalurjik Gerekçe)", `${SecurityUtils.escapeHtml(meta.why_selected || "")}<br><span class="font-mono text-sky-200">Kök ${meta.root || "-"} • Sıcak ${meta.hot || "-"} • Dolgu ${meta.fill || "-"} • Kapak ${meta.cap || "-"}</span>`) +
-            card("3) Kaynak Pozisyonu & İlerleme Yönü", meta.welding_progression_rule) +
-            card("4) Kod ve Standart Referansları", `<span class="font-mono">${meta.standard_code_refs || ""}</span>`) +
+            card("1) Nerede ve Hangi Koşullarda Seçilmeli?", esc(meta.where_used)) +
+            card("2) Neden Bu Sarf Malzemeler? (Metalurjik Gerekçe)", consumablesReason_html) +
+            card("3) Kaynak Pozisyonu & İlerleme Yönü", esc(meta.welding_progression_rule)) +
+            card("4) Kod ve Standart Referansları", codeRefs_html) +
             (meta.has_temper_bead ? card("Temper Bead Notu", "Bu senaryoda HAZ tavlama pasosu önerilir. Ayak ucundan 1.0–2.5 mm içeride, yalnızca kapak üzerine; ana boruya ark değdirme yasaktır.") : "");
     }
     modal.classList.remove("hidden");
@@ -1350,6 +1386,14 @@ function setupPWPSFormEvents() {
     if (mdmtInput) {
         mdmtInput.addEventListener("input", () => refreshUcs66Box());
     }
+    const ratioInput = document.getElementById("pwps-ucs66-ratio");
+    if (ratioInput) {
+        ratioInput.addEventListener("input", () => refreshUcs66Box());
+    }
+    const pwhtCheckbox = document.getElementById("pwps-ucs66-pwht");
+    if (pwhtCheckbox) {
+        pwhtCheckbox.addEventListener("change", () => refreshUcs66Box());
+    }
     const btnApplyThermal = document.getElementById("btn-apply-thermal-rec");
     if (btnApplyThermal) {
         btnApplyThermal.addEventListener("click", () => {
@@ -1399,18 +1443,11 @@ function setupPWPSFormEvents() {
     function updateClampUI() {
         if (!clampTypeSelect) return;
         const val = clampTypeSelect.value;
-        if (val === "external") {
+        const conf = CLAMP_DESCRIPTIONS[val];
+        if (conf) {
             if (clampOtherWrap) clampOtherWrap.classList.add("hidden");
-            if (clampCondText) clampCondText.textContent = "kök paso min %50 tamamlanmadan sökülemez";
-            if (clampHiddenInput) clampHiddenInput.value = "Dış Kelepçe (External Clamp); kök paso min %50 tamamlanmadan sökülemez";
-        } else if (val === "internal") {
-            if (clampOtherWrap) clampOtherWrap.classList.add("hidden");
-            if (clampCondText) clampCondText.textContent = "kök paso %100 tamamlanmadan sökülemez";
-            if (clampHiddenInput) clampHiddenInput.value = "İç Kelepçe (Internal Clamp); kök paso %100 tamamlanmadan sökülemez";
-        } else if (val === "none") {
-            if (clampOtherWrap) clampOtherWrap.classList.add("hidden");
-            if (clampCondText) clampCondText.textContent = "Kelepçe kullanılmaz; punta kaynağı veya kılavuz aparat uygulanır";
-            if (clampHiddenInput) clampHiddenInput.value = "Ağızlama Ekipmanı Yok (No Clamp); kök paso punta kaynağı ile sabitlenir";
+            if (clampCondText) clampCondText.textContent = conf.condition;
+            if (clampHiddenInput) clampHiddenInput.value = conf.full;
         } else if (val === "other") {
             if (clampOtherWrap) clampOtherWrap.classList.remove("hidden");
             const customText = clampOtherInput?.value.trim() || "Özel kelepçe ve sökülme şartı belirtildi";
@@ -2186,8 +2223,17 @@ function buildPassFillerOptionsHtml(p, passBrand, allFillers) {
     return html;
 }
 
+function getProcessDefaultDiameters(proc) {
+    if (proc === "SMAW") return [2.4, 3.2, 4.0, 5.0];
+    if (proc === "GMAW" || proc === "FCAW") return [0.8, 0.9, 1.0, 1.2, 1.6];
+    if (proc === "GTAW") return [1.6, 2.0, 2.4, 3.2];
+    if (proc === "SAW") return [2.4, 3.2, 4.0, 4.8];
+    return [2.4, 3.2, 4.0];
+}
+
 function buildPassDiameterOptionsHtml(p) {
-    const dias = (p.available_diameters && p.available_diameters.length > 0) ? p.available_diameters : [2.4, 3.2, 4.0, 5.0];
+    const defaultDias = getProcessDefaultDiameters(p.process || "SMAW");
+    const dias = (p.available_diameters && p.available_diameters.length > 0) ? p.available_diameters : defaultDias;
     const hasCurrentDia = dias.some(d => Math.abs(parseFloat(d) - parseFloat(p.diameter_mm)) < 0.05);
     let html = dias.map(d => {
         const isSel = Math.abs(parseFloat(d) - parseFloat(p.diameter_mm)) < 0.05 ? 'selected' : '';
@@ -2235,7 +2281,18 @@ function buildPassRowHtml(p, idx, ctx) {
             ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 font-bold border border-sky-700 ml-1" title="Katman ${layerNo}, yan yana ${beadCount} pasodan ${beadNo}. bead (lateral ${Number(p.lateral_position_mm || 0).toFixed(1)} mm)">B${beadNo}/${beadCount}</span>`
             : `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-700 ml-1" title="Katman ${layerNo}: yan yana ${beadCount} paso (Split-Pass, ASME QW-410.9)">${beadCount} paso</span>`;
     }
-    const nameColor = isTemperBead ? "text-amber-300" : (p.pass_type === "root" ? "text-emerald-400" : (p.pass_type === "cap" ? "text-sky-300" : "text-sky-400"));
+    let progWarningHtml = "";
+    if (ctx.isVertical) {
+        const fm = (p.filler_metal || "").toUpperCase();
+        const isBasic = fm.includes("7018") || fm.includes("8018") || fm.includes("9018") || fm.includes("B2") || fm.includes("B3");
+        const isCellulosic = fm.includes("6010") || fm.includes("7010") || fm.includes("8010");
+        const isDown = (p.progression === "vertical_down" || p.progression === "downhill");
+        if (isBasic && isDown) {
+            progWarningHtml = `<div class="text-[9px] text-rose-400 font-mono mt-0.5 leading-tight" title="QW-405.3 / API 1104: Bazik elektrotlarda dikey aşağı kaynak cüruf kalıntısı ve ergime noksanlığı riski taşır; genellikle dikey yukarı (Uphill) uygulanır.">⚠️ Bazik Downhill</div>`;
+        } else if (isCellulosic && !isDown) {
+            progWarningHtml = `<div class="text-[9px] text-amber-300 font-mono mt-0.5 leading-tight" title="API 1104: Selülozik elektrotlar sahada standart olarak dikey aşağı (Downhill) uygulanır.">ℹ️ Selülozik Uphill</div>`;
+        }
+    }
 
     return `
         <tr class="${rowClass}" id="pass-row-${idx}" onclick="selectPassRow(${idx})">
@@ -2265,6 +2322,7 @@ function buildPassRowHtml(p, idx, ctx) {
                     <option value="vertical_down" ${(p.progression === 'vertical_down' || p.progression === 'downhill') ? 'selected' : ''}>Aşağı (Downhill)</option>
                     <option value="vertical_up" ${(p.progression === 'vertical_up' || p.progression === 'uphill') ? 'selected' : ''}>Yukarı (Uphill)</option>
                 </select>
+                ${progWarningHtml}
             </td>
             <td class="px-2 py-2">
                 <select class="px-2 py-1 bg-slate-900 border border-amber-600/60 rounded text-xs text-amber-300 font-semibold focus:ring-1 focus:ring-amber-500 cursor-pointer"
@@ -2374,7 +2432,7 @@ function addFillPass() {
         commercial_brands: refPass.commercial_brands ? { ...refPass.commercial_brands } : {},
         selected_brand: refPass.selected_brand || defaultBrand,
         selected_model: refPass.selected_model || refPass.filler_metal,
-        available_diameters: refPass.available_diameters || [2.4, 3.2, 4.0, 5.0],
+        available_diameters: refPass.available_diameters || getProcessDefaultDiameters(refPass.process || "SMAW"),
         mechanical_properties: refPass.mechanical_properties ? { ...refPass.mechanical_properties } : {},
         is_low_hydrogen: refPass.is_low_hydrogen !== undefined ? refPass.is_low_hydrogen : true,
         positions: refPass.positions || ["1G", "5G"],
@@ -2859,21 +2917,28 @@ async function refreshUcs66Box() {
     const std = document.getElementById("pwps-standard")?.value || state.currentStandard || "API 1104";
     if (!String(std).startsWith("ASME")) {
         box.className = "text-[10px] font-mono leading-relaxed bg-slate-900/60 border border-slate-700 rounded-lg p-2 text-slate-400";
-        box.innerText = "API 1104 işi: UCS-66 uygulanmaz (ASME Sec VIII işlerde MDMT kontrolü zorunludur).";
+        box.innerText = "API 1104 / EN ISO işi: UCS-66 uygulanmaz (ASME Sec VIII işlerde MDMT kontrolü zorunludur).";
         return;
     }
     const spec = document.getElementById("pwps-base-metal-1")?.value || state.currentBaseMetal || "SA-516 Gr. 70";
     const t = parseFloat(document.getElementById("pwps-wall-thickness")?.value) || state.currentThickness || 10.0;
     const mdmt = parseFloat(document.getElementById("pwps-mdmt-temp")?.value ?? "-20");
+    const ratio = parseFloat(document.getElementById("pwps-ucs66-ratio")?.value ?? "1.0") || 1.0;
+    const pwht = document.getElementById("pwps-ucs66-pwht")?.checked || false;
     try {
-        const r = await fetch(`/api/materials/asme-ucs66-check?spec=${encodeURIComponent(spec)}&thickness_mm=${encodeURIComponent(t)}&mdmt_celsius=${encodeURIComponent(mdmt)}`);
+        const r = await fetch(`/api/materials/asme-ucs66-check?spec=${encodeURIComponent(spec)}&thickness_mm=${encodeURIComponent(t)}&mdmt_celsius=${encodeURIComponent(mdmt)}&coincident_ratio=${encodeURIComponent(ratio)}&pwht_applied=${encodeURIComponent(pwht)}`);
         const j = await r.json();
-        const need = j.requires_impact_test ? "DARBE TESTİ GEREKİR" : "MUAF";
+        const need = j.requires_impact_test ? "DARBE TESTİ GEREKİR" : "MUAF (Exempt)";
         box.className = `text-[10px] font-mono leading-relaxed rounded-lg p-2 border ${j.requires_impact_test ? "bg-red-950/40 border-red-500/50 text-red-200" : "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"}`;
-        box.innerHTML = `<strong>UCS-66 (${SecurityUtils.escapeHtml(j.governing_code || "UCS-66")} / Eğri ${SecurityUtils.escapeHtml(j.curve || "?")}): ${need}</strong> — eşik ${SecurityUtils.escapeHtml(j.threshold_temp_celsius)}°C, MDMT ${SecurityUtils.escapeHtml(j.mdmt_celsius)}°C.<br/><span class="text-amber-200/90">${SecurityUtils.escapeHtml(j.engineering_disclaimer || "")}</span><br/><span class="text-slate-400">${SecurityUtils.escapeHtml(j.reason || "")}</span>`;
+        
+        let details = `Temel: ${j.base_exempt_temp_celsius}°C`;
+        if (j.ratio_reduction_celsius > 0) details += ` | R İndirimi (${j.coincident_ratio}): -${j.ratio_reduction_celsius}°C`;
+        if (j.pwht_reduction_celsius > 0) details += ` | PWHT Bonusu: -${j.pwht_reduction_celsius}°C`;
+        
+        box.innerHTML = `<strong>UCS-66 (${SecurityUtils.escapeHtml(j.governing_code || "UCS-66")} / Eğri ${SecurityUtils.escapeHtml(j.curve || "?")}): ${need}</strong> — Net Eşik ${SecurityUtils.escapeHtml(j.threshold_temp_celsius)}°C, MDMT ${SecurityUtils.escapeHtml(j.mdmt_celsius)}°C.<br/><span class="text-xs text-sky-300/80 font-sans">${details}</span><br/><span class="text-amber-200/90">${SecurityUtils.escapeHtml(j.engineering_disclaimer || "")}</span><br/><span class="text-slate-400">${SecurityUtils.escapeHtml(j.reason || "")}</span>`;
     } catch (e) {
         box.className = "text-[10px] font-mono leading-relaxed bg-amber-950/30 border border-amber-500/40 rounded-lg p-2 text-amber-200/90";
-        box.innerText = "Mühendislik Ön Tarama Şerhi: UCS-66 basitleştirilmiş modeldir (0.8°C/mm lineer). Nihai onay için resmi UCS-66 eğrileri + UCS-68(c) + UG-84 proje mühendisliğince doğrulanmalıdır.";
+        box.innerText = "Mühendislik Ön Tarama Şerhi: ASME UCS-66 + Şekil UCS-66.1 + UCS-68(c) hesaplanırken bir hata oluştu.";
     }
 }
 
@@ -3487,17 +3552,14 @@ async function loadPWPSIntoForm(pwpsId) {
 
 function getFullClampDescription() {
     const clampType = document.getElementById("pwps-clamp-type")?.value || "external";
-    if (clampType === "external") {
-        return "Dış Kelepçe (External Clamp); kök paso min %50 tamamlanmadan sökülemez";
-    } else if (clampType === "internal") {
-        return "İç Kelepçe (Internal Clamp); kök paso min %100 tamamlanmadan sökülemez";
-    } else if (clampType === "none") {
-        return "Ağızlama Ekipmanı Yok (No Clamp); kök paso punta kaynağı ile sabitlenir";
-    } else if (clampType === "other") {
+    if (CLAMP_DESCRIPTIONS[clampType]) {
+        return CLAMP_DESCRIPTIONS[clampType].full;
+    }
+    if (clampType === "other") {
         const text = document.getElementById("pwps-clamp-other-text")?.value.trim();
         return text ? `Diğer: ${text}` : "Diğer (Özel Kelepçe Şartı)";
     }
-    return document.getElementById("pwps-lineup-clamp")?.value || "Dış Kelepçe; kök paso min %50 tamamlanmadan sökülemez";
+    return document.getElementById("pwps-lineup-clamp")?.value || CLAMP_DESCRIPTIONS.external.full;
 }
 
 async function downloadPWPSPDF() {
@@ -3723,7 +3785,7 @@ function renderGapAnalysisModal() {
                 <span class="font-bold text-sky-400 block">${SecurityUtils.escapeHtml(item.clause)}</span>
             </td>
             <td class="px-3 py-2">
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${item.origin.includes('Kullanıcı') ? 'bg-sky-950 text-sky-300 border border-sky-800' : (item.origin.includes('Akıllı') ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-indigo-950 text-indigo-300 border border-indigo-800')}">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${SecurityUtils.escapeAttr(item.origin.includes('Kullanıcı') ? 'bg-sky-950 text-sky-300 border border-sky-800' : (item.origin.includes('Akıllı') ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-indigo-950 text-indigo-300 border border-indigo-800'))}">
                     ${SecurityUtils.escapeHtml(item.origin)}
                 </span>
             </td>
@@ -3812,16 +3874,87 @@ function setupPQRFormEvents() {
         pqrRepairGroup.querySelectorAll("select").forEach(el => el.addEventListener("change", triggerPQRPlanCalculation));
     }
 
+    function updatePQRPositionOptions() {
+        const prodForm = state.pqrProductForm || "pipe";
+        const posSelect = document.getElementById("pqr-position");
+        const progSelect = document.getElementById("pqr-progression");
+        if (!posSelect) return;
+
+        const currentPos = posSelect.value;
+        if (prodForm === "plate") {
+            posSelect.innerHTML = `
+                <option value="1G">1G (Plaka Düz / Flat)</option>
+                <option value="2G">2G (Plaka Yatay / Horizontal)</option>
+                <option value="3G">3G (Plaka Düşey / Vertical)</option>
+                <option value="4G">4G (Plaka Tavan / Overhead)</option>
+                <option value="1F">1F (Düz Köşe / Flat Fillet)</option>
+                <option value="2F">2F (Yatay Köşe / Horizontal Fillet)</option>
+                <option value="3F">3F (Düşey Köşe / Vertical Fillet)</option>
+                <option value="4F">4F (Tavan Köşe / Overhead Fillet)</option>
+            `;
+            posSelect.value = ["1G", "2G", "3G", "4G", "1F", "2F", "3F", "4F"].includes(currentPos) ? currentPos : "1G";
+        } else {
+            posSelect.innerHTML = `
+                <option value="5G">5G (Boru Sabit Yatay - Dikey İlerleme)</option>
+                <option value="1G">1G (Döner Boru / Düz)</option>
+                <option value="2G">2G (Boru Düşey Eksen - Yatay Alın)</option>
+                <option value="6G">6G (Boru 45° Sabit)</option>
+                <option value="6GR">6GR (Kısıtlı Halka / Restricted Ring)</option>
+                <option value="2F">2F (Yatay Köşe / Fillet)</option>
+                <option value="3F">3F (Düşey Köşe / Fillet)</option>
+                <option value="4F">4F (Tavan Köşe / Fillet)</option>
+            `;
+            posSelect.value = ["5G", "1G", "2G", "6G", "6GR", "2F", "3F", "4F"].includes(currentPos) ? currentPos : "5G";
+        }
+
+        // Dim or enable pipe dimension inputs for plate
+        const pipeDimContainers = [
+            document.getElementById("pqr-nps-select")?.closest("div"),
+            document.getElementById("pqr-sch-select")?.closest("div"),
+            document.getElementById("pqr-od")?.closest("div")
+        ];
+        pipeDimContainers.forEach(container => {
+            if (container) {
+                container.classList.toggle("opacity-30", prodForm === "plate");
+                container.classList.toggle("pointer-events-none", prodForm === "plate");
+            }
+        });
+
+        // Progression enable/disable based on verticality
+        const isVertical = ["5G", "6G", "6GR", "3G", "3F"].includes(posSelect.value);
+        if (progSelect) {
+            progSelect.disabled = !isVertical;
+            progSelect.classList.toggle("opacity-50", !isVertical);
+            progSelect.classList.toggle("cursor-not-allowed", !isVertical);
+            progSelect.title = isVertical ? "Dikey İlerleme Yönü (Uphill / Downhill)" : "Düz / Yatay pozisyonlarda dikey ilerleme yönü uygulanamaz.";
+        }
+    }
+
     function updatePQRStandardOptions() {
         const std = stdSelect ? stdSelect.value : "API 1104";
         const isAPI = std.startsWith("API");
         const btnPlate = document.getElementById("pqr-btn-plate");
         const btnPipe = document.getElementById("pqr-btn-pipe");
+        const nickGroup = document.getElementById("pqr-test-nick-group");
 
         const currentApp = appSelect ? appSelect.value : "manual";
         const isMechanized = ["mechanized", "automatic"].includes(currentApp);
 
+        if (nickGroup) {
+            nickGroup.style.display = isAPI ? "" : "none";
+        }
+
         if (isAPI) {
+            if (pqrMfgSelect) {
+                const curMfg = pqrMfgSelect.value;
+                pqrMfgSelect.innerHTML = `
+                    <option value="girth_weld">Boru Hattı Çevresel Alın Kaynağı (Girth Weld - Sec. 5/12)</option>
+                    <option value="hot_tap">Canlı Hat / Hot-Tap Kaynağı (Annex B)</option>
+                    <option value="repair_weld">Tamir Kaynağı (Repair Weld — API 1104 Sec. 10)</option>
+                `;
+                pqrMfgSelect.value = (curMfg === "hot_tap" || curMfg === "repair_weld") ? curMfg : "girth_weld";
+            }
+
             if (isMechanized) {
                 catSelect.innerHTML = `
                     <option value="Section 12 (Mechanized)">Section 12: Mekanize Kaynak (Tablo 20 Sınırları)</option>
@@ -3837,8 +3970,8 @@ function setupPQRFormEvents() {
                 `;
             }
             if (btnPlate) {
-                btnPlate.classList.add("opacity-40", "cursor-not-allowed");
-                btnPlate.title = "API 1104 boru hatlarına mahsustur (Plaka için ASME seçiniz).";
+                btnPlate.classList.add("opacity-40", "cursor-not-allowed", "pointer-events-none");
+                btnPlate.title = "API 1104 boru hatlarına mahsustur (Plaka için ASME veya EN ISO seçiniz).";
             }
             if (state.pqrProductForm === "plate") {
                 state.pqrProductForm = "pipe";
@@ -3848,7 +3981,36 @@ function setupPQRFormEvents() {
                 }
                 if (pipe3D) pipe3D.setProductForm("pipe");
             }
+        } else if (std.includes("ISO") || std.includes("15614")) {
+            if (pqrMfgSelect) {
+                const curMfg = pqrMfgSelect.value;
+                pqrMfgSelect.innerHTML = `
+                    <option value="girth_weld">Boru Alın Kaynağı (Pipe Butt Weld - Şekil 2)</option>
+                    <option value="plate_butt">Plaka Alın Kaynağı (Plate Butt Weld - Şekil 1)</option>
+                `;
+                pqrMfgSelect.value = (curMfg === "plate_butt") ? "plate_butt" : "girth_weld";
+            }
+
+            catSelect.innerHTML = `
+                <option value="Standard">Standart Kalifikasyon (Tablo 1 Test Matrisi)</option>
+                <option value="Category II">Darbe Tokluğu Şartı Var (Charpy CVN Setleri Eklenir)</option>
+            `;
+            if (pqrFittingGroup) pqrFittingGroup.classList.add("hidden");
+            if (btnPlate) {
+                btnPlate.classList.remove("opacity-40", "cursor-not-allowed", "pointer-events-none");
+                btnPlate.title = "";
+            }
         } else {
+            if (pqrMfgSelect) {
+                const curMfg = pqrMfgSelect.value;
+                pqrMfgSelect.innerHTML = `
+                    <option value="girth_weld">Boru Çevresel Alın Kaynağı (Pipe Circumferential - QW-451)</option>
+                    <option value="plate_butt">Plaka / Basınçlı Kap Alın Kaynağı (Plate Butt - QW-451)</option>
+                    <option value="repair_weld">Tamir Kaynağı (Repair Weld — ASME Sec IX)</option>
+                `;
+                pqrMfgSelect.value = (curMfg === "plate_butt" || curMfg === "repair_weld") ? curMfg : "girth_weld";
+            }
+
             catSelect.innerHTML = `
                 <option value="Category I">Category I: Tokluk Aranmıyor (Standart QW-451.1)</option>
                 <option value="Category II">Category II: Tokluk Şartı Var (QW-403.5 / UCS-66)</option>
@@ -3858,15 +4020,24 @@ function setupPQRFormEvents() {
             }
             if (pqrFittingGroup) pqrFittingGroup.classList.add("hidden");
             if (btnPlate) {
-                btnPlate.classList.remove("opacity-40", "cursor-not-allowed");
+                btnPlate.classList.remove("opacity-40", "cursor-not-allowed", "pointer-events-none");
                 btnPlate.title = "";
             }
         }
+        updatePQRPositionOptions();
         if (window.lucide) lucide.createIcons();
     }
 
     // Initialize PQR Standard options
     updatePQRStandardOptions();
+
+    const pqrPosSelect = document.getElementById("pqr-position");
+    if (pqrPosSelect) {
+        pqrPosSelect.addEventListener("change", () => {
+            updatePQRPositionOptions();
+            triggerPQRPlanCalculation();
+        });
+    }
 
     if (stdSelect) {
         stdSelect.addEventListener("change", () => {
@@ -3937,6 +4108,7 @@ function setupPQRFormEvents() {
             if (titleEl) titleEl.innerHTML = `<i data-lucide="cylinder" class="w-4 h-4 mr-2 text-indigo-400"></i> 3D İnteraktif Boru Modeli & Kesim Şeması`;
             if (subEl) subEl.textContent = "API 1104 Figür 3 / ASME QW-463.1(d)(e) Saat Kadranları";
             if (pipe3D) pipe3D.setProductForm("pipe");
+            updatePQRPositionOptions();
             if (window.lucide) lucide.createIcons();
             triggerPQRPlanCalculation();
         });
@@ -3958,6 +4130,7 @@ function setupPQRFormEvents() {
             if (titleEl) titleEl.innerHTML = `<i data-lucide="square" class="w-4 h-4 mr-2 text-indigo-400"></i> 3D İnteraktif Plaka Modeli & Kesim Şeması`;
             if (subEl) subEl.textContent = "ASME Section IX Figür QW-463.1(a) Enine Kesim & Atık Uçlar";
             if (pipe3D) pipe3D.setProductForm("plate");
+            updatePQRPositionOptions();
             if (window.lucide) lucide.createIcons();
             triggerPQRPlanCalculation();
         });
@@ -4031,7 +4204,29 @@ function setupPQRFormEvents() {
         });
     }
 
-    // PQR Evaluate Tests Button
+    // PQR Evaluate Tests Button & Real-time Live Input Validation
+    let _evalPqrTimer = null;
+    const debounceEvalPQRTests = () => {
+        if (_evalPqrTimer) clearTimeout(_evalPqrTimer);
+        _evalPqrTimer = setTimeout(() => {
+            evaluatePQRTests();
+        }, 250);
+    };
+
+    [
+        "pqr-test-t1-val", "pqr-test-t1-loc",
+        "pqr-test-t2-val", "pqr-test-t2-loc",
+        "pqr-test-bend-val", "pqr-test-nick-val",
+        "pqr-test-cvn-val", "pqr-test-hv-val",
+        "pqr-thickness", "pqr-base-metal-1", "pqr-standard", "pqr-category"
+    ].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener("input", debounceEvalPQRTests);
+            el.addEventListener("change", debounceEvalPQRTests);
+        }
+    });
+
     const evalTestsBtn = document.getElementById("btn-eval-pqr-tests");
     if (evalTestsBtn) {
         evalTestsBtn.addEventListener("click", evaluatePQRTests);
@@ -4264,11 +4459,10 @@ function openSpecimenModal(sp, allMatching = null, allLayoutCoords = null, activ
     );
     const modalFit = document.getElementById("pwps-hot-tap-fitting")?.value || state.currentPWPS?.hot_tap_fitting || _fc?.hot_tap_fitting || "split_tee";
     const modalTf = parseFloat(document.getElementById("pwps-fitting-thickness")?.value) || parseFloat(state.currentPWPS?.fitting_thickness_mm) || 9.5;
-    const FIT_TR = { split_tee: "Split-Tee", full_encirclement_sleeve: "Tam Saran Manşon (Tip B)", reinforcing_sleeve: "Takviye Kovanı (Tip A)", reinforcement_pad: "Takviye Pedi", saddle: "Semer" };
     const couponBadge = document.getElementById("modal-coupon-form-badge");
     if (couponBadge) {
         couponBadge.textContent = isHotTapModal
-            ? `Hot-Tap Kuponu (${FIT_TR[modalFit] || modalFit} - Şekil B.3)`
+            ? `Hot-Tap Kuponu (${HOT_TAP_FITTING_SHORT_NAMES[modalFit] || modalFit} - Şekil B.3)`
             : (prodForm === "pipe" ? "Boru Kuponu (5G / Çevresel)" : "Plaka Kuponu (Alın Kaynağı)");
     }
 
@@ -4589,18 +4783,10 @@ function openPQRForecastSpecimenInspector(testKey) {
     const fit = document.getElementById("pwps-hot-tap-fitting")?.value || state.currentPWPS?.hot_tap_fitting || forecast?.hot_tap_fitting || "split_tee";
     const tfVal = parseFloat(document.getElementById("pwps-fitting-thickness")?.value) || parseFloat(state.currentPWPS?.fitting_thickness_mm) || 9.5;
 
-    const FIT_TR = {
-        split_tee: "Split-Tee (API 1104 Şekil B.3)",
-        full_encirclement_sleeve: "Tip B Tam Saran Kovan",
-        reinforcing_sleeve: "Tip A Açık Uçlu Kovan",
-        reinforcement_pad: "Dairesel Takviye Pedi",
-        saddle: "Takviye Semeri (Saddle)"
-    };
-
     const fitBadge = document.getElementById("pwps-3d-fitting-badge");
     if (fitBadge) {
         fitBadge.textContent = isHotTap 
-            ? `${FIT_TR[fit] || fit} • t_f=${tfVal.toFixed(1)}mm` 
+            ? `${HOT_TAP_FITTING_NAMES[fit] || fit} • t_f=${tfVal.toFixed(1)}mm` 
             : (prodForm === "plate" ? "Alın Kaynağı Plakası" : "Boru Çevresel Alın Kaynağı");
     }
 
@@ -4661,18 +4847,10 @@ function updateFirstGlance3DSync() {
     const tfVal = parseFloat(document.getElementById("pwps-fitting-thickness")?.value) || parseFloat(state.currentPWPS?.fitting_thickness_mm) || 9.5;
     const prodForm = document.querySelector('input[name="pwps-product-form"]:checked')?.value || state.currentPWPS?.product_form || "pipe";
 
-    const FIT_TR = {
-        split_tee: "Split-Tee (API 1104 Şekil B.3)",
-        full_encirclement_sleeve: "Tip B Tam Saran Kovan",
-        reinforcing_sleeve: "Tip A Açık Uçlu Kovan",
-        reinforcement_pad: "Dairesel Takviye Pedi",
-        saddle: "Takviye Semeri (Saddle)"
-    };
-
     const fitBadge = document.getElementById("pwps-3d-fitting-badge");
     if (fitBadge) {
         fitBadge.textContent = isHotTap 
-            ? `${FIT_TR[fit] || fit} • t_f=${tfVal.toFixed(1)}mm` 
+            ? `${HOT_TAP_FITTING_NAMES[fit] || fit} • t_f=${tfVal.toFixed(1)}mm` 
             : (prodForm === "plate" ? "Alın Kaynağı Plakası" : "Boru Çevresel Alın Kaynağı");
     }
 
@@ -5090,6 +5268,12 @@ async function refreshRegisterNumbers() {
     }
 }
 
+function renderPqrDocTypeOptions_html(selectedCode = "other") {
+    return Object.entries(PQR_DOC_TYPE_LABELS).map(([code, label]) =>
+        `<option value="${SecurityUtils.escapeAttr(code)}" ${code === selectedCode ? "selected" : ""}>${SecurityUtils.escapeHtml(label)}</option>`
+    ).join("");
+}
+
 function renderRegisterFileList() {
     const listEl = document.getElementById("reg-file-list");
     if (!listEl) return;
@@ -5097,12 +5281,12 @@ function renderRegisterFileList() {
         listEl.innerHTML = `<span class="text-[10px] text-slate-500">Dosya seçilmedi.</span>`;
         return;
     }
+    const docTypeOptions_html = renderPqrDocTypeOptions_html("other");
     listEl.innerHTML = state.registerFiles.map((f, idx) => `
         <div class="flex items-center gap-2">
             <span class="flex-1 truncate text-[11px] text-slate-300 font-mono" title="${SecurityUtils.escapeHtml(f.name)}">${SecurityUtils.escapeHtml(f.name)} <span class="text-slate-500">(${(f.size / 1024).toFixed(0)} KB)</span></span>
             <select data-reg-file-type="${idx}" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
-                ${Object.entries(PQR_DOC_TYPE_LABELS).map(([code, label]) =>
-                    `<option value="${code}" ${code === "other" ? "selected" : ""}>${label}</option>`).join("")}
+                ${docTypeOptions_html}
             </select>
             <button type="button" data-reg-file-remove="${idx}" class="text-rose-400 hover:text-rose-300 text-[11px] font-bold px-1">✕</button>
         </div>
@@ -5362,6 +5546,13 @@ function renderPQRBenchmarkCard(p) {
         return;
     }
 
+    const backgougedRoot_html = p.backgouged_root
+        ? '<div class="flex justify-between"><span class="text-slate-400">Kök İşlemi:</span> <span class="font-mono text-amber-300">QW-405.3 Kök Arkadan Oyuldu</span></div>'
+        : '';
+    const backingUsed_html = p.backing_used
+        ? '<div class="flex justify-between"><span class="text-slate-400">Altlık:</span> <span class="font-mono text-amber-300">QW-402.4 Altlıklı</span></div>'
+        : '';
+
     card.innerHTML = `
         <div class="space-y-1.5 text-xs">
             <div class="flex justify-between"><span class="text-slate-400">Standart & Kategori:</span> <span class="font-bold text-sky-400 font-mono">${SecurityUtils.escapeHtml(p.standard)} (${SecurityUtils.escapeHtml(p.category)})</span></div>
@@ -5371,8 +5562,8 @@ function renderPQRBenchmarkCard(p) {
             <div class="flex justify-between"><span class="text-slate-400">Kaynak Yöntemi:</span> <span class="font-mono text-slate-200">${SecurityUtils.escapeHtml(p.welding_process)}</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Pozisyon / Yön:</span> <span class="font-mono text-slate-200">${SecurityUtils.escapeHtml(p.position)} / ${SecurityUtils.escapeHtml(p.progression)}</span></div>
             <div class="flex justify-between items-center"><span class="text-slate-400">Belge Bütünlüğü:</span> <span>${docStatusBadge(p.doc_status)} <span class="text-[10px] text-slate-500 font-mono ml-1">${p.doc_count || 0} dosya</span></span></div>
-            ${p.backgouged_root ? `<div class="flex justify-between"><span class="text-slate-400">Kök İşlemi:</span> <span class="font-mono text-amber-300">QW-405.3 Kök Arkadan Oyuldu</span></div>` : ''}
-            ${p.backing_used ? `<div class="flex justify-between"><span class="text-slate-400">Altlık:</span> <span class="font-mono text-amber-300">QW-402.4 Altlıklı</span></div>` : ''}
+            ${backgougedRoot_html}
+            ${backingUsed_html}
         </div>
     `;
 }
@@ -5568,6 +5759,10 @@ function renderAuditResults(result) {
                 : (di.status === "BILINMIYOR" ? "bg-slate-900 border-slate-700 text-slate-300" : "bg-amber-950/50 border-amber-500/60 text-amber-200");
             const icon = isTam ? "shield-check" : "file-warning";
             const missingTxt = (di.missing_labels || di.missing || []).join(", ");
+            const missingNotice_html = missingTxt ? `<p class="text-[11px] mt-1">Eksik belgeler: ${SecurityUtils.escapeHtml(missingTxt)}</p>` : "";
+            const manageBtn_html = !isTam
+                ? '<button id="btn-integrity-open-pqr" class="px-3 py-1.5 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 text-amber-100 text-[11px] font-bold border border-amber-500/50 whitespace-nowrap">Belgeleri Yönet</button>'
+                : '';
             integrityEl.className = `p-4 rounded-xl border-2 ${colorCls}`;
             integrityEl.innerHTML = `
                 <div class="flex items-start justify-between gap-3">
@@ -5576,10 +5771,10 @@ function renderAuditResults(result) {
                             <i data-lucide="${icon}" class="w-4 h-4 mr-1.5"></i> Referans PQR Belge Bütünlüğü
                         </div>
                         <div class="text-sm font-bold mt-1">${SecurityUtils.escapeHtml(di.status_label || di.status)}</div>
-                        ${missingTxt ? `<p class="text-[11px] mt-1">Eksik belgeler: ${SecurityUtils.escapeHtml(missingTxt)}</p>` : ""}
+                        ${missingNotice_html}
                         <p class="text-[10px] mt-1 opacity-70">${di.pqr_number ? "PQR: " + SecurityUtils.escapeHtml(di.pqr_number) + " · " : ""}${di.doc_count || 0} belge yüklü · ISO 3834-2 belge teyidi</p>
                     </div>
-                    ${!isTam ? `<button id="btn-integrity-open-pqr" class="px-3 py-1.5 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 text-amber-100 text-[11px] font-bold border border-amber-500/50 whitespace-nowrap">Belgeleri Yönet</button>` : ""}
+                    ${manageBtn_html}
                 </div>
             `;
             const openBtn = document.getElementById("btn-integrity-open-pqr");
@@ -5879,76 +6074,9 @@ function setupTabNavigation() {
     });
 }
 
-async function loadWpqList() {
-    const tbody = document.getElementById("wpq-tbody");
-    if (!tbody) return;
-    try {
-        const res = await fetch("/api/wpq/list");
-        const rows = await res.json();
-        if (!Array.isArray(rows) || rows.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="7" class="px-3 py-4 text-center text-xs text-slate-500">Kayıtlı WPQ yok.</td></tr>`;
-            return;
-        }
-        tbody.innerHTML = rows.map(w => `
-            <tr class="border-b border-slate-800/70 text-xs hover:bg-slate-800/40">
-                <td class="px-3 py-2"><span class="font-bold text-slate-200">${SecurityUtils.escapeHtml(w.welder_id || "-")}</span><span class="block text-[10px] text-slate-500">${SecurityUtils.escapeHtml(w.welder_name || "")}</span></td>
-                <td class="px-3 py-2 text-slate-300">${SecurityUtils.escapeHtml(w.standard || "-")}</td>
-                <td class="px-3 py-2 font-mono text-slate-300">${SecurityUtils.escapeHtml(w.welding_process || "-")}</td>
-                <td class="px-3 py-2 font-mono text-sky-300">${SecurityUtils.escapeHtml(w.position || "-")}</td>
-                <td class="px-3 py-2 font-mono text-emerald-300">${(w.qualified_positions || []).map(SecurityUtils.escapeHtml).join(", ")}</td>
-                <td class="px-3 py-2 font-mono text-slate-300">${w.qualified_thickness_min_mm ?? "-"} – ${w.qualified_thickness_max_mm ?? "-"}</td>
-                <td class="px-3 py-2 font-mono text-slate-300">${w.qualified_diameter_min_mm ?? "Tümü"}</td>
-            </tr>
-        `).join("");
-    } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="7" class="px-3 py-4 text-center text-xs text-rose-400">WPQ listesi yüklenemedi.</td></tr>`;
-    }
-}
-window.loadWpqList = loadWpqList;
+// ================= MODULE: WPQ (Welder Performance Qualification) =================
+// Modülerleştirildi: Kod static/js/modules/wpq.js dosyasına taşınmıştır.
 
-function setupWpqEvents() {
-    const evalBtn = document.getElementById("btn-wpq-eval");
-    const saveBtn = document.getElementById("btn-wpq-save");
-    const resultBox = document.getElementById("wpq-result");
-
-    const payload = () => ({
-        standard: document.getElementById("wpq-standard")?.value || "ASME Section IX",
-        welding_process: document.getElementById("wpq-process")?.value || "SMAW",
-        position: document.getElementById("wpq-position")?.value || "6G",
-        progression: document.getElementById("wpq-progression")?.value || "vertical_down",
-        coupon_thickness_mm: parseFloat(document.getElementById("wpq-coupon-t")?.value) || 10.0,
-        coupon_od_mm: parseFloat(document.getElementById("wpq-coupon-od")?.value) || null,
-        product_form: "pipe",
-    });
-
-    const show = (obj) => {
-        if (!resultBox) return;
-        resultBox.classList.remove("hidden");
-        resultBox.innerHTML = `<div class="text-emerald-300 font-bold mb-1">Kalifiye Pozisyonlar: ${(obj.qualified_positions || []).map(SecurityUtils.escapeHtml).join(", ")}</div>
-            <div>Kalınlık: ${obj.qualified_thickness_min_mm} – ${obj.qualified_thickness_max_mm} mm</div>
-            <div>OD min: ${obj.qualified_diameter_min_mm ?? "Tümü"} mm</div>
-            <div class="text-[10px] text-slate-500 mt-1">${SecurityUtils.escapeHtml(obj.rule_basis || "")}</div>`;
-    };
-
-    if (evalBtn) evalBtn.addEventListener("click", async () => {
-        const res = await fetch("/api/wpq/evaluate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) });
-        if (res.ok) show(await res.json());
-    });
-
-    if (saveBtn) saveBtn.addEventListener("click", async () => {
-        const body = { ...payload(), welder_id: document.getElementById("wpq-welder-id")?.value || "W-001", welder_name: document.getElementById("wpq-welder-name")?.value || "" };
-        const res = await fetch("/api/wpq/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        if (res.ok) {
-            const data = await res.json();
-            show(data.qualified || {});
-            await loadWpqList();
-        }
-    });
-
-    // WPQ sekmesine geçildiğinde listeyi tazele
-    document.querySelector('[data-target="pane-wpq"]')?.addEventListener("click", () => loadWpqList());
-}
-window.setupWpqEvents = setupWpqEvents;
 
 function setupThemeToggle() {    const toggleBtn = document.getElementById("btn-theme-toggle");
     if (!toggleBtn) return;
@@ -6050,7 +6178,7 @@ function renderProjectsTable() {
             <td class="px-3 py-2 text-slate-200">${SecurityUtils.escapeHtml(p.project_name)}${p.client ? `<span class="block text-[10px] text-slate-500">${SecurityUtils.escapeHtml(p.client)}</span>` : ""}</td>
             <td class="px-3 py-2 text-slate-300">${SecurityUtils.escapeHtml(p.client || "-")}</td>
             <td class="px-3 py-2">
-                <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${p.status === "ACTIVE" ? "bg-emerald-500/20 text-emerald-300" : (p.status === "CLOSED" ? "bg-slate-700/50 text-slate-300" : "bg-amber-500/20 text-amber-300")}">${SecurityUtils.escapeHtml(PROJECT_STATUS_LABELS[p.status] || p.status)}</span>
+                <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${SecurityUtils.escapeAttr(p.status === "ACTIVE" ? "bg-emerald-500/20 text-emerald-300" : (p.status === "CLOSED" ? "bg-slate-700/50 text-slate-300" : "bg-amber-500/20 text-amber-300"))}">${SecurityUtils.escapeHtml(PROJECT_STATUS_LABELS[p.status] || p.status)}</span>
             </td>
             <td class="px-3 py-2 text-center font-mono text-slate-300">${p.pwps_count || 0}</td>
             <td class="px-3 py-2 text-center font-mono text-slate-300">${p.pqr_count || 0}</td>
@@ -6834,116 +6962,6 @@ async function prefillAuditFromPWPS() {
     }
 }
 
-/* =========================================================================
- * pWPS Taslak Otomatik Kaydetme (localStorage) + Klavye Kısayolları
- * Bağımsız modül: yalnızca "pwps-*" form alanlarını ve localStorage'ı yönetir;
- * uygulamanın kendi state'ine dokunmaz, bu yüzden çakışma yaratmaz.
- *   Ctrl/Cmd + S : Taslağı hemen kaydet
- * ========================================================================= */
-(function initPWPSAutoSave() {
-    const STORAGE_KEY = 'weldengine.pwps.draft.v1';
-    const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-    const FIELD_SELECTOR = 'input[id^="pwps-"], select[id^="pwps-"], textarea[id^="pwps-"]';
-    const GROUP_SELECTOR = 'input[type="radio"][name^="pwps-"], input[type="checkbox"][name^="pwps-"]';
-    const CHECKED = '__CHECKED__';
-    const UNCHECKED = '__UNCHECKED__';
-    let saveTimer = null;
+// ================= MODULE: PWPS AutoSave =================
+// Modülerleştirildi: Kod static/js/modules/autosave.js dosyasına taşınmıştır.
 
-    function collect() {
-        const fields = {};
-        document.querySelectorAll(FIELD_SELECTOR).forEach(el => {
-            if (el.type === 'radio') return;
-            if (el.type === 'checkbox') { fields[el.id] = el.checked ? CHECKED : UNCHECKED; return; }
-            fields[el.id] = el.value;
-        });
-        const groups = {};
-        document.querySelectorAll(GROUP_SELECTOR).forEach(el => {
-            if (el.type === 'radio') { if (el.checked) groups[el.name] = el.value; }
-            else { groups[el.name] = el.checked ? CHECKED : UNCHECKED; }
-        });
-        return { fields: fields, groups: groups };
-    }
-
-    function save() {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ts: Date.now(), data: collect() }));
-            showIndicator('✓ Otomatik kaydedildi');
-        } catch (e) { /* localStorage kapalı olabilir */ }
-    }
-
-    function scheduleSave() {
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(save, 800);
-    }
-
-    function restore() {
-        let parsed;
-        try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return false;
-            parsed = JSON.parse(raw);
-        } catch (e) { return false; }
-        if (!parsed || !parsed.data || (Date.now() - (parsed.ts || 0)) > MAX_AGE_MS) {
-            try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* noop */ }
-            return false;
-        }
-        const d = parsed.data;
-        Object.entries(d.fields || {}).forEach(([id, val]) => {
-            const el = document.getElementById(id);
-            if (!el) return;
-            if (val === CHECKED) el.checked = true;
-            else if (val === UNCHECKED) el.checked = false;
-            else el.value = val;
-        });
-        Object.entries(d.groups || {}).forEach(([name, val]) => {
-            document.getElementsByName(name).forEach(el => {
-                if (el.type === 'radio') el.checked = (el.value === val);
-                else if (val === CHECKED) el.checked = true;
-                else if (val === UNCHECKED) el.checked = false;
-            });
-        });
-        showIndicator('✓ Taslak yüklendi');
-        return true;
-    }
-
-    function showIndicator(text) {
-        const el = document.getElementById('pwps-autosave-indicator');
-        if (!el) return;
-        el.textContent = text;
-        el.classList.remove('hidden');
-        clearTimeout(el._hideTimer);
-        el._hideTimer = setTimeout(() => el.classList.add('hidden'), 2500);
-    }
-
-    function bind() {
-        document.addEventListener('input', (e) => {
-            const t = e.target;
-            if (t && t.id && t.id.indexOf('pwps-') === 0) scheduleSave();
-        }, true);
-        document.addEventListener('change', (e) => {
-            const t = e.target;
-            if (t && ((t.id && t.id.indexOf('pwps-') === 0) || (t.name && t.name.indexOf('pwps-') === 0))) scheduleSave();
-        }, true);
-        document.addEventListener('keydown', (e) => {
-            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 's' || e.key === 'S')) {
-                e.preventDefault();
-                save();
-            }
-        });
-    }
-
-    // Katalog dropdown'ları dolduktan sonra taslağı geri yükle (yanlış eşleşmeyi önler).
-    function afterAppReady(cb, tries) {
-        const bm = document.getElementById('pwps-base-metal-1');
-        const ready = bm && bm.options && bm.options.length > 1;
-        if (ready || (tries || 0) <= 0) return cb();
-        setTimeout(() => afterAppReady(cb, (tries || 40) - 1), 150);
-    }
-
-    bind();
-    afterAppReady(() => {
-        if (restore() && typeof window.triggerPWPSCalculation === 'function') {
-            window.triggerPWPSCalculation();
-        }
-    }, 40);
-})();

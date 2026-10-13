@@ -69,6 +69,19 @@ def get_strategies(standard: Optional[str] = Query(default=None), process: Optio
     return get_strategies_filtered(standard=standard, process=process)
 
 @router.get("/asme-ucs66-check")
-def check_ucs66(spec: str, thickness_mm: float, mdmt_celsius: float):
+def check_ucs66(
+    spec: str,
+    thickness_mm: float,
+    mdmt_celsius: float,
+    coincident_ratio: float = Query(default=1.0, ge=0.2, le=1.0, description="Gerilme oranı R (ASME Şekil UCS-66.1)"),
+    pwht_applied: bool = Query(default=False, description="ASME UCS-68(c) zorunlu olmayan PWHT uygulandı mı?")
+):
     # engineering_disclaimer + screening_method dahil doner (UI'da zorunlu gosterim).
-    return check_asme_ucs66_impact_requirement(spec, thickness_mm, mdmt_celsius)
+    return check_asme_ucs66_impact_requirement(
+        material_spec=spec,
+        thickness_mm=thickness_mm,
+        mdmt_celsius=mdmt_celsius,
+        coincident_ratio=coincident_ratio,
+        pwht_applied=pwht_applied
+    )
+

@@ -4,6 +4,7 @@ API 1104 5.4.2.8.b
 ASME QW-409.12
 """
 
+from typing import Dict, Any, List
 from ..base import AuditContext, CheckResult, pass_check, fail_check
 
 
@@ -11,7 +12,7 @@ def check_waveform(ctx: AuditContext) -> CheckResult:
     """Check waveform controlled process compatibility."""
     checks = []
     violations = []
-    qualified_ranges = {}
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_wf = ctx.pqr_get("waveform_controlled")
     wps_wf = ctx.wps_get("waveform_controlled")

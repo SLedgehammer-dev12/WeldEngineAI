@@ -4,14 +4,15 @@ API 1104 5.4.2.4
 ASME QW-402.4
 """
 
-from ..base import AuditContext, CheckResult, pass_check, fail_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, fail_check
 
 
 def check_backing(ctx: AuditContext) -> CheckResult:
     """Check backing compatibility."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_backing = ctx.pqr_get("backing")
     if pqr_backing is None:

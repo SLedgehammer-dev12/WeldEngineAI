@@ -4,8 +4,9 @@ API 1104 5.4.2.5 / 5.4.2.9
 ASME Section IX QW-405.1 / QW-405.2 / QW-405.3 / QW-461.9
 """
 
+from typing import List, Dict, Any
 from ..base import (
-    AuditContext, CheckResult, pass_check, fail_check, warning_check,
+    AuditContext, CheckResult, AuditCheck, pass_check, fail_check, warning_check,
     normalize_position, normalize_progression,
     ASME_POSITION_MATRIX_GROOVE, ASME_POSITION_MATRIX_FILLET, is_fillet_position
 )
@@ -13,9 +14,9 @@ from ..base import (
 
 def check_position_progression(ctx: AuditContext) -> CheckResult:
     """Check position and progression compatibility."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_pos = normalize_position(ctx.pqr_get("position", "5G"))
     wps_pos = normalize_position(ctx.wps_get("position", "5G"))

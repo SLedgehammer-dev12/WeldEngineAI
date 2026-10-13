@@ -68,6 +68,24 @@ def check_pipe_diameter(ctx: AuditContext) -> CheckResult:
                 f"WPS Çapı ({wps_d} mm) - Section 5 Manuel/Yarı-Otomatik prosedür "
                 f"kalifikasyonunda çap Essential Variable DEĞİLDİR; tüm çaplar nitelendirilmiştir."
             ))
+    elif ctx.is_iso:
+        from backend.engines.iso15614_engine import get_iso15614_diameter_range
+        iso_level = 1 if ("Level 1" in ctx.standard or "Seviye 1" in ctx.standard) else 2
+        d_range_info = get_iso15614_diameter_range(pqr_d, level=iso_level, product_form="pipe")
+        qualified_ranges["pipe_diameter"] = d_range_info["display"]
+        d_min = d_range_info["min_mm"]
+        d_max = d_range_info["max_mm"]
+        is_d_ok = (wps_d >= d_min) if d_max is None else (d_min <= wps_d <= d_max)
+        if not is_d_ok:
+            msg = (
+                f"EN ISO 15614-1 Çap İhlali: WPS çapı ({wps_d} mm) "
+                f"izin verilen [{d_range_info['display']}] aralığı dışındadır! "
+                f"Kural: {d_range_info['rule_basis']}"
+            )
+            violations.append(msg)
+            checks.append(fail_check("Boru Dış Çapı (Pipe OD)", "EN ISO 15614-1 Tablo 7", msg))
+        else:
+            checks.append(pass_check("Boru Dış Çapı (Pipe OD)", "EN ISO 15614-1 Tablo 7", f"WPS çapı ({wps_d} mm) yasal aralıkta ({d_range_info['display']})."))
     else:
         # ASME Section IX
         checks.append(pass_check(

@@ -1,0 +1,170 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schema_version": "1.0.0",
+  "metadata": {
+    "repository_name": "WPS",
+    "application_name": "WeldEngineAI",
+    "indexed_at": "2026-10-13T10:49:00+03:00",
+    "vcs_status": "git_repository",
+    "staleness_threshold_days": 7,
+    "freshness_score": 100,
+    "metrics": {
+      "total_files": 105,
+      "text_files": 94,
+      "total_text_lines": 42150,
+      "language_distribution": {
+        "python": 25050,
+        "javascript": 13033,
+        "html": 2500,
+        "markdown": 1050,
+        "css": 231,
+        "ini": 39,
+        "mako": 22,
+        "txt": 17
+      },
+      "binary_assets_mb": 43.8,
+      "total_endpoints": 62,
+      "passing_unit_tests": 555
+    },
+    "token_metrics": {
+      "full_repo_tokens_est": 560000,
+      "index_tokens_est": 3250,
+      "compression_savings_pct": 99.42
+    }
+  },
+  "entry_points": [
+    {
+      "name": "server_runner",
+      "path": "run.py",
+      "type": "cli_runner",
+      "purpose": "Launches Uvicorn ASGI server hosting backend.main:app on 127.0.0.1:8055"
+    },
+    {
+      "name": "api_gateway",
+      "path": "backend/main.py",
+      "type": "fastapi_app",
+      "purpose": "Configures lifespan migrations, security guards, CORS, and mounts 7 domain routers"
+    },
+    {
+      "name": "client_spa",
+      "path": "static/index.html",
+      "type": "browser_spa",
+      "purpose": "Single-page application dashboard loading app.js and Three.js 3D viewports"
+    }
+  ],
+  "modules": [
+    {
+      "path": "backend/engines/audit_engine.py",
+      "lines": 327,
+      "fan_in": 2,
+      "fan_out": 5,
+      "instability": 0.71,
+      "role": "audit_orchestrator",
+      "summary": "Thin facade over backend/engines/audit/ evaluating candidate WPS against certified PQR"
+    },
+    {
+      "path": "backend/engines/asme_engine.py",
+      "lines": 653,
+      "fan_in": 5,
+      "fan_out": 0,
+      "instability": 0.0,
+      "role": "core_engine",
+      "summary": "Calculates ASME Section IX QW-451 thickness/diameter qualification ranges"
+    },
+    {
+      "path": "backend/engines/api1104_engine.py",
+      "lines": 1286,
+      "fan_in": 4,
+      "fan_out": 0,
+      "instability": 0.0,
+      "role": "core_engine",
+      "summary": "Calculates API 1104 22nd Ed. pipeline welding qualification ranges and Annex B rules"
+    },
+    {
+      "path": "backend/engines/thermal_engine.py",
+      "lines": 1186,
+      "fan_in": 4,
+      "fan_out": 1,
+      "instability": 0.2,
+      "role": "core_engine",
+      "summary": "Implements EN 1011-2 Method A/B preheat models and 2D/3D cooling time t8/5 formulas"
+    },
+    {
+      "path": "backend/engines/pdf_engine.py",
+      "lines": 118,
+      "fan_in": 2,
+      "fan_out": 4,
+      "instability": 0.67,
+      "role": "presentation_facade",
+      "summary": "Sanitizing facade delegating to modular backend/engines/pdf/ (base, drawings, audit, wps, pqr)"
+    },
+    {
+      "path": "backend/routes/pwps.py",
+      "lines": 382,
+      "fan_in": 1,
+      "fan_out": 6,
+      "instability": 0.85,
+      "role": "router_facade",
+      "summary": "Thin HTTP router delegating domain calculations to modular backend/engines/pwps/"
+    },
+    {
+      "path": "backend/routes/pqr.py",
+      "lines": 808,
+      "fan_in": 1,
+      "fan_out": 7,
+      "instability": 0.87,
+      "role": "router_facade",
+      "summary": "PQR HTTP router delegating cutting plan, evaluation, fit checks, and exports to backend/engines/pqr/"
+    },
+    {
+      "path": "backend/engines/pqr/",
+      "lines": 558,
+      "fan_in": 2,
+      "fan_out": 4,
+      "instability": 0.67,
+      "role": "domain_subpackage",
+      "summary": "Modular PQR subpackage containing schemas, fit_check, evaluation, planning, and export logic"
+    },
+    {
+      "path": "backend/database/seed_data.py",
+      "lines": 4277,
+      "fan_in": 6,
+      "fan_out": 0,
+      "instability": 0.0,
+      "role": "catalog_data",
+      "summary": "Verified manufacturer filler metal datasheets (Lincoln, ESAB, Böhler) and material tables"
+    },
+    {
+      "path": "backend/database/db.py",
+      "lines": 325,
+      "fan_in": 8,
+      "fan_out": 2,
+      "instability": 0.2,
+      "role": "database_manager",
+      "summary": "SQLite connection pooling, schema initialization, and transaction management"
+    },
+    {
+      "path": "static/js/app.js",
+      "lines": 6970,
+      "fan_in": 1,
+      "fan_out": 62,
+      "instability": 0.98,
+      "role": "spa_controller",
+      "summary": "Client-side state management, UI tab navigation, DOM rendering, and API fetch calls"
+    }
+  ],
+  "risk_surfaces": [
+    {
+      "path": "static/js/app.js",
+      "type": "complexity_god_file",
+      "risk_level": "medium",
+      "description": "Monolithic 6,970-line client script containing 7 business tab controllers"
+    },
+    {
+      "path": "backend/engines/pdf/",
+      "type": "presentation_subpackage",
+      "risk_level": "low",
+      "description": "Modular ReportLab drawing, styling, and document generators (decoupled from single god module)"
+    }
+  ]
+}

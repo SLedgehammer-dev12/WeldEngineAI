@@ -4,17 +4,18 @@ API 1104 Table 1 (5.4.2.6) - Group/Classification
 ASME Section IX QW-404.4 (F-Number) / QW-404.5 (A-Number)
 """
 
+from typing import List, Dict, Any
 from ..base import (
-    AuditContext, CheckResult, pass_check, fail_check, warning_check,
+    AuditContext, CheckResult, AuditCheck, pass_check, fail_check, warning_check,
     get_fno_from_catalog, get_ano_from_catalog
 )
 
 
 def check_filler_metal(ctx: AuditContext) -> CheckResult:
     """Check filler metal compatibility."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_filler = ctx.pqr_get("filler_metal_class", "E7018")
     wps_filler = ctx.wps_get("filler_metal_class", "E7018")

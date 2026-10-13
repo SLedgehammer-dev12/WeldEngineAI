@@ -71,8 +71,7 @@ def required_doc_codes(
         required.append("ndt")
 
     # Sıra koru, tekrarları kaldır
-    seen: Set[str] = set()
-    return [c for c in required if not (c in seen or seen.add(c))]
+    return list(dict.fromkeys(required))
 
 
 def build_checklist(

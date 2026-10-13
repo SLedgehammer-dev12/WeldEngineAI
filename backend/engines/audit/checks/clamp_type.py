@@ -3,14 +3,15 @@ Audit Check: Line-Up Clamp Type
 API 1104 Table 20 12.5.2.2.f
 """
 
-from ..base import AuditContext, CheckResult, pass_check, fail_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, fail_check
 
 
 def check_clamp_type(ctx: AuditContext) -> CheckResult:
     """Check line-up clamp type compatibility."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_clamp = ctx.pqr_get("lineup_clamp")
     wps_clamp = ctx.wps_get("lineup_clamp")

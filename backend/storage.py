@@ -12,8 +12,9 @@ import os
 import re
 import shutil
 import uuid
+import sqlite3
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, Set
 from urllib.parse import quote
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -162,7 +163,7 @@ def disk_usage() -> Dict[str, object]:
 def cleanup_orphans(conn) -> Dict[str, int]:
     """DB'de referansı kalmayan (veya soft-delete edilmiş) dosyaları trash'e taşır."""
     ensure_upload_root()
-    referenced = set()
+    referenced: Set[str] = set()
     for table, col in [("pqr_documents", "file_path"), ("project_documents", "file_path")]:
         try:
             cur = conn.execute(f"SELECT {col} FROM {table} WHERE {col} IS NOT NULL AND COALESCE(is_deleted, 0) = 0")

@@ -3,6 +3,7 @@ Audit Check: Welding Process
 API 1104 5.4.2.1.a / ASME QW-401
 """
 
+from typing import Dict, Any, List
 from ..base import AuditContext, CheckResult, pass_check, fail_check
 
 
@@ -10,7 +11,7 @@ def check_welding_process(ctx: AuditContext) -> CheckResult:
     """Check welding process compatibility."""
     checks = []
     violations = []
-    qualified_ranges = {}
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_process = ctx.pqr_str("welding_process").upper()
     wps_process = ctx.wps_str("welding_process").upper()

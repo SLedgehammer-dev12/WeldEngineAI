@@ -182,7 +182,7 @@ def evaluate_ndt_batch(defects: List[Dict[str, Any]], thickness_mm: float = 8.18
         if not isinstance(d, dict):
             continue
         r = evaluate_ndt(
-            defect_type=d.get("defect_type") or d.get("type"),
+            defect_type=str(d.get("defect_type") or d.get("type") or ""),
             length_mm=_num(d.get("length_mm"), 0.0),
             depth_mm=_num(d.get("depth_mm"), 0.0),
             thickness_mm=thickness_mm, method=method, standard=standard,

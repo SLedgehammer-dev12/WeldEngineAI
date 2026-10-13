@@ -156,6 +156,23 @@ def check_wall_thickness(ctx: AuditContext) -> CheckResult:
                         f"Hesaplanan {_hv} HV10, sour servis 250 HV10 sınırını aşıyor. "
                         "Ekşi servis uygulamalarında governing standarda göre değerlendirme zorunludur."
                     ))
+    elif ctx.is_iso:
+        from backend.engines.iso15614_engine import get_iso15614_thickness_range
+        iso_level = 1 if ("Level 1" in ctx.standard or "Seviye 1" in ctx.standard) else 2
+        iso_range = get_iso15614_thickness_range(pqr_t, level=iso_level, is_multi_pass=True, impact_tested=ctx.impact_required)
+        t_min = iso_range["min_mm"]
+        t_max = iso_range["max_mm"]
+        qualified_ranges["wall_thickness"] = iso_range["display"]
+        if not (t_min <= wps_t <= t_max):
+            msg = (
+                f"EN ISO 15614-1 Kalınlık İhlali: WPS kalınlığı ({wps_t} mm) "
+                f"nitelendirilen [{t_min} - {t_max} mm] aralığı dışındadır. "
+                f"Kural: {iso_range['rule_basis']}"
+            )
+            violations.append(msg)
+            checks.append(fail_check("EN ISO 15614-1 Et Kalınlığı", "Tablo 5/6", msg))
+        else:
+            checks.append(pass_check("EN ISO 15614-1 Et Kalınlığı", "Tablo 5/6", f"WPS kalınlığı ({wps_t} mm) uygundur ({iso_range['display']})."))
     else:
         pqr_proc = ctx.pqr_get("welding_process", "SMAW")
         side_sub = bool(ctx.pqr_get("side_bend_substitution", False))

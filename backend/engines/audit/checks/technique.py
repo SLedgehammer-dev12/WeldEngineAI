@@ -3,6 +3,7 @@ Audit Check: Technique - Stringer vs Weave
 ASME QW-410.1
 """
 
+from typing import Dict, Any, List
 from ..base import AuditContext, CheckResult, pass_check, fail_check
 
 
@@ -10,7 +11,7 @@ def check_technique(ctx: AuditContext) -> CheckResult:
     """Check technique (stringer vs weave) compatibility."""
     checks = []
     violations = []
-    qualified_ranges = {}
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_tech = ctx.pqr_get("technique") or ctx.pqr_get("bead_type")
     wps_tech = ctx.wps_get("technique") or ctx.wps_get("bead_type")

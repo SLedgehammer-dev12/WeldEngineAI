@@ -26,6 +26,16 @@ def _as_str(value, default: str = "") -> str:
     return str(value).strip()
 
 
+def _as_int(value: Any, default: Optional[int] = None) -> Optional[int]:
+    """JSON null/string/sayısal olmayan değerleri güvenli biçimde int'e çevirir."""
+    if value is None:
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 # ==============================================================================
 # ASME Section IX Table QW-461.9: Procedure Qualification Position Matrix
 # (Groove Welds in Plate and Pipe)
@@ -154,7 +164,8 @@ class AuditContext:
         self.wps = wps_data
         self.standard = pqr_data.get("standard", "API 1104")
         self.is_api = self.standard.startswith("API")
-        self.is_asme = not self.is_api
+        self.is_iso = bool("ISO" in self.standard or "15614" in self.standard)
+        self.is_asme = not self.is_api and not self.is_iso
         self.category = pqr_data.get("category", "Category I")
         self.impact_required = bool(
             wps_data.get("impact_required") 
@@ -250,14 +261,15 @@ def get_ano_from_catalog(classification: Optional[str]) -> Optional[int]:
     cls_clean = classification.strip().upper()
     # 1. Exact match
     for f in FILLER_METALS:
-        if f.get("classification", "").upper() == cls_clean:
-            return f.get("a_no")
+        f_cls = str(f.get("classification") or "").upper()
+        if f_cls == cls_clean:
+            return _as_int(f.get("a_no"))
     # 2. Targeted suffix-stripped match (e.g., E7018-1 -> E7018)
     base_input = _strip_aws_filler_suffix(cls_clean)
     for f in FILLER_METALS:
-        base_cat = _strip_aws_filler_suffix(f.get("classification", "").upper())
+        base_cat = _strip_aws_filler_suffix(str(f.get("classification") or "").upper())
         if base_input and base_input == base_cat:
-            return f.get("a_no")
+            return _as_int(f.get("a_no"))
     return None
 
 
@@ -267,12 +279,13 @@ def get_fno_from_catalog(classification: Optional[str]) -> Optional[int]:
     cls_clean = classification.strip().upper()
     # 1. Exact match
     for f in FILLER_METALS:
-        if f.get("classification", "").upper() == cls_clean:
-            return f.get("f_no")
+        f_cls = str(f.get("classification") or "").upper()
+        if f_cls == cls_clean:
+            return _as_int(f.get("f_no"))
     # 2. Targeted suffix-stripped match (e.g., E7018-1 -> E7018)
     base_input = _strip_aws_filler_suffix(cls_clean)
     for f in FILLER_METALS:
-        base_cat = _strip_aws_filler_suffix(f.get("classification", "").upper())
+        base_cat = _strip_aws_filler_suffix(str(f.get("classification") or "").upper())
         if base_input and base_input == base_cat:
-            return f.get("f_no")
+            return _as_int(f.get("f_no"))
     return None

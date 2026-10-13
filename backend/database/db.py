@@ -257,12 +257,17 @@ def get_strategies_filtered(standard: Optional[str] = None, process: Optional[st
     if standard:
         std_low = standard.lower()
         if std_low.startswith("api"):
-            result = [s for s in result if (s.get("standard_scope") or "").startswith("API")]
+            result = [s for s in result if str(s.get("standard_scope") or "").startswith("API")]
         elif "asme" in std_low:
-            result = [s for s in result if (s.get("standard_scope") or "").startswith("ASME")]
+            result = [s for s in result if str(s.get("standard_scope") or "").startswith("ASME")]
     if process:
         p_up = process.upper()
-        result = [s for s in result if p_up in (s.get("compatible_processes") or [])]
+        filtered = []
+        for s in result:
+            procs = s.get("compatible_processes")
+            if isinstance(procs, list) and p_up in [str(x).upper() for x in procs]:
+                filtered.append(s)
+        result = filtered
     return result
 
 def get_materials_catalog() -> Dict[str, Any]:
@@ -281,8 +286,8 @@ def get_materials_catalog() -> Dict[str, Any]:
             enriched.append(d)
         return enriched
 
-    api_strats = [s for s in CONSUMABLE_STRATEGIES if (s.get("standard_scope") or "").startswith("API")]
-    asme_strats = [s for s in CONSUMABLE_STRATEGIES if (s.get("standard_scope") or "").startswith("ASME")]
+    api_strats = [s for s in CONSUMABLE_STRATEGIES if str(s.get("standard_scope") or "").startswith("API")]
+    asme_strats = [s for s in CONSUMABLE_STRATEGIES if str(s.get("standard_scope") or "").startswith("ASME")]
     return {
         "pipes": PIPE_DIMENSIONS,
         "api5l": _enrich(API5L_MATERIALS),

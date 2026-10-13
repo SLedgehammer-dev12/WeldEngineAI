@@ -335,7 +335,9 @@ def get_api1104_test_specimens(
         ctod = 6  # 3 Weld Metal + 3 HAZ per Clause A.3.2.3
         notes.append(
             "API 1104 Annex A (Clause A.3.2): ECA prosedür kalifikasyonu için Section 5/12 mekanik testlerine ilave olarak "
-            "6 adet Kırılma Mekaniği (CTOD) numunesi (3 Kaynak Metali + 3 ITAB) ve 6 adet Charpy V-Notch darbe testi (3 Kaynak Metali + 3 ITAB) zorunludur."
+            "6 adet Kırılma Mekaniği (CTOD) numunesi (3 Kaynak Metali + 3 ITAB) ve 6 adet Charpy V-Notch darbe testi (3 Kaynak Metali + 3 ITAB) zorunludur. "
+            "Numune Yerleşim Kuralı: Boru çevresel kaynağında pozisyonel ısı girdisi ve soğuma hızı farklılıklarını (düz/üst, dikey/yan, tavan/dip) temsil etmek üzere "
+            "CTOD numuneleri 3 ana kadrana (saat 01:00/02:00, 04:00/05:00 ve 07:00/08:00) 1 WM + 1 HAZ çifti olarak yerleştirilir."
         )
 
     # Category II Charpy Toughness Impact Sets
@@ -365,9 +367,11 @@ def get_api1104_test_specimens(
             ef_pct = 40
             
         notes.append(
-            f"Category II Çentik Darbe (CVN): 12:00, 3:00 ve 6:00 kadranlarından 3 set Kaynak Metali (9 adet) ve "
-            f"3 set HAZ (9 adet) olmak üzere toplam 18 adet Charpy V-Notch numunesi planlanmıştır "
-            f"(Endüstriyel İyi Uygulama & Tipik Şirket Şartı: CSA Z662 §7.2.5, DNV-ST-F101 Tablo B-1, ASTM A370 Tablo 9. "
+            f"Category II Çentik Darbe (CVN) - Numune Sayısı ve Yerleşim Kuralı: Çevresel boru kaynağında kaynak pozisyonu "
+            f"(12:00 Düz/Tepe, 03:00 Dikey/Yan, 06:00 Tavan/Dip) ısı girdisi ve katılaşma mikroyapısını doğrudan değiştirdiğinden, "
+            f"bu 3 kritik pozisyonun her birinden 1 set Kaynak Metali (3 adet) ve 1 set HAZ (3 adet) olmak üzere toplam "
+            f"6 set (18 adet) Charpy V-Notch numunesi planlanmıştır "
+            f"(Normatif Dayanak: CSA Z662 §7.2.5, DNV-ST-F101 Tablo B-1, ASTM A370 Tablo 9. "
             f"API 1104 §5.4.1 tokluk testini şart koşar ancak absorbe enerji ve adetleri normatif vermez; şirket şartnamesi / proje spesifikasyonu ile teyit edilmelidir). "
             f"Boru et kalınlığına ({t:.2f} mm) göre belirlenen numune tipi: {ss_name} (Enerji çarpanı: %{ef_pct})."
         )
@@ -438,7 +442,7 @@ def get_api1104_test_specimens(
     else:
         if tensile > 0 and requires_small_dia_tensile and od_mm <= 114.3:
             _fn("tensile", "T3-a", "Table 3", "a",
-                "Table 3 Dipnot (a): Nominal SMYS değeri X42'den (42.5 ksi) büyük malzemelerde minimum bir çekme testi zorunludur.")
+                "Table 3 Dipnot (a): Nominal SMYS değeri X42'den (42.1 ksi) büyük malzemelerde minimum bir çekme testi zorunludur.")
         if nick_break > 0 and not rt_ut_substitution:
             _fn("nick_break", "T3-b", "Table 3", "b",
                 "Table 3 Dipnot (b): Section 9 kabul kriterlerini sağlayan RT veya UT ile nick-break testleri ikame edilebilir.")
@@ -712,65 +716,6 @@ def _build_api1104_specimen_meta(sp_type: str, wall_thickness_mm: float, is_thic
             "acceptance_criteria": "Kaynak yüzü dış bükey olacak şekilde 180° bükme; 3.2 mm üzeri çatlak kabul edilmez.",
             "extraction_location": f"Saat {clock} ({angle_deg}°) çevresel kadran kesiti"
         }
-    elif "charpy" in s_low or "cvn" in s_low or "darbe" in s_low:
-        is_haz = "haz" in s_low or "itab" in s_low
-        is_wm = "wm" in s_low or "kaynak" in s_low
-        if is_haz:
-            zone_str = "Isıdan Etkilenen Bölge (HAZ / Erime Hattı FL)"
-        elif is_wm:
-            zone_str = "Kaynak Metali Ekseni (Weld Centerline WM)"
-        else:
-            zone_str = "Kaynak Metali ve HAZ"
-
-        # ASTM A370 Table 9 Sub-size sizing
-        if t >= 12.0:
-            subsize_name = "Full-size (Tam Boy)"
-            w_dim = 10.0
-            th_dim = 10.0
-            energy_factor_pct = 100
-        elif t >= 9.5:
-            subsize_name = "3/4 Alt Boy (Sub-size)"
-            w_dim = 10.0
-            th_dim = 7.5
-            energy_factor_pct = 83
-        elif t >= 6.5:
-            subsize_name = "1/2 Alt Boy (Sub-size)"
-            w_dim = 10.0
-            th_dim = 5.0
-            energy_factor_pct = 67
-        elif t >= 5.0:
-            subsize_name = "1/3 Alt Boy (Sub-size)"
-            w_dim = 10.0
-            th_dim = 3.3
-            energy_factor_pct = 50
-        else:
-            subsize_name = "Sub-size Kısıtlı (t < 5.0 mm)"
-            w_dim = 10.0
-            th_dim = t
-            energy_factor_pct = 40
-
-        dim_display = f"55 × {w_dim:.1f} × {th_dim:.1f} mm ({subsize_name})"
-        std_ref = "CSA Z662 §7.2.5, DNV-ST-F101 Tablo B-1, ASTM A370 (API 1104 §5.4.1 Tipik Şirket Şartı Tavsiyesi)"
-        
-        return {
-            "shape_type": "charpy_cvn",
-            "standard_ref": std_ref,
-            "dimensions": {
-                "length_mm": 55.0,
-                "width_mm": w_dim,
-                "thickness_mm": th_dim,
-                "reduced_width_mm": w_dim,
-                "notch_depth_mm": 2.0,
-                "notch_angle_deg": 45.0,
-                "corner_radius_mm": 0.25,
-                "display_str": dim_display,
-                "subsize_name": subsize_name,
-                "energy_factor_pct": energy_factor_pct
-            },
-            "test_purpose": f"Çentik Darbe (Charpy V-Notch) Testi - {zone_str} düşük sıcaklık tokluk enerjisi.",
-            "acceptance_criteria": f"Tipik şirket şartı: min. {int(round(27 * energy_factor_pct / 100))} J (%{energy_factor_pct} sub-size çarpanlı, tam boy eşdeğeri min. 27 J). (ÖNEMLİ: API 1104 §5.4.1 normatif adet ve J değeri vermez; şirket şartnamesi ve proje spesifikasyonu ile teyit edilmelidir).",
-            "extraction_location": f"Saat {clock} ({angle_deg}°) kadranı - {zone_str}"
-        }
     elif "macro" in s_low or "hardness" in s_low or "sertlik" in s_low or "hv10" in s_low:
         return {
             "shape_type": "macro_hardness",
@@ -795,6 +740,20 @@ def _build_api1104_specimen_meta(sp_type: str, wall_thickness_mm: float, is_thic
             "extraction_location": f"Saat {clock} ({angle_deg}°)"
         }
 
+
+def _format_clock_pos(angle_deg: float) -> str:
+    """Açıyı (0-360) saat pozisyonuna ("HH:MM") çevirir (12 saatlik kadran). Dakika 60 yuvarlamasını önler."""
+    norm_angle = float(angle_deg) % 360.0
+    hour = int(norm_angle // 30)
+    minute = int(round(((norm_angle % 30) / 30.0) * 60))
+    if minute >= 60:
+        minute -= 60
+        hour = (hour + 1) % 12
+    if hour == 0:
+        hour = 12
+    return f"{hour:02d}:{minute:02d}"
+
+
 def generate_api1104_specimen_locations(
     od_mm: float, 
     is_thick: bool, 
@@ -815,38 +774,35 @@ def generate_api1104_specimen_locations(
     Annex A (Clause A.3.2 ECA CTOD & CVN), Annex B (In-Service Welding), and
     Section 10 (Repair of Weld Defects - Table 11).
     """
-    raw_locations = []
+    raw_locations: List[Dict[str, Any]] = []
 
     if is_repair:
         rk = (repair_type or "full_thickness").lower()
         tbl = API1104_REPAIR_TABLE.get(rk, API1104_REPAIR_TABLE["full_thickness"])
         req = tbl["thick"] if is_thick else tbl["thin"]
-        ordered = []
+        repair_ordered: List[tuple[str, str]] = []
         if req["tensile"] > 0:
-            ordered.append(("Repair Tensile", "#10b981"))
+            repair_ordered.append(("Repair Tensile", "#10b981"))
         for _ in range(req["root_bend"]):
-            ordered.append(("Repair Root Bend", "#3b82f6"))
+            repair_ordered.append(("Repair Root Bend", "#3b82f6"))
         for _ in range(req["face_bend"]):
-            ordered.append(("Repair Face Bend", "#6366f1"))
+            repair_ordered.append(("Repair Face Bend", "#6366f1"))
         for _ in range(req["side_bend"]):
-            ordered.append(("Repair Side Bend", "#3b82f6"))
-        total = len(ordered)
-        for idx, (label, col) in enumerate(ordered):
+            repair_ordered.append(("Repair Side Bend", "#3b82f6"))
+        total = len(repair_ordered)
+        for idx, (label, col) in enumerate(repair_ordered):
             angle = round(idx * 360.0 / total, 1) if total else 0.0
-            hour = int((angle / 30.0) % 12)
-            if hour == 0:
-                hour = 12
-            minute = int(round(((angle % 30) / 30.0) * 60))
+            clock = _format_clock_pos(angle)
             raw_locations.append({
                 "id": f"RP-{idx + 1}",
                 "type": label,
                 "angle_deg": angle,
-                "clock": f"{hour:02d}:{minute:02d}",
+                "clock": clock,
                 "color": col,
                 "weld_seam": "repair_area",
             })
         for loc in raw_locations:
-            meta = _build_api1104_specimen_meta(loc["type"], wall_thickness_mm, is_thick, loc["angle_deg"], loc["clock"], od_mm=od_mm)
+            meta = _build_api1104_specimen_meta(str(loc["type"]), wall_thickness_mm, is_thick, float(loc["angle_deg"]), str(loc["clock"]), od_mm=od_mm)
             loc.update(meta)
         return raw_locations
 
@@ -988,20 +944,17 @@ def generate_api1104_specimen_locations(
 
         # Tipik çevresel dağılım: tensile → nick-break → bend döngüsü
         buckets = [tens_list, nick_list, bend_list]
-        ordered: List[str] = []
+        distrib_ordered: List[str] = []
         while any(buckets):
             for b in buckets:
                 if b:
-                    ordered.append(b.pop(0))
+                    distrib_ordered.append(b.pop(0))
 
-        total = len(ordered)
+        total = len(distrib_ordered)
         raw_locations = []
-        for idx, label in enumerate(ordered):
+        for idx, label in enumerate(distrib_ordered):
             angle = round(idx * 360.0 / total, 1) if total else 0.0
-            hour = int((angle / 30.0) % 12)
-            if hour == 0:
-                hour = 12
-            minute = int(round(((angle % 30) / 30.0) * 60))
+            clock = _format_clock_pos(angle)
             low = label.lower()
             if "full" in low or "tensile" in low:
                 col = "#10b981"
@@ -1017,7 +970,7 @@ def generate_api1104_specimen_locations(
                 "id": f"SP-{idx + 1}",
                 "type": label,
                 "angle_deg": angle,
-                "clock": f"{hour:02d}:{minute:02d}",
+                "clock": clock,
                 "color": col,
             })
 
@@ -1032,17 +985,19 @@ def generate_api1104_specimen_locations(
 
     if is_annex_a:
         # Annex A Clause A.3.2: 6 CTOD (3 WM + 3 HAZ) + 6 CVN (3 WM + 3 HAZ)
-        raw_locations.append({"id": "CTOD-1", "type": "CTOD Set WM (Saat 02:00)", "angle_deg": 60, "clock": "02:00", "color": "#14b8a6"})
-        raw_locations.append({"id": "CTOD-2", "type": "CTOD Set HAZ (Saat 04:00)", "angle_deg": 120, "clock": "04:00", "color": "#0d9488"})
-        raw_locations.append({"id": "CTOD-3", "type": "CTOD Set WM (Saat 08:00)", "angle_deg": 240, "clock": "08:00", "color": "#14b8a6"})
-        raw_locations.append({"id": "CTOD-4", "type": "CTOD Set HAZ (Saat 10:00)", "angle_deg": 300, "clock": "10:00", "color": "#0d9488"})
+        raw_locations.append({"id": "CTOD-1", "type": "CTOD Set WM (Saat 01:00 Tepe / Düz)", "angle_deg": 30, "clock": "01:00", "color": "#14b8a6"})
+        raw_locations.append({"id": "CTOD-2", "type": "CTOD Set HAZ (Saat 02:00 Tepe / Düz)", "angle_deg": 60, "clock": "02:00", "color": "#0d9488"})
+        raw_locations.append({"id": "CTOD-3", "type": "CTOD Set WM (Saat 04:00 Yan / Dikey)", "angle_deg": 120, "clock": "04:00", "color": "#14b8a6"})
+        raw_locations.append({"id": "CTOD-4", "type": "CTOD Set HAZ (Saat 05:00 Yan / Dikey)", "angle_deg": 150, "clock": "05:00", "color": "#0d9488"})
+        raw_locations.append({"id": "CTOD-5", "type": "CTOD Set WM (Saat 07:00 Dip / Tavan)", "angle_deg": 210, "clock": "07:00", "color": "#14b8a6"})
+        raw_locations.append({"id": "CTOD-6", "type": "CTOD Set HAZ (Saat 08:00 Dip / Tavan)", "angle_deg": 240, "clock": "08:00", "color": "#0d9488"})
         if not is_category_2:
             raw_locations.append({"id": "CVN-A1", "type": "Charpy CVN Set WM (Saat 03:00 Yan)", "angle_deg": 90, "clock": "03:00", "color": "#f59e0b"})
             raw_locations.append({"id": "CVN-A2", "type": "Charpy CVN Set HAZ (Saat 09:00 Yan)", "angle_deg": 270, "clock": "09:00", "color": "#d97706"})
 
     # Attach rich standardized dimension metadata to every specimen
     for loc in raw_locations:
-        meta = _build_api1104_specimen_meta(loc["type"], wall_thickness_mm, is_thick, loc["angle_deg"], loc["clock"], od_mm=od_mm)
+        meta = _build_api1104_specimen_meta(str(loc["type"]), wall_thickness_mm, is_thick, float(loc["angle_deg"]), str(loc["clock"]), od_mm=od_mm)
         loc.update(meta)
 
     return raw_locations
@@ -1077,6 +1032,9 @@ def get_api1104_qualified_thickness_range(
     app_norm = application_method.lower() if application_method else "manual"
     route_norm = standard_route.lower() if standard_route else "section_5"
     cat_norm = category.upper() if category else "CATEGORY I"
+
+    t_min: float = 0.0
+    t_max: Optional[float] = None
 
     # Annex A (ECA)
     if route_norm == "annex_a":
@@ -1208,6 +1166,9 @@ def get_api1104_qualified_diameter_range(
     tested_d_mm = _require_positive(tested_d_mm, "Boru dış çapı (tested_d_mm)")
     app_norm = (application_method or "manual").lower()
     route_norm = (standard_route or "section_5").lower()
+
+    d_min: float = 0.0
+    d_max: Optional[float] = None
 
     if route_norm == "annex_a":
         d_min = round(tested_d_mm * 0.75, 1)

@@ -6,25 +6,44 @@ and registered PQR database archiving (proje bazlı tescil + kanıt belgeleri).
 
 from fastapi import APIRouter, Body, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
-from backend.validation import SizeLimitedModel
 from typing import List, Optional, Dict, Any
-import csv
 import io
 import json
 import logging
 import sqlite3
 from datetime import datetime
+
+from backend.validation import SizeLimitedModel
+from backend.engines.pqr import (
+    SpecimenPlanRequest,
+    SavePQRRequest,
+    RegisterPQRRequest,
+    EvaluateTestRequest,
+    compute_fit_check,
+    KERF_MM,
+    MIN_GAP_MM,
+    evaluate_tensile_logic,
+    evaluate_pqr_test_result_logic,
+    collect_test_failures,
+    compute_specimen_plan_logic,
+    PQR_EXPORT_COLUMNS,
+    generate_pqr_xlsx_bytes,
+    generate_pqr_csv_bytes,
+)
 from backend.engines.api1104_engine import (
-    get_api1104_test_specimens, 
     get_api1104_qualified_thickness_range, 
     get_api1104_qualified_diameter_range
 )
-from backend.engines.asme_engine import (
-    get_asme_test_specimens_and_range,
-    generate_asme_specimen_locations
+from backend.engines.asme_engine import get_asme_test_specimens_and_range
+from backend.engines.iso15614_engine import (
+    get_iso15614_test_specimens_and_range,
+    evaluate_iso15608_group
 )
-from backend.engines.pdf_engine import generate_asme_qw483_pqr_pdf, generate_api1104_pqr_pdf
+from backend.engines.pdf_engine import (
+    generate_asme_qw483_pqr_pdf,
+    generate_api1104_pqr_pdf,
+    generate_pqr_pdf
+)
 from backend.database.db import get_db_connection, raise_db_http_error
 from backend.database.numbering import next_document_number
 from backend.database.seed_data import API5L_MATERIALS, ASME_MATERIALS
@@ -44,162 +63,16 @@ from backend.storage import (
     save_bytes,
 )
 from backend.routes.pwps import SavePWPSRequest, _build_layer_settings
-import math
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/pqr", tags=["PQR"])
 
-KERF_MM = 4.0
-MIN_GAP_MM = 5.0
+# Backward-compatibility alias for internal callers / test suites
+_collect_test_failures = collect_test_failures
 
 
-def compute_fit_check(layout_coordinates, pipe_od_mm, product_form="pipe"):
-    """Numunelerin alınma yerine sığıp sığmadığı geometrik ön kontrolü.
-
-    Boru: çevre uzunluğu C=pi*OD ile numune genişlikleri toplamı
-    (genişlik + kesme payı + min aralık) karşılaştırılır. En küçük açısal
-    aralık da çakışma rozeti için raporlanır. Plaka: kupon boyu varsayımı
-    (600 mm) ile numune boyları toplamı kontrol edilir. Standart adedi
-    değiştirmez, sadece kesim fizibilite uyarısı üretir.
-    """
-    try:
-        coords = list(layout_coordinates or [])
-        if not coords:
-            return {"status": "UNKNOWN", "message": "Yerleşim koordinatı yok."}
-        if (product_form or "pipe") == "plate":
-            need = sum(float((c.get("dimensions") or {}).get("width_mm") or (c.get("dimensions") or {}).get("reduced_width_mm") or 25.4) + KERF_MM for c in coords if "discard" not in str(c.get("shape_type", "")).lower())
-            avail = 600.0
-            ok = need <= avail
-            return {
-                "status": "PASS" if ok else "FAIL",
-                "available_mm": round(avail, 1),
-                "required_mm": round(need, 1),
-                "message": "Plaka kupon boyu yeterli." if ok else f"Plaka kupon boyu yetersiz: gerekli ~{need:.0f} mm > mevcut ~{avail:.0f} mm.",
-            }
-        od = float(pipe_od_mm or 0)
-        if od <= 0:
-            return {"status": "UNKNOWN", "message": "OD bilinmiyor."}
-        circ = math.pi * od
-        widths = []
-        for c in coords:
-            d = c.get("dimensions") or {}
-            w = float(d.get("width_mm") or d.get("reduced_width_mm") or 25.4)
-            widths.append(w)
-        need = sum(w + KERF_MM + MIN_GAP_MM for w in widths)
-        angs = sorted([float(c.get("angle_deg", 0) or 0) % 360 for c in coords])
-        min_gap_deg = 360.0
-        for i in range(len(angs)):
-            gap = (angs[(i + 1) % len(angs)] - angs[i]) % 360
-            if gap < 1e-9:
-                gap = 0.0
-            min_gap_deg = min(min_gap_deg, gap)
-        min_arc = circ * min_gap_deg / 360.0 if angs else circ
-        max_w = max(widths) if widths else 0
-        ok = need <= circ and min_arc >= (max_w + KERF_MM)
-        if ok:
-            return {
-                "status": "PASS",
-                "available_mm": round(circ, 1),
-                "required_mm": round(need, 1),
-                "min_arc_mm": round(min_arc, 1),
-                "message": f"Çevre yeterli (C={circ:.0f} mm, gerekli ~{need:.0f} mm).",
-            }
-        detail = f"C={circ:.0f} mm, gerekli ~{need:.0f} mm; en dar yay {min_arc:.0f} mm."
-        if od < 60.3:
-            detail += " OD < 60.3 mm ise 2 adet deneme kaynağı gerekir (Table 3)."
-        return {
-            "status": "FAIL",
-            "available_mm": round(circ, 1),
-            "required_mm": round(need, 1),
-            "min_arc_mm": round(min_arc, 1),
-            "message": f"Kadran çakışma riski: {detail}",
-        }
-    except (ValueError, TypeError) as e:
-        return {"status": "UNKNOWN", "message": f"Hesaplanamadı: {e}"}
-
-class SpecimenPlanRequest(SizeLimitedModel):
-    standard: str = "API 1104"
-    manufacturing_type: str = "Girth Weld"
-    application_method: str = "manual"
-    standard_route: str = "section_5"
-    category: str = "Category I"
-    pipe_od_mm: float = 219.1
-    wall_thickness_mm: float = 8.18
-    base_metal_1: str = "X52"
-    rt_ut_substitution: bool = False
-    side_bend_substitution: Optional[bool] = False
-    product_form: Optional[str] = "pipe"
-    hot_tap_fitting: Optional[str] = "split_tee"
-    hot_tap_view: Optional[str] = None
-    fitting_thickness_mm: Optional[float] = 9.5
-    welding_process: Optional[str] = "SMAW"
-    repair_type: Optional[str] = "full_thickness"  # Section 10: full_thickness|internal_partial|external_partial|cover_pass|back_weld
-
-class SavePQRRequest(SizeLimitedModel):
-    pqr_number: str
-    pwps_id: Optional[int] = None
-    project_id: Optional[int] = None
-    standard: str
-    manufacturing_type: str
-    hot_tap_fitting: Optional[str] = "split_tee"
-    fitting_thickness_mm: Optional[float] = 9.5
-    application_method: str
-    standard_route: Optional[str] = "section_5"
-    category: str
-    pipe_od_mm: float
-    wall_thickness_mm: float
-    base_metal_1: str
-    base_metal_2: Optional[str] = None
-    welding_process: str
-    position: str
-    progression: str
-    filler_metal_class: str
-    filler_group: Optional[int] = 3
-    heat_input_min: Optional[float] = 0.9
-    heat_input_max: Optional[float] = 1.3
-    max_interpass_c: Optional[float] = 180.0
-    min_preheat_c: Optional[float] = 20.0
-    pwht_applied: bool = False
-    pwht_notes: Optional[str] = None
-    backgouged_root: bool = False
-    backing_used: bool = False
-    joint_type: Optional[str] = "Single-V"
-    test_results: Dict[str, Any]
-    certified_by: Optional[str] = "IWE Kaynak Mühendisi"
-    certified_date: Optional[str] = "2026-09-13"
-
-
-class RegisterPQRRequest(SizeLimitedModel):
-    """pWPS + PQR atomik tescili. Testler başarısızsa gerekçeli override zorunludur."""
-    project_id: Optional[int] = None
-    pwps: SavePWPSRequest
-    pqr: SavePQRRequest
-    override_reason: Optional[str] = None
-
-
-def _collect_test_failures(test_results: Any) -> List[str]:
-    """Test sonuç ağacında FAIL durumlu kayıtları toplar (iç içe dict/list destekli)."""
-    failures: List[str] = []
-
-    def walk(node: Any, path: str = "") -> None:
-        if isinstance(node, dict):
-            status = str(node.get("status", "")).upper()
-            if status == "FAIL":
-                note = node.get("evaluation_note") or node.get("note") or "Kabul sınırı aşıldı"
-                failures.append(f"{path or node.get('test_type', 'test')}: {note}")
-            for k, v in node.items():
-                if isinstance(v, (dict, list)):
-                    walk(v, f"{path}.{k}" if path else str(k))
-        elif isinstance(node, list):
-            for i, v in enumerate(node):
-                walk(v, f"{path}[{i}]")
-
-    walk(test_results)
-    return failures
-
-
-def _get_pqr_row_or_404(conn, pqr_id: int) -> Dict[str, Any]:
+def _get_pqr_row_or_404(conn: sqlite3.Connection, pqr_id: int) -> Dict[str, Any]:
     row = conn.execute("SELECT * FROM pqr_records WHERE id = ?", (pqr_id,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="PQR kaydı bulunamadı.")
@@ -207,13 +80,7 @@ def _get_pqr_row_or_404(conn, pqr_id: int) -> Dict[str, Any]:
 
 
 def _parse_pqr_json_columns(d: Dict[str, Any]) -> Dict[str, Any]:
-    """Parse TEXT JSON columns into dicts and derive filler class/group.
-
-    DB stores qualified_range_data / filler_metal_data / test_results_data as
-    JSON text. Downstream consumers (PDF generators, API responses) expect
-    dicts; leaving them as strings also breaks PDF filler-group resolution
-    because the PDF engine XML-escapes the payload before json.loads().
-    """
+    """Parse TEXT JSON columns into dicts and derive filler class/group."""
     for json_col in ("qualified_range_data", "filler_metal_data", "test_results_data"):
         if isinstance(d.get(json_col), str) and d[json_col]:
             try:
@@ -227,7 +94,7 @@ def _parse_pqr_json_columns(d: Dict[str, Any]) -> Dict[str, Any]:
     return d
 
 
-def _upsert_pwps_record(cursor, req: SavePWPSRequest, project_id: Optional[int]) -> Optional[int]:
+def _upsert_pwps_record(cursor: sqlite3.Cursor, req: SavePWPSRequest, project_id: Optional[int]) -> Optional[int]:
     cursor.execute("""
     INSERT INTO pwps_records (
         doc_number, standard, manufacturing_type, application_method, category,
@@ -271,321 +138,54 @@ def _upsert_pwps_record(cursor, req: SavePWPSRequest, project_id: Optional[int])
     row = cursor.execute("SELECT id FROM pwps_records WHERE doc_number = ?", (req.doc_number,)).fetchone()
     return int(row[0]) if row else None
 
+
 @router.post("/specimen-plan")
 def get_specimen_plan(req: SpecimenPlanRequest):
     """
     Computes required destructive test specimens and 3D clock quadrant coordinates.
     """
-    smys_val = 42.0
-    for mat in API5L_MATERIALS:
-        if mat["grade"] == req.base_metal_1:
-            smys_val = mat["smys_ksi"]
-            break
+    try:
+        return compute_specimen_plan_logic(req)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
-    if req.product_form == "plate":
-        if req.standard.startswith("API"):
-            raise HTTPException(
-                status_code=400,
-                detail="API 1104 standardı plaka kaynağını kapsamaz (yalnızca boru ve boru bağlantıları). Lütfen standardı ASME Section IX olarak seçiniz."
-            )
-        req_impact = (req.category in ["Category II", "Toughness Required"])
-        plan = get_asme_test_specimens_and_range(
-            coupon_thickness_t_mm=req.wall_thickness_mm,
-            impact_testing_required=req_impact,
-            product_form="plate",
-            side_bend_substitution=bool(req.side_bend_substitution),
-            welding_process=req.welding_process or "SMAW"
-        )
-        plan["product_form"] = "plate"
-        plan["layout_coordinates"] = generate_asme_specimen_locations(
-            coupon_thickness_T_mm=req.wall_thickness_mm,
-            pipe_od_mm=req.pipe_od_mm,
-            product_form="plate",
-            impact_testing_required=req_impact,
-            side_bend_substitution=bool(req.side_bend_substitution)
-        )
-        t_min = plan["qualified_thickness_range"]["min_base_metal_mm"]
-        t_max = plan["qualified_thickness_range"]["max_base_metal_mm"]
-        t_range = {
-            "min_mm": t_min,
-            "max_mm": t_max,
-            "display_range": plan["qualified_thickness_range"]["display"],
-            "rule_basis": plan["rule_basis"]
-        }
-        d_range = {
-            "min_mm": None,
-            "max_mm": None,
-            "display_range": "Uygulanmaz (Plaka)",
-            "rule_basis": "Plaka kaynağı için çap sınırlaması yoktur."
-        }
-        plan["qualified_ranges"] = {
-            "thickness": t_range,
-            "diameter": d_range
-        }
-        plan["fit_check"] = compute_fit_check(plan.get("layout_coordinates"), req.pipe_od_mm, "plate")
-        return plan
-    if req.standard.startswith("API"):
-        is_annex_b = (req.category == "Annex B" or req.standard_route == "annex_b" or req.manufacturing_type == "hot_tap")
-        plan = get_api1104_test_specimens(
-            od_mm=req.pipe_od_mm,
-            wall_thickness_mm=req.wall_thickness_mm,
-            smys_ksi=smys_val,
-            application_method=req.application_method,
-            rt_ut_substitution=req.rt_ut_substitution,
-            is_category_2=(req.category == "Category II"),
-        is_annex_b=is_annex_b,
-        standard_route=req.standard_route,
-        hot_tap_fitting=req.hot_tap_fitting or "split_tee",
-        manufacturing_type=req.manufacturing_type,
-        hot_tap_view=(req.hot_tap_view or "").lower() or None,
-        is_repair=(req.manufacturing_type == "repair_weld" or req.standard_route == "section_10"),
-        repair_type=req.repair_type or "full_thickness"
-    )
-        t_range = get_api1104_qualified_thickness_range(
-            tested_t_mm=req.wall_thickness_mm, 
-            category=req.category,
-            application_method=req.application_method,
-            standard_route=req.standard_route
-        )
-        d_range = get_api1104_qualified_diameter_range(
-            tested_d_mm=req.pipe_od_mm,
-            application_method=req.application_method,
-            standard_route=req.standard_route
-        )
-        plan["qualified_ranges"] = {
-            "thickness": t_range,
-            "diameter": d_range
-        }
-    else:
-        req_impact = (req.category in ["Category II", "Toughness Required"])
-        plan = get_asme_test_specimens_and_range(
-            coupon_thickness_t_mm=req.wall_thickness_mm,
-            impact_testing_required=req_impact,
-            product_form="pipe",
-            pipe_od_mm=req.pipe_od_mm,
-            side_bend_substitution=bool(req.side_bend_substitution),
-            welding_process=req.welding_process or "SMAW"
-        )
-        product_form = getattr(req, "product_form", "pipe") or "pipe"
-        plan["product_form"] = product_form
-        plan["layout_coordinates"] = generate_asme_specimen_locations(
-            coupon_thickness_T_mm=req.wall_thickness_mm,
-            pipe_od_mm=req.pipe_od_mm,
-            product_form=product_form,
-            impact_testing_required=req_impact,
-            side_bend_substitution=bool(req.side_bend_substitution)
-        )
-        t_range = {
-            "min_mm": plan["qualified_thickness_range"]["min_base_metal_mm"],
-            "max_mm": plan["qualified_thickness_range"]["max_base_metal_mm"],
-            "display_range": plan["qualified_thickness_range"]["display"],
-            "rule_basis": plan["rule_basis"]
-        }
-        d_range = {
-            "min_mm": None,
-            "max_mm": None,
-            "display_range": "Tüm Çaplar (QW-211/Table QW-451.1)",
-            "rule_basis": "ASME Sec IX: Prosedür kalifikasyonunda boru çapı değişken değildir (Tüm çaplar kapsanır)."
-        }
-        plan["qualified_ranges"] = {
-            "thickness": t_range,
-            "diameter": d_range
-        }
-    plan["fit_check"] = compute_fit_check(
-        plan.get("layout_coordinates"),
-        req.pipe_od_mm,
-        getattr(req, "product_form", "pipe") or "pipe",
-    )
-    return plan
 
 @router.post("/evaluate-tensile")
 def evaluate_tensile(
     smts_mpa: float,
     observed_strength_mpa: float,
-    break_location: str  # 'Weld Metal' or 'Base Metal'
+    break_location: str
 ):
     """
     API 1104 Section 5.6.2.3 Acceptance Criteria for Tensile Strength.
     """
-    loc_clean = (break_location or "").lower().replace("_", " ").strip()
-    is_base_metal = "base" in loc_clean
+    return evaluate_tensile_logic(smts_mpa, observed_strength_mpa, break_location)
 
-    if is_base_metal:
-        threshold = smts_mpa * 0.95
-        is_pass = observed_strength_mpa >= threshold
-        note = (
-            f"Kabul: Ana malzemede koptu ve mukavemet ({observed_strength_mpa} MPa) "
-            f"minimum sınır olan %95 SMTS ({threshold:.1f} MPa) üzerindedir."
-            if is_pass else
-            f"RED: Ana malzemede koptu ancak mukavemet ({observed_strength_mpa} MPa) "
-            f"%95 SMTS ({threshold:.1f} MPa) değerinin altındadır!"
-        )
-    else:
-        threshold = smts_mpa
-        is_pass = observed_strength_mpa >= threshold
-        note = (
-            f"Kabul: Kaynak dikişinde koptu ve mukavemet ({observed_strength_mpa} MPa) "
-            f"SMTS ({threshold} MPa) üzerindedir."
-            if is_pass else
-            f"RED: Kaynak dikişinde koptu ve mukavemet ({observed_strength_mpa} MPa) "
-            f"SMTS ({threshold} MPa) altında kaldı. Yeniden kaynak ve test gerekir!"
-        )
-
-    return {
-        "is_pass": is_pass,
-        "smts_mpa": smts_mpa,
-        "observed_strength_mpa": observed_strength_mpa,
-        "threshold_mpa": round(threshold, 1),
-        "break_location": "Base Metal" if is_base_metal else "Weld Metal",
-        "note": note
-    }
-
-class EvaluateTestRequest(SizeLimitedModel):
-    test_type: str
-    measured_val: Optional[float] = None
-    value: Optional[float] = None
-    flaw_size_mm: Optional[float] = None
-    base_metal: Optional[str] = "X52"
-    break_location: Optional[str] = "weld"
-    specimen_thickness_mm: Optional[float] = None
-    smys_min: Optional[float] = None
-    standard: Optional[str] = "API 1104"
 
 @router.post("/evaluate-test")
 def evaluate_test(req: EvaluateTestRequest):
     """
-    Evaluates a single PQR destructive test against API 1104 / ASME limits.
-    Covers Tensile (§5.6.2), Nick-Break (§5.6.3), Guided-Bend (§5.6.4), Charpy, and Hardness tests.
+    Evaluates a single PQR destructive test against API 1104 / ASME Section IX limits.
+    Covers Tensile (§5.6.2), Nick-Break (§5.6.3), Guided-Bend (§5.6.4), Charpy CVN, and Hardness tests.
     """
-    test_type = req.test_type
-    t_type = (test_type or "").strip().lower()
     measured_val = req.measured_val if req.measured_val is not None else (
         req.value if req.value is not None else (
             req.flaw_size_mm if req.flaw_size_mm is not None else 0.0
         )
     )
-    base_metal = req.base_metal or "X52"
-    break_location = req.break_location or "weld"
-    specimen_thickness_mm = req.specimen_thickness_mm
-
-    smts = req.smys_min if req.smys_min is not None else 455.0  # MPa
-    if req.smys_min is None:
-        for m in API5L_MATERIALS:
-            if m["grade"] == base_metal:
-                smts = m["smts_mpa"]
-                break
-        for m in ASME_MATERIALS:
-            if m.get("spec") == base_metal or m.get("name") == base_metal or base_metal in m.get("spec", ""):
-                smts = m.get("su_mpa", 455.0)
-                break
-
-    loc_clean = (break_location or "").lower().replace("_", " ").strip()
-    is_base_metal = "base" in loc_clean
-
-    if t_type == "tensile":
-        if is_base_metal:
-            threshold = smts * 0.95
-            if measured_val < threshold:
-                status = "FAIL"
-                note = f"Ana metalde kopma: Ölçülen ({measured_val} MPa) < 0.95*SMTS ({threshold:.1f} MPa). API 1104 §5.6.2.3 / ASME QW-153 uyarınca RED."
-            else:
-                status = "PASS"
-                note = f"Ana metalde kopma ve >= 0.95*SMTS ({threshold:.1f} MPa). API 1104 §5.6.2.3 / ASME QW-153(b) uyarınca KABUL."
-        else:
-            threshold = smts
-            if measured_val < smts:
-                status = "FAIL"
-                note = f"Kaynak metalinde kopma: Ölçülen ({measured_val} MPa) < SMTS ({smts:.1f} MPa). API 1104 §5.6.2.3 / ASME QW-153(a) uyarınca RED."
-            else:
-                status = "PASS"
-                note = f"Kaynak metalinde kopma ve >= SMTS ({smts:.1f} MPa). API 1104 §5.6.2.3 / ASME QW-153(a) uyarınca KABUL."
-        return {
-            "test_type": test_type,
-            "status": status,
-            "measured_val": measured_val,
-            "threshold_mpa": round(threshold, 1),
-            "break_location": "Base Metal" if is_base_metal else "Weld Metal",
-            "evaluation_note": note
-        }
-
-    elif t_type in ["bend", "root_bend", "face_bend", "side_bend"]:
-        # API 1104 §5.6.4.3 & ASME Section IX QW-163:
-        # Cracks/open defects must not exceed 3.0 mm (1/8 in.) or t/2 (whichever is smaller per API 1104).
-        limit = 3.0
-        if specimen_thickness_mm and (specimen_thickness_mm / 2.0) < limit:
-            limit = round(specimen_thickness_mm / 2.0, 2)
-        if measured_val > limit:
-            status = "FAIL"
-            note = f"Eğme testi çatlak/açık kusur boyutu ({measured_val} mm) izin verilen maks. {limit} mm (1/8 in.) sınırını aşmıştır! API 1104 §5.6.4.3 / ASME QW-163 uyarınca RED."
-        else:
-            status = "PASS"
-            note = f"Eğme testi çatlak/açık kusur boyutu ({measured_val} mm) <= {limit} mm limitindedir. API 1104 §5.6.4.3 / ASME QW-163 uyarınca KABUL."
-        return {
-            "test_type": test_type,
-            "status": status,
-            "measured_val": measured_val,
-            "threshold": limit,
-            "unit": "mm",
-            "evaluation_note": note
-        }
-
-    elif t_type == "nick_break":
-        # API 1104 §5.6.3.3: Slag inclusions / gas pockets greatest dimension <= 1.6 mm (1/16 in.)
-        limit = 1.6
-        if measured_val > limit:
-            status = "FAIL"
-            note = f"Nick-Break kusur boyutu ({measured_val} mm) izin verilen maks. {limit} mm (1/16 in.) sınırını aşmıştır! API 1104 §5.6.3.3 uyarınca RED."
-        else:
-            status = "PASS"
-            note = f"Nick-Break kusur boyutu ({measured_val} mm) <= {limit} mm. Kırılma yüzeyi temiz ve tam nüfuziyetli. API 1104 §5.6.3.3 uyarınca KABUL."
-        return {
-            "test_type": test_type,
-            "status": status,
-            "measured_val": measured_val,
-            "threshold": limit,
-            "unit": "mm",
-            "evaluation_note": note
-        }
-
-    elif t_type in ["charpy", "impact", "cvn", "charpy_v_notch"]:
-        min_energy = 27.0
-        if measured_val < min_energy:
-            status = "FAIL"
-            note = f"Charpy darbe enerjisi ({measured_val} J) zorunlu minimum {min_energy} J tokluk şartının altındadır! RED."
-        else:
-            status = "PASS"
-            note = f"Charpy darbe enerjisi ({measured_val} J) >= {min_energy} J. Tokluk şartı sağlandı. KABUL."
-        return {
-            "test_type": test_type,
-            "status": status,
-            "measured_val": measured_val,
-            "threshold": min_energy,
-            "unit": "Joule",
-            "evaluation_note": note
-        }
-
-    elif t_type in ["hardness", "macro_hardness"]:
-        max_hv = 350.0
-        if measured_val > max_hv:
-            status = "FAIL"
-            note = f"HV10 mikrosertlik değeri ({measured_val} HV), izin verilen maks. {max_hv} HV sınırını aşmıştır! HICC çatlak riski nedeniyle API 1104 Tablo B.4 uyarınca RED."
-        else:
-            status = "PASS"
-            note = f"HV10 mikrosertlik değeri ({measured_val} HV) <= {max_hv} HV. API 1104 Tablo B.4 sertlik kriteri sağlandı. KABUL."
-        return {
-            "test_type": test_type,
-            "status": status,
-            "measured_val": measured_val,
-            "threshold": max_hv,
-            "unit": "HV10",
-            "evaluation_note": note
-        }
-
-    else:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Desteklenmeyen test türü: '{test_type}'. Desteklenen testler: tensile, bend, root_bend, face_bend, side_bend, nick_break, charpy, hardness."
+    try:
+        return evaluate_pqr_test_result_logic(
+            test_type=req.test_type,
+            measured_val=measured_val,
+            base_metal=req.base_metal or "X52",
+            break_location=req.break_location or "weld",
+            specimen_thickness_mm=req.specimen_thickness_mm,
+            smys_min=req.smys_min,
+            standard=req.standard or "API 1104"
         )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 
 @router.post("/save")
 def save_pqr(req: SavePQRRequest):
@@ -611,6 +211,22 @@ def save_pqr(req: SavePQRRequest):
                 "base_metal": f"Nominal SMYS <= {req.base_metal_1}",
                 "filler_metal": req.filler_metal_class,
                 "position": "Fixed (5G) qualifies Roll (1G); diameter is non-essential in Section 5" if "5G" in req.position else req.position
+            }
+        elif "ISO" in req.standard or "15614" in req.standard:
+            grp = evaluate_iso15608_group(req.base_metal_1)["iso15608_group"]
+            iso_rng = get_iso15614_test_specimens_and_range(
+                coupon_thickness_t_mm=req.wall_thickness_mm,
+                pipe_od_mm=req.pipe_od_mm,
+                level=2,
+                material_group=grp,
+                pwht_applied=req.pwht_applied
+            )
+            range_snapshot = {
+                "thickness": iso_rng["qualified_thickness_range"]["display"],
+                "diameter": iso_rng["qualified_diameter_range"]["display"],
+                "base_metal": f"ISO/TR 15608 Group {grp}",
+                "filler_metal": req.filler_metal_class,
+                "position": "All Positions (PA, PC, PE, PF)" if ("5G" in req.position or "PF" in req.position) else req.position
             }
         else:
             asme_rng = get_asme_test_specimens_and_range(req.wall_thickness_mm)
@@ -658,18 +274,11 @@ def save_pqr(req: SavePQRRequest):
     finally:
         conn.close()
 
-# ---------------------------------------------------------------------------
-# Atomik Tescil: pWPS + PQR (proje bazlı, gerekçeli FAIL override)
-# ---------------------------------------------------------------------------
 
 @router.post("/register")
 def register_pqr(req: RegisterPQRRequest):
     """
     Başarılı PQR testleri onaylandığında pWPS ve PQR'ı tek transaction'da tesciller.
-
-    - Test sonuçlarında FAIL varsa: override_reason zorunludur; kayıt CONDITIONAL olur.
-    - pWPS status='REGISTERED', PQR status='REGISTERED'|'CONDITIONAL' olarak arşive girer.
-    - Test sonuç raporu (belge) yüklemesi bu adımda zorunlu değildir; ayrı uçtan eklenir.
     """
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -693,14 +302,17 @@ def register_pqr(req: RegisterPQRRequest):
         if failures:
             registration_note = "ŞARTLI TESCİL GEREKÇESİ: " + (req.override_reason or "").strip()
 
-        # Numaralandırma: boş numara verilirse proje koduna göre sunucu üretir.
-        # Otomatik numaralar yarış durumunda yeniden üretilir (en fazla 3 deneme);
-        # kullanıcı tarafından açıkça verilen çakışan numara 409 döner.
         pwps_req = req.pwps
         pqr_req = req.pqr
         project_code = project["project_code"] if project else None
         auto_pwps_number = not (pwps_req.doc_number or "").strip()
         auto_pqr_number = not (pqr_req.pqr_number or "").strip()
+
+        # QW-403.9: pWPS'te tek paso > 13 mm ise PQR aralık anlık görüntüsü 1.1T olmalı
+        has_single_pass_over_13mm = any(
+            (float(getattr(p, "layer_thickness_mm", 0.0) or 0.0) > 13.0) 
+            for p in (pwps_req.passes or [])
+        )
 
         pwps_id = None
         pqr_id = None
@@ -730,17 +342,16 @@ def register_pqr(req: RegisterPQRRequest):
                         "diameter": d_rng["display_range"],
                         "base_metal": f"Nominal SMYS <= {pqr_req.base_metal_1}",
                         "filler_metal": pqr_req.filler_metal_class,
-                        "position": "Fixed (5G) qualifies Roll (1G); diameter is non-essential in Section 5" if "5G" in pqr_req.position else pqr_req.position,
+                        "position": (
+                            "Fixed (5G) qualifies Roll (1G); diameter is non-essential in Section 5"
+                            if "5G" in pqr_req.position
+                            else pqr_req.position
+                        ),
                     }
                 else:
-                    # ASME QW-403.9: pWPS'te tek paso > 13 mm ise nitelenen maks. temel metal 1.1T olur.
-                    single_pass_over_13mm = any(
-                        float(getattr(p, "layer_thickness_mm", 0) or 0) > 13.0
-                        for p in (pwps_req.passes or [])
-                    )
                     asme_rng = get_asme_test_specimens_and_range(
-                        pqr_req.wall_thickness_mm,
-                        single_pass_over_13mm=single_pass_over_13mm,
+                        coupon_thickness_t_mm=pqr_req.wall_thickness_mm,
+                        single_pass_over_13mm=has_single_pass_over_13mm
                     )
                     range_snapshot = {
                         "thickness": asme_rng["qualified_thickness_range"]["display"],
@@ -749,7 +360,7 @@ def register_pqr(req: RegisterPQRRequest):
                         "position": "All Positions",
                     }
 
-                status = "CONDITIONAL" if failures else "REGISTERED"
+                status_val = "CONDITIONAL" if failures else "REGISTERED"
 
                 cursor.execute(
                     """
@@ -773,7 +384,7 @@ def register_pqr(req: RegisterPQRRequest):
                         1 if pqr_req.pwht_applied else 0, pqr_req.pwht_notes, json.dumps(pqr_req.test_results),
                         json.dumps(range_snapshot),
                         1 if pqr_req.backgouged_root else 0, 1 if pqr_req.backing_used else 0, pqr_req.joint_type,
-                        pqr_req.certified_by, pqr_req.certified_date, status, registration_note,
+                        pqr_req.certified_by, pqr_req.certified_date, status_val, registration_note,
                     ),
                 )
                 pqr_id = cursor.lastrowid
@@ -805,14 +416,14 @@ def register_pqr(req: RegisterPQRRequest):
             "doc_number": pwps_req.doc_number,
             "pqr_id": pqr_id,
             "pqr_number": pqr_req.pqr_number,
-            "status": status,
+            "status": status_val,
             "failures": failures,
             "registration_note": registration_note,
             "document_status": summary["status"],
             "document_checklist": summary,
             "message": (
                 f"{pqr_req.pqr_number} ve {pwps_req.doc_number} tescillendi "
-                f"({'ŞARTLI' if status == 'CONDITIONAL' else 'Onaylı'}). "
+                f"({'ŞARTLI' if status_val == 'CONDITIONAL' else 'Onaylı'}). "
                 + ("Test sonuç raporları henüz yüklenmedi; arşivde 'Rapor Eksik' olarak işaretlendi."
                    if summary["status"] == "EKSIK" else "Belge bütünlüğü: " + summary["status_label"] + ".")
             ),
@@ -826,11 +437,6 @@ def register_pqr(req: RegisterPQRRequest):
     finally:
         conn.close()
 
-# ---------------------------------------------------------------------------
-# Atomik Tescil: pWPS + PQR (proje bazlı, gerekçeli FAIL override)
-# ---------------------------------------------------------------------------
-# PQR Kanıt Belgeleri (Test Sonuç Raporları)
-# ---------------------------------------------------------------------------
 
 @router.get("/{pqr_id}/documents")
 def list_pqr_documents(pqr_id: int, include_deleted: bool = False):
@@ -854,6 +460,7 @@ def list_pqr_documents(pqr_id: int, include_deleted: bool = False):
 
 
 @router.get("/{pqr_id}/documents/checklist")
+@router.get("/{pqr_id}/checklist")
 def get_pqr_document_checklist(pqr_id: int):
     conn = get_db_connection()
     try:
@@ -882,11 +489,14 @@ async def upload_pqr_document(
     try:
         _get_pqr_row_or_404(conn, pqr_id)
         count = conn.execute(
-            "SELECT COUNT(*) FROM pqr_documents WHERE pqr_id = ? AND COALESCE(is_deleted,0) = 0",
+            "SELECT COUNT(*) FROM pqr_documents WHERE pqr_id = ? AND COALESCE(is_deleted, 0) = 0",
             (pqr_id,),
         ).fetchone()[0]
         if count >= MAX_FILES_PER_PQR:
-            raise HTTPException(status_code=400, detail=f"PQR başına en fazla {MAX_FILES_PER_PQR} aktif belge yüklenebilir.")
+            raise HTTPException(
+                status_code=400,
+                detail=f"PQR başına en fazla {MAX_FILES_PER_PQR} aktif belge yüklenebilir.",
+            )
 
         if replaces_document_id is not None:
             prev = conn.execute(
@@ -894,9 +504,15 @@ async def upload_pqr_document(
                 (replaces_document_id, pqr_id),
             ).fetchone()
             if not prev:
-                raise HTTPException(status_code=400, detail="Revizyonu değiştirilecek önceki belge bu PQR'da bulunamadı.")
+                raise HTTPException(
+                    status_code=400,
+                    detail="Revizyonu değiştirilecek önceki belge bu PQR'da bulunamadı.",
+                )
             if prev["is_deleted"]:
-                raise HTTPException(status_code=400, detail="Silinmiş bir belge revizyon kaynağı gösterilemez.")
+                raise HTTPException(
+                    status_code=400,
+                    detail="Silinmiş bir belge revizyon kaynağı gösterilemez.",
+                )
 
         content = await file.read()
         try:
@@ -1004,12 +620,8 @@ def delete_pqr_document(
         conn.close()
 
 
-# ---------------------------------------------------------------------------
-# Arşiv dışa aktarım + eksik rapor takibi (/{pqr_id} rotasından ÖNCE)
-# ---------------------------------------------------------------------------
-
-def _filtered_pqr_rows(conn, project_id=None, status=None, doc_status=None,
-                      limit: Optional[int] = None, offset: int = 0, q: Optional[str] = None):
+def _filtered_pqr_rows(conn: sqlite3.Connection, project_id=None, status=None, doc_status=None,
+                      limit: Optional[int] = None, offset: int = 0, q: Optional[str] = None) -> List[Dict[str, Any]]:
     sql = """
         SELECT p.*, pr.project_code AS project_code, pr.project_name AS project_name,
                w.doc_number AS pwps_number
@@ -1026,33 +638,27 @@ def _filtered_pqr_rows(conn, project_id=None, status=None, doc_status=None,
         sql += " AND p.status = ?"
         params.append(status.upper())
     if q and q.strip():
-        like = f"%{q.strip().lower()}%"
-        sql += (
-            " AND (LOWER(p.pqr_number) LIKE ? OR LOWER(p.base_metal_1) LIKE ?"
-            " OR LOWER(COALESCE(p.base_metal_2, '')) LIKE ? OR LOWER(p.standard) LIKE ?"
-            " OR LOWER(p.welding_process) LIKE ? OR LOWER(p.position) LIKE ?"
-            " OR LOWER(COALESCE(p.certified_by, '')) LIKE ?"
-            " OR LOWER(COALESCE(pr.project_code, '')) LIKE ?"
-            " OR LOWER(COALESCE(pr.project_name, '')) LIKE ?"
-            " OR LOWER(COALESCE(w.doc_number, '')) LIKE ?)"
-        )
-        params.extend([like] * 10)
+        q_term = f"%{q.strip()}%"
+        sql += " AND (p.pqr_number LIKE ? OR p.base_metal_1 LIKE ? OR p.welding_process LIKE ? OR p.certified_by LIKE ?)"
+        params.extend([q_term, q_term, q_term, q_term])
     sql += " ORDER BY p.id DESC"
     if limit is not None:
         sql += " LIMIT ? OFFSET ?"
-        params.extend([limit, max(offset, 0)])
-    rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
-    doc_types = load_active_doc_types(conn)
-    for d in rows:
-        summary = build_checklist(d, doc_types.get(int(d["id"]), set()))
-        d["doc_status"] = summary["status"]
-        d["doc_status_label"] = summary["status_label"]
-        d["doc_count"] = summary["doc_count"] if "doc_count" in summary else len(doc_types.get(int(d["id"]), set()))
-        d["missing_docs"] = summary["missing"]
-        d["missing_docs_labels"] = summary["missing_labels"]
-    if doc_status:
-        rows = [r for r in rows if r["doc_status"] == doc_status.upper()]
-    return rows
+        params.extend([limit, offset])
+
+    raw_rows = conn.execute(sql, params).fetchall()
+    result = []
+    for r in raw_rows:
+        item = _parse_pqr_json_columns(dict(r))
+        summary = document_summary_for_pqr(conn, item)
+        item["doc_status"] = summary["status"]
+        item["doc_status_label"] = summary["status_label"]
+        item["doc_count"] = summary.get("doc_count", 0)
+        item["missing_docs_labels"] = summary.get("missing_labels", [])
+        if doc_status and item["doc_status"] != doc_status:
+            continue
+        result.append(item)
+    return result
 
 
 @router.get("/export")
@@ -1067,65 +673,19 @@ def export_pqrs(
     conn = get_db_connection()
     try:
         rows = _filtered_pqr_rows(conn, project_id=project_id, status=status, doc_status=doc_status, q=q)
-        columns = [
-            ("pqr_number", "PQR No"),
-            ("project_code", "Proje Kodu"),
-            ("project_name", "Proje Adı"),
-            ("pwps_number", "pWPS No"),
-            ("standard", "Standart"),
-            ("category", "Kategori"),
-            ("application_method", "Uygulama Yöntemi"),
-            ("manufacturing_type", "İmalat Türü"),
-            ("pipe_od_mm", "Çap (OD mm)"),
-            ("wall_thickness_mm", "Et Kalınlığı (mm)"),
-            ("base_metal_1", "Ana Malzeme"),
-            ("welding_process", "Kaynak Prosesi"),
-            ("position", "Pozisyon"),
-            ("progression", "İlerleme"),
-            ("status", "Tescil Durumu"),
-            ("doc_status", "Belge Durumu"),
-            ("doc_count", "Belge Sayısı"),
-            ("missing_docs_labels", "Eksik Belgeler"),
-            ("certified_by", "Onaylayan"),
-            ("certified_date", "Onay Tarihi"),
-            ("created_at", "Kayıt Tarihi"),
-        ]
         stamp = datetime.now().strftime("%Y%m%d-%H%M")
         if (fmt or "csv").lower() in ("xlsx", "excel"):
             try:
-                from openpyxl import Workbook
-                from openpyxl.styles import Font
-            except ImportError:
+                xlsx_bytes = generate_pqr_xlsx_bytes(rows)
+                return Response(
+                    content=xlsx_bytes,
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=PQR_Arsiv_{stamp}.xlsx"},
+                )
+            except RuntimeError:
                 raise HTTPException(status_code=400, detail="Excel dışa aktarım için openpyxl kurulu değil; fmt=csv kullanın.")
-            wb = Workbook()
-            ws = wb.active
-            ws.title = "PQR Arsivi"
-            for col_idx, (_, label) in enumerate(columns, start=1):
-                cell = ws.cell(row=1, column=col_idx, value=label)
-                cell.font = Font(bold=True)
-            for row_idx, row in enumerate(rows, start=2):
-                for col_idx, (key, _) in enumerate(columns, start=1):
-                    value = row.get(key)
-                    if isinstance(value, list):
-                        value = ", ".join(str(v) for v in value)
-                    ws.cell(row=row_idx, column=col_idx, value=value)
-            buf = io.BytesIO()
-            wb.save(buf)
-            return Response(
-                content=buf.getvalue(),
-                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                headers={"Content-Disposition": f"attachment; filename=PQR_Arsiv_{stamp}.xlsx"},
-            )
-        buf = io.StringIO()
-        writer = csv.writer(buf, delimiter=";")
-        writer.writerow([label for _, label in columns])
-        for row in rows:
-            out = []
-            for key, _ in columns:
-                value = row.get(key)
-                out.append(", ".join(str(v) for v in value) if isinstance(value, list) else value)
-            writer.writerow(out)
-        csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+        
+        csv_bytes = generate_pqr_csv_bytes(rows)
         return Response(
             content=csv_bytes,
             media_type="text/csv; charset=utf-8",
@@ -1150,19 +710,19 @@ def list_missing_documents(project_id: Optional[int] = None):
                     "pqr_number": r["pqr_number"],
                     "project_id": r.get("project_id"),
                     "project_code": r.get("project_code"),
-                    "pwps_number": r.get("pwps_number"),
+                    "project_name": r.get("project_name"),
+                    "standard": r.get("standard"),
                     "status": r.get("status"),
                     "doc_status": r.get("doc_status"),
-                    "doc_count": r.get("doc_count", 0),
-                    "missing_docs": r.get("missing_docs", []),
-                    "missing_docs_labels": r.get("missing_docs_labels", []),
-                    "certified_date": r.get("certified_date"),
+                    "doc_count": r.get("doc_count"),
+                    "missing_labels": r.get("missing_docs_labels") or [],
                 }
                 for r in missing
             ],
         }
     finally:
         conn.close()
+
 
 @router.get("/list")
 @router.get("/all")
@@ -1172,29 +732,20 @@ def list_pqrs(
     doc_status: Optional[str] = None,
     limit: Optional[str] = None,
     offset: Optional[str] = None,
+    q: Optional[str] = None,
 ):
-    """PQR arşiv listesi. Büyük arşivlerde yanıtı sınırlamak için limit/offset
-    kullanılır (varsayılan 500, en fazla 2000; geçersiz değerler varsayılana düşer)."""
-    try:
-        limit_val: Optional[int] = max(1, min(int(limit), 2000)) if limit is not None else 500
-    except (TypeError, ValueError):
-        limit_val = 500
-    try:
-        offset_val = max(0, int(offset)) if offset is not None else 0
-    except (TypeError, ValueError):
-        offset_val = 0
+    """Filtrelenebilir PQR arşivi listesi."""
     conn = get_db_connection()
     try:
-        rows = _filtered_pqr_rows(
-            conn, project_id=project_id, status=status, doc_status=doc_status,
-            limit=limit_val, offset=offset_val,
-        )
+        lim = int(limit) if limit and limit.isdigit() else None
+        off = int(offset) if offset and offset.isdigit() else 0
+        rows = _filtered_pqr_rows(conn, project_id=project_id, status=status, doc_status=doc_status, limit=lim, offset=off, q=q)
+        for d in rows:
+            d["doc_status_label"] = d.get("doc_status_label") or None
+        return rows
     finally:
         conn.close()
-    for d in rows:
-        _parse_pqr_json_columns(d)
-        d["doc_status_label"] = d.get("doc_status_label") or None
-    return rows
+
 
 @router.get("/{pqr_id}")
 def get_pqr(pqr_id: str):
@@ -1219,6 +770,7 @@ def get_pqr(pqr_id: str):
     d = dict(row)
     return _parse_pqr_json_columns(d)
 
+
 @router.get("/{pqr_id}/pdf")
 def download_pqr_pdf(pqr_id: str):
     conn = get_db_connection()
@@ -1233,11 +785,9 @@ def download_pqr_pdf(pqr_id: str):
         raise HTTPException(status_code=404, detail="PQR kaydı bulunamadı.")
     
     pqr_data = _parse_pqr_json_columns(dict(row))
-
     std = str(pqr_data.get("standard", "API 1104"))
 
     # Numune yerleşim diyagramı için PQR parametrelerinden plan yeniden üretilir
-    # (DB kaydında layout_coordinates saklanmaz).
     try:
         _mfg = str(pqr_data.get("manufacturing_type", "") or "").lower()
         _is_plate = ("p" + "laka") in _mfg or "plate" in _mfg
@@ -1257,7 +807,6 @@ def download_pqr_pdf(pqr_id: str):
             welding_process=pqr_data.get("welding_process", "SMAW"),
         )
         pqr_data["pqr_forecast"] = get_specimen_plan(_plan_req)
-        # Hot-tap fitting tipini manufacturing_type metninden çöz (DB'de ayrı kolon yok)
         _fit = "split_tee"
         if "pad" in _mfg or "ped" in _mfg:
             _fit = "reinforcement_pad"
@@ -1272,10 +821,7 @@ def download_pqr_pdf(pqr_id: str):
     except (TypeError, ValueError, KeyError) as _e:
         logging.warning(f"PQR PDF numune yerleşimi üretilemedi: {_e}")
 
-    if std.startswith("API"):
-        pdf_bytes = generate_api1104_pqr_pdf(pqr_data)
-    else:
-        pdf_bytes = generate_asme_qw483_pqr_pdf(pqr_data)
+    pdf_bytes = generate_pqr_pdf(pqr_data)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

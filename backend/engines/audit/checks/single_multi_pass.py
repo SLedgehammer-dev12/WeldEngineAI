@@ -7,7 +7,8 @@ Katman/paso (bead) modeliyle ilişkilendirme:
   - Katman başına yan yana bead sayısı artışı -> teknik değişken (advisory)
 """
 
-from ..base import AuditContext, CheckResult, pass_check, fail_check, warning_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, fail_check, warning_check
 
 
 def _beads_per_layer(passes) -> dict:
@@ -36,9 +37,9 @@ def _beads_per_layer(passes) -> dict:
 
 def check_single_multi_pass(ctx: AuditContext) -> CheckResult:
     """Check single/multi pass per side compatibility and bead structure."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
 
     rule = "ASME QW-410.9"
     api_note = ""

@@ -93,3 +93,87 @@ def test_asme_impact_details_and_layout_locations():
     clocks = [loc["clock"] for loc in cvn_locs]
     assert "03:00" in clocks
     assert "09:00" in clocks
+    assert any("QW-170 / QW-451.1" in n for n in res["notes"])
+
+def test_asme_charpy_subsize_sizing():
+    # T = 8.0 mm -> 3/4 subsize (10 x 7.5 mm)
+    res_8 = get_asme_test_specimens_and_range(coupon_thickness_t_mm=8.0, impact_testing_required=True, product_form="plate")
+    cvn_8 = [loc for loc in res_8["layout_coordinates"] if "cvn" in loc["id"].lower()]
+    assert len(cvn_8) == 2
+    for loc in cvn_8:
+        assert loc["dimensions"]["thickness_mm"] == 7.5
+        assert "10 × 7.5 mm" in loc["dimensions"]["display_str"]
+        assert "3/4 Alt Boy" in loc["dimensions"]["display_str"]
+
+    # T = 4.0 mm -> 1/4 subsize (10 x 2.5 mm)
+    res_4 = get_asme_test_specimens_and_range(coupon_thickness_t_mm=4.0, impact_testing_required=True, product_form="pipe")
+    cvn_4 = [loc for loc in res_4["layout_coordinates"] if "cvn" in loc["id"].lower()]
+    assert len(cvn_4) == 2
+    for loc in cvn_4:
+        assert loc["dimensions"]["thickness_mm"] == 2.5
+        assert "10 × 2.5 mm" in loc["dimensions"]["display_str"]
+        assert "1/4 Alt Boy" in loc["dimensions"]["display_str"]
+
+    # T = 12.0 mm -> Full size (10 x 10 mm)
+    res_12 = get_asme_test_specimens_and_range(coupon_thickness_t_mm=12.0, impact_testing_required=True, product_form="plate")
+    cvn_12 = [loc for loc in res_12["layout_coordinates"] if "cvn" in loc["id"].lower()]
+    for loc in cvn_12:
+        assert loc["dimensions"]["thickness_mm"] == 10.0
+        assert "10 × 10.0 mm" in loc["dimensions"]["display_str"]
+        assert "Full-size" in loc["dimensions"]["display_str"]
+
+
+def test_asme_ucs66_ratio_and_pwht_reductions():
+    # SA-106 Gr. B (Curve B) at 10.0 mm -> Base exemption: -7.0°C
+    # 1. Base check with R=1.0, PWHT=False -> MDMT = -15°C requires impact test
+    base = check_asme_ucs66_impact_requirement("SA-106 Gr. B", thickness_mm=10.0, mdmt_celsius=-15.0, coincident_ratio=1.0, pwht_applied=False)
+    assert base["base_exempt_temp_celsius"] == -7.0
+    assert base["threshold_temp_celsius"] == -7.0
+    assert base["requires_impact_test"] is True
+
+    # 2. R=0.8 (Fig. UCS-66.1 reduction = 11.1°C) -> Threshold = -18.1°C -> MDMT = -15°C becomes EXEMPT!
+    with_ratio = check_asme_ucs66_impact_requirement("SA-106 Gr. B", thickness_mm=10.0, mdmt_celsius=-15.0, coincident_ratio=0.8, pwht_applied=False)
+    assert with_ratio["ratio_reduction_celsius"] == 11.1
+    assert with_ratio["threshold_temp_celsius"] == -18.1
+    assert with_ratio["requires_impact_test"] is False
+
+    # 3. PWHT=True (UCS-68(c) bonus = 17°C) -> Threshold = -7.0 - 17.0 = -24.0°C -> MDMT = -20°C becomes EXEMPT!
+    with_pwht = check_asme_ucs66_impact_requirement("SA-106 Gr. B", thickness_mm=10.0, mdmt_celsius=-20.0, coincident_ratio=1.0, pwht_applied=True)
+    assert with_pwht["pwht_reduction_celsius"] == 17.0
+    assert with_pwht["threshold_temp_celsius"] == -24.0
+    assert with_pwht["requires_impact_test"] is False
+
+    # 4. R=0.8 + PWHT=True -> Threshold = -7.0 - 11.1 - 17.0 = -35.1°C
+    both = check_asme_ucs66_impact_requirement("SA-106 Gr. B", thickness_mm=10.0, mdmt_celsius=-30.0, coincident_ratio=0.8, pwht_applied=True)
+    assert both["threshold_temp_celsius"] == -35.1
+    assert both["requires_impact_test"] is False
+
+    # 5. R <= 0.35 allows lower bound down to -105°C
+    low_r = check_asme_ucs66_impact_requirement("SA-516 Gr. 70 (Normalized)", thickness_mm=10.0, mdmt_celsius=-80.0, coincident_ratio=0.3, pwht_applied=False)
+    # Curve D at 10mm is -45°C. Reduction = 55.6°C -> -100.6°C
+    assert low_r["curve"] == "D"
+    assert low_r["ratio_reduction_celsius"] == 55.6
+    assert low_r["threshold_temp_celsius"] == -100.6
+    assert low_r["requires_impact_test"] is False
+
+
+def test_asme_ucs66_api_endpoint():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    client = TestClient(app)
+    resp = client.get("/api/materials/asme-ucs66-check", params={
+        "spec": "SA-106 Gr. B",
+        "thickness_mm": 10.0,
+        "mdmt_celsius": -20.0,
+        "coincident_ratio": 0.8,
+        "pwht_applied": "true"
+    })
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["curve"] == "B"
+    assert data["coincident_ratio"] == 0.8
+    assert data["pwht_applied"] is True
+    assert data["threshold_temp_celsius"] == -35.1
+    assert data["requires_impact_test"] is False
+    assert "Mühendislik Şerhi" in data["engineering_disclaimer"]

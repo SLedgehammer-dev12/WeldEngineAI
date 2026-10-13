@@ -229,3 +229,110 @@ def test_api1104_cvn_set_marker_consistency():
     assert len(cvn_markers) * 3 == data["specimens"]["charpy_cvn"]
     # Mechanik (non-CVN) numuneler: 2 çekme + 2 NB + 2 kök + 2 yüz = 8
     assert len(data["layout_coordinates"]) - len(cvn_markers) == 8
+
+
+def test_iso15614_level2_pipe_specimen_plan():
+    """Verify EN ISO 15614-1 Level 2 pipe girth weld specimen planning and qualified ranges."""
+    resp = client.post("/api/pqr/specimen-plan", json={
+        "standard": "EN ISO 15614-1 (Level 2)",
+        "pipe_od_mm": 219.1,
+        "wall_thickness_mm": 10.0,
+        "base_metal_1": "S355J2",
+        "category": "Standard",
+        "product_form": "pipe"
+    })
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["level"] == 2
+    assert "EN ISO 15614-1" in data["standard"]
+    # t=10mm: 2 tensile, 2 root, 2 face, 6 charpy (toughness group 1.2), 1 hardness, 1 macro = 14
+    assert data["specimen_counts"]["tensile"] == 2
+    assert data["specimen_counts"]["root_bend"] == 2
+    assert data["specimen_counts"]["face_bend"] == 2
+    assert data["specimen_counts"]["charpy_cvn"] == 6
+    assert data["specimen_counts"]["macro"] == 1
+    assert data["specimen_counts"]["hardness"] == 1
+
+    # Qualified ranges
+    t_rng = data["qualified_ranges"]["thickness"]
+    assert t_rng["min_mm"] in [3.0, 5.0]
+    assert t_rng["max_mm"] == 20.0
+
+    d_rng = data["qualified_ranges"]["diameter"]
+    assert d_rng["min_mm"] in [109.5, 109.6]
+    assert "Plakalar" in d_rng["display_range"]
+
+
+def test_iso15614_plate_specimen_plan():
+    """Verify EN ISO 15614-1 Level 2 plate planning with t >= 12 mm gives 4 side bends."""
+    resp = client.post("/api/pqr/specimen-plan", json={
+        "standard": "EN ISO 15614-1 (Level 2)",
+        "pipe_od_mm": 0.0,
+        "wall_thickness_mm": 15.0,
+        "base_metal_1": "S355JR",
+        "category": "Standard",
+        "product_form": "plate"
+    })
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["specimen_counts"]["side_bend"] == 4
+    assert data["specimen_counts"]["root_bend"] == 0
+    assert data["specimen_counts"]["face_bend"] == 0
+    assert data["specimen_counts"]["charpy_cvn"] == 6
+    assert data["specimen_counts"]["macro"] == 1
+
+    coords = data["layout_coordinates"]
+    side_bends = [c for c in coords if c["shape_type"] == "side_bend"]
+    assert len(side_bends) == 4
+
+
+def test_iso15614_evaluate_test_endpoint():
+    """Verify /api/pqr/evaluate-test correctly assesses results under EN ISO 15614-1."""
+    # Tensile test for S355 (Group 1.2, min Rm = 490 MPa)
+    r1 = client.post("/api/pqr/evaluate-test", json={
+        "standard": "EN ISO 15614-1 (Level 2)",
+        "test_type": "tensile",
+        "measured_val": 520.0,
+        "base_metal": "S355J2"
+    })
+    assert r1.status_code == 200
+    assert r1.json()["status"] == "PASS"
+
+    # Bend test: 2.2 mm <= 3.0 mm (PASS), 4.1 mm > 3.0 mm (FAIL)
+    r2 = client.post("/api/pqr/evaluate-test", json={
+        "standard": "EN ISO 15614-1 (Level 2)",
+        "test_type": "side_bend",
+        "measured_val": 2.2,
+        "base_metal": "S355J2"
+    })
+    assert r2.status_code == 200
+    assert r2.json()["status"] == "PASS"
+
+    r3 = client.post("/api/pqr/evaluate-test", json={
+        "standard": "EN ISO 15614-1 (Level 2)",
+        "test_type": "side_bend",
+        "measured_val": 4.1,
+        "base_metal": "S355J2"
+    })
+    assert r3.status_code == 200
+    assert r3.json()["status"] == "FAIL"
+
+    # Hardness test: 310 HV10 <= 380 HV10 (PASS), 420 HV10 > 380 HV10 (FAIL)
+    r4 = client.post("/api/pqr/evaluate-test", json={
+        "standard": "EN ISO 15614-1 (Level 2)",
+        "test_type": "hardness",
+        "measured_val": 310.0,
+        "base_metal": "S355J2"
+    })
+    assert r4.status_code == 200
+    assert r4.json()["status"] == "PASS"
+
+    r5 = client.post("/api/pqr/evaluate-test", json={
+        "standard": "EN ISO 15614-1 (Level 2)",
+        "test_type": "hardness",
+        "measured_val": 420.0,
+        "base_metal": "S355J2"
+    })
+    assert r5.status_code == 200
+    assert r5.json()["status"] == "FAIL"
+

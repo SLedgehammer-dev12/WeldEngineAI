@@ -4,15 +4,16 @@ API 1104 5.4.2.11
 ASME QW-290 / QW-410.63
 """
 
-from ..base import AuditContext, CheckResult, pass_check, fail_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, fail_check
 from backend.engines.thermal_engine import evaluate_temper_bead_qw290
 
 
 def check_temper_bead(ctx: AuditContext) -> CheckResult:
     """Check temper bead QW-290 compliance."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     tb_eval = evaluate_temper_bead_qw290(
         base_metal=ctx.pqr_get("base_metal_1") or ctx.wps_get("base_metal_1"),

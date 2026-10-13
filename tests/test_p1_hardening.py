@@ -66,6 +66,9 @@ def test_projects_list_returns_aggregated_counts():
 
 def test_app_js_key_sinks_are_escaped():
     src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    wpq_file = BASE / "static" / "js" / "modules" / "wpq.js"
+    wpq_src = wpq_file.read_text(encoding="utf-8") if wpq_file.exists() else ""
+    all_src = src + "\n" + wpq_src
     # Check that SecurityUtils.escapeHtml is used (global from security.js module)
     assert "SecurityUtils.escapeHtml" in src
     for sink in (
@@ -77,7 +80,8 @@ def test_app_js_key_sinks_are_escaped():
         "SecurityUtils.escapeHtml(rem.remediation)",
         "SecurityUtils.escapeHtml(rem.action_title",
     ):
-        assert sink in src, f"kaçışlanmamış sink: {sink}"
+        assert sink in all_src, f"kaçışlanmamış sink: {sink}"
+
 
 
 def test_index_has_csp_and_noopener():

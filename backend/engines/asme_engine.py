@@ -133,6 +133,14 @@ def get_asme_test_specimens_and_range(
             "acceptance_criteria": "ASME Sec VIII Div 1 UG-84 uyarınca tasarım MDMT sıcaklığında asgari absorbe enerji değerini (tipik min. 27 J ortalama / min. 20 J tekil) sağlamalıdır.",
             "extraction_info": "Kaynak dikiş merkez ekseni (3 adet WM) ve ergime hattından (FL) 1 mm mesafedeki ITAB (3 adet HAZ)."
         }
+        notes.append(
+            "Charpy Numune Sayısı ve Yerleşim Kuralı (ASME Section IX QW-170 / QW-451.1 / Şekil QW-463.1(f)): "
+            "Tasarım kodları (ASME Sec VIII Div 1 UCS-66/UG-84 veya ASME B31.3 §323) darbe tokluğu testi talep ettiğinde; "
+            "1 set Kaynak Metali (3 adet) ve 1 set Isı Tesiri Altındaki Bölge (ITAB / HAZ, 3 adet) olmak üzere toplam 6 adet "
+            "Charpy V-Notch numunesi zorunludur. Numuneler kupon yüzeyine paralel ve dikiş eksenine dik kesitlerden "
+            "(kaynak merkez hattı ve ergime sınırından 1 mm mesafede) çıkarılır. Boru kuponlarında numuneler dikey konumu "
+            "temsil eden saat 03:00 (WM) ve 09:00 (HAZ) kadranlarından alınır."
+        )
         if T < 6.0:
             t_min_impact = round(T / 2.0, 2)
             # QW-403.6: tokluk testi gerektiğinde bu değer min. nitelenen kalınlığı BELİRLER (min() ile genişletilemez).
@@ -280,13 +288,17 @@ def evaluate_asme_p_number_scope(
 def evaluate_asme_ucs66_impact_requirement(
     material_spec: str,
     thickness_mm: float,
-    mdmt_celsius: float
+    mdmt_celsius: float,
+    coincident_ratio: float = 1.0,
+    pwht_applied: bool = False
 ) -> Dict[str, Any]:
     """
-    ASME Section VIII Div 1 Impact Screening:
-    - Austenitic Stainless Steels (SA-312 TP304, TP316 etc.): Governed by Part UHA-51, NOT UCS-66!
-      Exempt from impact testing down to -196°C (-320°F).
-    - Carbon and Low Alloy Steels: Screened via Figure UCS-66 Curves (A, B, C, D) using simplified screening model.
+    ASME Section VIII Div 1 Impact Testing Exemption & Screening:
+    - Austenitic Stainless Steels (Part UHA-51): Exempt down to -196°C (-320°F).
+    - Carbon & Low Alloy Steels:
+      1. Figure UCS-66 Curves (A, B, C, D) governing unadjusted exemption temperature.
+      2. Figure UCS-66.1 reduction for coincident stress ratio (R = design_stress / allowable_stress).
+      3. UCS-68(c) PWHT bonus (-17°C / -30°F) when PWHT is performed when not otherwise required.
     """
     mat_upper = material_spec.upper() if material_spec else ""
     
@@ -300,6 +312,11 @@ def evaluate_asme_ucs66_impact_requirement(
             "curve": "N/A (Austenitic - UHA-51)",
             "thickness_mm": thickness_mm,
             "mdmt_celsius": mdmt_celsius,
+            "coincident_ratio": coincident_ratio,
+            "pwht_applied": pwht_applied,
+            "base_exempt_temp_celsius": -196.0,
+            "ratio_reduction_celsius": 0.0,
+            "pwht_reduction_celsius": 0.0,
             "threshold_temp_celsius": -196.0,
             "requires_impact_test": not is_exempt,
             "reason": (
@@ -338,40 +355,128 @@ def evaluate_asme_ucs66_impact_requirement(
     }
     curve = curve_mapping.get(material_spec, "B")
 
-    # Simplified linearized screening threshold temperatures for 10 mm
-    base_exempt_temp_10mm = {"A": 15.0, "B": -7.0, "C": -20.0, "D": -45.0}
-    
-    threshold_temp = base_exempt_temp_10mm.get(curve, -7.0)
-    if thickness_mm > 10.0:
-        # Linearized approximation (~ 0.8°C per mm) for engineering screening
-        threshold_temp += (thickness_mm - 10.0) * 0.8
+    # Figure UCS-66 Tabular Curve Coordinates in mm vs Celsius
+    ucs66_curve_points = {
+        "A": [(2.5, 15.0), (10.0, 15.0), (15.0, 24.0), (25.0, 35.0), (38.0, 44.0), (50.0, 49.0), (75.0, 57.0), (100.0, 65.0), (150.0, 75.0)],
+        "B": [(2.5, -29.0), (6.0, -18.0), (10.0, -7.0), (15.0, 1.0), (25.0, 10.0), (38.0, 22.0), (50.0, 31.0), (75.0, 43.0), (100.0, 52.0), (150.0, 62.0)],
+        "C": [(2.5, -48.0), (6.0, -32.0), (10.0, -20.0), (15.0, -15.0), (25.0, -8.0), (38.0, 4.0), (50.0, 16.0), (75.0, 32.0), (100.0, 42.0), (150.0, 53.0)],
+        "D": [(2.5, -48.0), (6.0, -48.0), (10.0, -45.0), (15.0, -40.0), (25.0, -32.0), (38.0, -18.0), (50.0, -4.0), (75.0, 16.0), (100.0, 28.0), (150.0, 42.0)],
+    }
+    pts = ucs66_curve_points.get(curve, ucs66_curve_points["B"])
+    t_val = max(2.5, float(thickness_mm))
+    if t_val <= pts[0][0]:
+        base_exempt_temp = pts[0][1]
+    elif t_val >= pts[-1][0]:
+        base_exempt_temp = pts[-1][1]
+    else:
+        base_exempt_temp = pts[-1][1]
+        for i in range(len(pts) - 1):
+            t1, temp1 = pts[i]
+            t2, temp2 = pts[i + 1]
+            if t1 <= t_val <= t2:
+                base_exempt_temp = temp1 + (t_val - t1) / (t2 - t1) * (temp2 - temp1)
+                break
+
+    # Figure UCS-66.1 Coincident Ratio Temperature Reduction
+    # R = coincident_ratio (design stress / allowable stress)
+    r = max(0.2, min(1.0, float(coincident_ratio)))
+    if r >= 1.0:
+        ratio_reduction = 0.0
+    elif r <= 0.35:
+        ratio_reduction = 55.6
+    else:
+        red_pts = [(1.0, 0.0), (0.9, 5.6), (0.8, 11.1), (0.7, 18.9), (0.6, 27.8), (0.5, 36.7), (0.4, 45.6), (0.35, 55.6)]
+        ratio_reduction = 55.6
+        for i in range(len(red_pts) - 1):
+            r1, d1 = red_pts[i]
+            r2, d2 = red_pts[i + 1]
+            if r2 <= r <= r1:
+                ratio_reduction = d1 + (r1 - r) / (r1 - r2) * (d2 - d1)
+                break
+
+    # UCS-68(c) PWHT Temperature Reduction (17°C / 30°F bonus for P-No 1 steels)
+    pwht_reduction = 17.0 if pwht_applied else 0.0
+
+    threshold_temp = base_exempt_temp - ratio_reduction - pwht_reduction
+
+    # Lower bound limits per UCS-66(b)(1)(b) (-48°C / -55°F) or UCS-66(b)(3) (-105°C for R <= 0.35)
+    min_cap = -105.0 if r <= 0.35 else -48.0
+    threshold_temp = max(min_cap, threshold_temp)
 
     requires_impact = mdmt_celsius < threshold_temp
 
     return {
         "material_spec": material_spec,
         "standard_regime": "ASME Section VIII Div 1 Figure UCS-66 (Carbon & Low-Alloy Steels)",
-        "governing_code": "UCS-66",
+        "governing_code": "UCS-66 / UCS-66.1 / UCS-68(c)",
         "curve": curve,
         "thickness_mm": thickness_mm,
         "mdmt_celsius": mdmt_celsius,
+        "coincident_ratio": round(r, 2),
+        "pwht_applied": bool(pwht_applied),
+        "base_exempt_temp_celsius": round(base_exempt_temp, 1),
+        "ratio_reduction_celsius": round(ratio_reduction, 1),
+        "pwht_reduction_celsius": round(pwht_reduction, 1),
         "threshold_temp_celsius": round(threshold_temp, 1),
         "requires_impact_test": requires_impact,
-        "screening_method": "UCS-66 Basitleştirilmiş Mühendislik Ön Tarama Modeli",
-        "engineering_disclaimer": "Mühendislik Ön Tarama Şerhi: Bu hesaplama ASME Section VIII Div. 1 Şekil UCS-66 için basitleştirilmiş ön tarama modelidir. Nihai imalat ve tasarım onayı için resmi UCS-66 eğrileri, UCS-68(c) PWHT sıcaklık indirimi (-17°C muafiyet) ve UG-84 darbe test hükümleri proje mühendisliğince doğrulanmalıdır.",
+        "screening_method": "ASME Section VIII Div 1 Tabüler UCS-66 + Şekil UCS-66.1 + UCS-68(c)",
+        "engineering_disclaimer": "Mühendislik Şerhi: Bu hesaplama ASME Section VIII Div. 1 Şekil UCS-66 eğrileri, Şekil UCS-66.1 coincident ratio düşümü ve UCS-68(c) PWHT indirimi baz alınarak gerçekleştirilmiştir. Nihai imalat onayı için UG-84 darbe tokluğu test hükümleri doğrulanmalıdır.",
         "reason": (
-            f"MDMT ({mdmt_celsius}°C), ASME Sec VIII Div 1 Şekil UCS-66 Eğri {curve} için hesaplanan "
-            f"muafiyet sıcaklığının ({round(threshold_temp, 1)}°C) altındadır. "
+            f"MDMT ({mdmt_celsius}°C), ASME Sec VIII Div 1 Şekil UCS-66 Eğri {curve} için "
+            f"hesaplanan düzeltilmiş muafiyet sınırının ({round(threshold_temp, 1)}°C) altındadır. "
+            f"[Temel Muafiyet: {round(base_exempt_temp, 1)}°C, Gerilme Oranı İndirimi: -{round(ratio_reduction, 1)}°C, "
+            f"PWHT İndirimi: -{round(pwht_reduction, 1)}°C]. "
             "KAYNAK PROSEDÜRÜ İÇİN CHARPY DARBE TOKLUĞU TESTİ ZORUNLUDUR! "
             "(Section IX Supplementary Essential Variables devreye girer)."
             if requires_impact else
-            f"MDMT ({mdmt_celsius}°C), ASME UCS-66 muafiyet sınırının ({round(threshold_temp, 1)}°C) "
-            "üzerindedir. Standart darbe testi muafiyeti geçerlidir."
+            f"MDMT ({mdmt_celsius}°C), ASME UCS-66 düzeltilmiş muafiyet sınırının ({round(threshold_temp, 1)}°C) "
+            f"üzerindedir [Temel: {round(base_exempt_temp, 1)}°C, Oran İndirimi: -{round(ratio_reduction, 1)}°C, "
+            f"PWHT: -{round(pwht_reduction, 1)}°C]. "
+            "Standart darbe testi muafiyeti (Exempt) geçerlidir."
         )
     }
 
 # Backward compatible alias
 check_asme_ucs66_impact_requirement = evaluate_asme_ucs66_impact_requirement
+
+def _get_asme_charpy_dimensions(t: float) -> Dict[str, Any]:
+    """
+    ASME Section IX QW-170 / ASTM A370 Tablo 9 uyarınca kupon et kalınlığına (t) göre
+    Charpy V-Notch numune boyutlarını ve gösterim metnini türetir:
+    - t >= 10.0 mm: Tam boy (Full-size) 10 × 10 mm
+    - 7.5 <= t < 10.0 mm: 3/4 Alt boy (Sub-size) 10 × 7.5 mm
+    - 5.0 <= t < 7.5 mm: 1/2 Alt boy (Sub-size) 10 × 5.0 mm
+    - 2.5 <= t < 5.0 mm: 1/4 Alt boy (Sub-size) 10 × 2.5 mm
+    - t < 2.5 mm: Kısıtlı alt boy 10 × t mm
+    """
+    if t >= 10.0:
+        th_dim = 10.0
+        subsize_name = "Full-size 10×10 mm"
+    elif t >= 7.5:
+        th_dim = 7.5
+        subsize_name = "3/4 Alt Boy 10×7.5 mm"
+    elif t >= 5.0:
+        th_dim = 5.0
+        subsize_name = "1/2 Alt Boy 10×5.0 mm"
+    elif t >= 2.5:
+        th_dim = 2.5
+        subsize_name = "1/4 Alt Boy 10×2.5 mm"
+    else:
+        th_dim = round(t, 2)
+        subsize_name = f"Kısıtlı Alt Boy 10×{th_dim:.1f} mm"
+
+    display_str = f"55 × 10 × {th_dim:.1f} mm (3 Adet - {subsize_name})"
+    return {
+        "length_mm": 55.0,
+        "width_mm": 10.0,
+        "thickness_mm": th_dim,
+        "reduced_width_mm": 10.0,
+        "notch_depth_mm": 2.0,
+        "notch_angle_deg": 45.0,
+        "corner_radius_mm": 0.25,
+        "display_str": display_str,
+        "subsize_name": subsize_name,
+    }
 
 def generate_asme_specimen_locations(
     coupon_thickness_T_mm: float,
@@ -507,6 +612,7 @@ def generate_asme_specimen_locations(
         ]
 
         if impact_testing_required:
+            cvn_dims = _get_asme_charpy_dimensions(t)
             locations.insert(6, {
                 "id": "ASME-PL-CVN1",
                 "type": "Charpy CVN Set (Weld Metal)",
@@ -515,7 +621,7 @@ def generate_asme_specimen_locations(
                 "clock": "Dikiş Hattı",
                 "angle_deg": 0,
                 "color": "#f59e0b",
-                "dimensions": {"length_mm": 55.0, "width_mm": 10.0, "thickness_mm": 10.0 if t >= 10.0 else min(t, 7.5), "reduced_width_mm": 10.0, "notch_depth_mm": 2.0, "notch_angle_deg": 45.0, "corner_radius_mm": 0.25, "display_str": "55 × 10 × 10 mm (3 Adet)"},
+                "dimensions": cvn_dims,
                 "test_purpose": "Darbe Tokluğu Testi (QW-170) - Kaynak metali çentik darbe enerjisi.",
                 "acceptance_criteria": "Tasarım kodu (ASME Sec VIII Div 1 UCS-68/UG-84) kriterlerini karşılamalıdır.",
                 "extraction_location": "Kaynak metali merkez ekseni (3 numune)"
@@ -528,7 +634,7 @@ def generate_asme_specimen_locations(
                 "clock": "ITAB Hattı",
                 "angle_deg": 0,
                 "color": "#f59e0b",
-                "dimensions": {"length_mm": 55.0, "width_mm": 10.0, "thickness_mm": 10.0 if t >= 10.0 else min(t, 7.5), "reduced_width_mm": 10.0, "notch_depth_mm": 2.0, "notch_angle_deg": 45.0, "corner_radius_mm": 0.25, "display_str": "55 × 10 × 10 mm (3 Adet)"},
+                "dimensions": cvn_dims,
                 "test_purpose": "Darbe Tokluğu Testi (QW-170) - Isı Tesiri Altındaki Bölge (ITAB) darbe enerjisi.",
                 "acceptance_criteria": "Ergime hattından 1 mm mesafede ITAB darbe kriterini sağlamalıdır.",
                 "extraction_location": "Kaynak ergime sınırı / ITAB (3 numune)"
@@ -623,6 +729,7 @@ def generate_asme_specimen_locations(
         ]
 
         if impact_testing_required:
+            cvn_dims = _get_asme_charpy_dimensions(t)
             locations.append({
                 "id": "ASME-CVN1",
                 "type": "Charpy CVN Set (Weld Metal)",
@@ -631,7 +738,7 @@ def generate_asme_specimen_locations(
                 "angle_deg": 90,
                 "clock": "03:00",
                 "color": "#f59e0b",
-                "dimensions": {"length_mm": 55.0, "width_mm": 10.0, "thickness_mm": 10.0 if t >= 10.0 else min(t, 7.5), "reduced_width_mm": 10.0, "notch_depth_mm": 2.0, "notch_angle_deg": 45.0, "corner_radius_mm": 0.25, "display_str": "55 × 10 × 10 mm (3 Adet)"},
+                "dimensions": cvn_dims,
                 "test_purpose": "Darbe Tokluğu Testi (QW-170) - 3:00 kadranı kaynak metali tokluğu.",
                 "acceptance_criteria": "Tasarım kodu (ASME Sec VIII Div 1 UCS-68/UG-84) kriterlerini karşılamalıdır.",
                 "extraction_location": "Saat 03:00 (90°) - Yatay sağ kadran (3 numune)"
@@ -644,7 +751,7 @@ def generate_asme_specimen_locations(
                 "angle_deg": 270,
                 "clock": "09:00",
                 "color": "#f59e0b",
-                "dimensions": {"length_mm": 55.0, "width_mm": 10.0, "thickness_mm": 10.0 if t >= 10.0 else min(t, 7.5), "reduced_width_mm": 10.0, "notch_depth_mm": 2.0, "notch_angle_deg": 45.0, "corner_radius_mm": 0.25, "display_str": "55 × 10 × 10 mm (3 Adet)"},
+                "dimensions": cvn_dims,
                 "test_purpose": "Darbe Tokluğu Testi (QW-170) - 9:00 kadranı ITAB tokluğu.",
                 "acceptance_criteria": "Ergime hattından 1 mm mesafede ITAB darbe kriterini sağlamalıdır.",
                 "extraction_location": "Saat 09:00 (270°) - Yatay sol kadran (3 numune)"

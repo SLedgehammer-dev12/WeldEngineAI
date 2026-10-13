@@ -4,7 +4,8 @@ API 1104 5.4.2.3
 ASME QW-402.1
 """
 
-from ..base import AuditContext, CheckResult, pass_check, fail_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, fail_check
 
 
 def _norm_joint(j: str) -> str:
@@ -41,9 +42,9 @@ def _norm_joint(j: str) -> str:
 
 def check_joint_design(ctx: AuditContext) -> CheckResult:
     """Check joint design compatibility."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_joint = ctx.pqr_get("joint_type")
     wps_joint = ctx.wps_get("joint_type")

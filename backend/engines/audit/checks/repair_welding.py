@@ -4,14 +4,15 @@ API 1104 Table 9 (10.3.4.x)
 ASME Section IX QW-409 / Reference Code
 """
 
-from ..base import AuditContext, CheckResult, pass_check, fail_check, warning_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, fail_check, warning_check
 
 
 def check_repair_welding(ctx: AuditContext) -> CheckResult:
     """Check repair welding parameters per API 1104 Section 10."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     is_repair = (
         ctx.pqr_get("manufacturing_type") == "repair_weld"

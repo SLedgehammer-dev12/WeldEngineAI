@@ -159,3 +159,29 @@ def test_3d_torch_orbits_for_branch_and_sb():
     assert "hotTapView === 'sb_fillet'" in POS3D
     # oluk kökü yörünge hedefi taşıyıcı yüzeyinde olmalı
     assert "fittingsiz" in POS3D
+
+
+def test_2d_split_tee_longitudinal_weld_cross_section_and_passes():
+    # Güncel joint_simulator.js'i tekrar oku
+    joint_code = (STATIC / "js" / "joint_simulator.js").read_text(encoding="utf-8")
+    assert "renderHotTapLongitudinal" in joint_code
+    # Altlık laması koruması (API 1104 Annex B standardı)
+    assert "ALTLIK LAMASI" in joint_code
+    assert "API 1104 §B.4: Arkın ana boruya teması yasak" in joint_code
+    # Taşıyıcı boru ve montaj boşluğu
+    assert "TAŞIYICI ANA BORU (BASINÇLI CANLI HAT)" in joint_code
+    assert "Montaj Boşluğu" in joint_code
+    # Kovan yarıları
+    assert "SOL KOVAN YARISI" in joint_code
+    assert "SAĞ KOVAN YARISI" in joint_code
+    # Dinamik kaynak pasoları grubu ve tıklanabilirlik
+    assert "longitudinal-weld-passes" in joint_code
+    assert "hot-tap-pass-" in joint_code
+    assert "window.jointSim.selectPass(" in joint_code
+    # Geometrik kök nüfuziyeti ve kapak takviye bombesi
+    assert "crownHPx" in joint_code
+    assert "penPx" in joint_code
+    # Ağız açısı ve kök boşluğu kotları
+    assert "Ağız Açısı:" in joint_code
+    assert "Kök Boşluğu:" in joint_code
+

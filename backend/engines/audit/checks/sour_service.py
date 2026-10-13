@@ -2,15 +2,16 @@
 Audit Check: Sour Service (NACE MR0175/ISO 15156 & MR0103)
 """
 
-from ..base import AuditContext, CheckResult, pass_check, fail_check, warning_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, fail_check, warning_check
 from backend.database.seed_data import get_filler_safety_meta
 
 
 def check_sour_service(ctx: AuditContext) -> CheckResult:
     """Check sour service (NACE) requirements."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     _service = str(ctx.wps_get("service_condition") or ctx.pqr_get("service_condition") or "").lower()
     is_sour = any(k in _service for k in ["sour", "nace", "eksi", "h2s", "mr0175", "mr0103"])

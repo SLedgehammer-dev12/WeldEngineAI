@@ -3,6 +3,7 @@ Audit Check: Travel Speed Deviation
 API 1104 Table 20 12.5.2.2.i
 """
 
+from typing import Dict, Any, List
 from ..base import AuditContext, CheckResult, pass_check, fail_check, warning_check
 
 
@@ -10,7 +11,7 @@ def check_travel_speed(ctx: AuditContext) -> CheckResult:
     """Check travel speed compatibility."""
     checks = []
     violations = []
-    qualified_ranges = {}
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_speed = ctx.pqr_get("travel_speed") or ctx.pqr_get("travel_speed_mm_min")
     wps_speed = ctx.wps_get("travel_speed") or ctx.wps_get("travel_speed_mm_min")

@@ -1174,12 +1174,6 @@ def calculate_cet(c: float, mn: float = 0.0, mo: float = 0.0, cr: float = 0.0, c
     return round(c + (mn + mo) / 10.0 + (cr + cu) / 20.0 + ni / 40.0, 4)
 
 
-def calculate_cet(c: float, mn: float = 0.0, mo: float = 0.0, cr: float = 0.0, cu: float = 0.0,
-                  ni: float = 0.0) -> float:
-    """CET = C + (Mn+Mo)/10 + (Cr+Cu)/20 + Ni/40  (EN 1011-2)."""
-    return round(c + (mn + mo) / 10.0 + (cr + cu) / 20.0 + ni / 40.0, 4)
-
-
 def calculate_ce_b31_8(c: float, mn: float) -> float:
     """B31.8 CE = C + Mn/4 (ağırlık %) — ASME B31.8 Kısım 5 / Bölüm 8.
     

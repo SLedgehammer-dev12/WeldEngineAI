@@ -661,18 +661,43 @@ class JointSimulator2D {
     renderHotTapLongitudinal(config) {
         const {
             thicknessMm = 8.18,
-            fitting = "split_tee"
-        } = config;
+            fitting = "split_tee",
+            bevelAngle = 30,
+            rootFaceMm = 1.6,
+            rootGapMm = 2.4,
+            standoffMm = 1.5,
+            passes = []
+        } = config || {};
 
-        let tVal = typeof thicknessMm === "string" ? parseFloat(thicknessMm.replace(",", ".")) : Number(thicknessMm);
-        if (isNaN(tVal) || tVal <= 0) tVal = 8.18;
+        // Run pipe (carrier pipe) wall thickness th
+        let thVal = typeof config.headerThicknessMm !== "undefined"
+            ? parseFloat(String(config.headerThicknessMm).replace(",", "."))
+            : (typeof thicknessMm === "string" ? parseFloat(thicknessMm.replace(",", ".")) : Number(thicknessMm));
+        if (isNaN(thVal) || thVal <= 0) thVal = 8.18;
 
+        // Fitting sleeve wall thickness tf
         let tfVal = typeof config.fittingThicknessMm !== "undefined"
             ? parseFloat(String(config.fittingThicknessMm).replace(",", "."))
             : (typeof config.fitting_thickness_mm !== "undefined"
                 ? parseFloat(String(config.fitting_thickness_mm).replace(",", "."))
                 : 9.5);
         if (isNaN(tfVal) || tfVal <= 0) tfVal = 9.5;
+
+        // Bevel angle alpha (deg)
+        let bVal = typeof bevelAngle === "string" ? parseFloat(bevelAngle.replace(",", ".")) : Number(bevelAngle);
+        if (isNaN(bVal) || bVal <= 0) bVal = 30.0;
+
+        // Root gap b (mm)
+        let gVal = typeof rootGapMm === "string" ? parseFloat(rootGapMm.replace(",", ".")) : Number(rootGapMm);
+        if (isNaN(gVal) || gVal < 0) gVal = 2.4;
+
+        // Root face c (mm)
+        let fVal = typeof rootFaceMm === "string" ? parseFloat(rootFaceMm.replace(",", ".")) : Number(rootFaceMm);
+        if (isNaN(fVal) || fVal < 0) fVal = 1.6;
+
+        // Standoff / clearance fit gap (mm)
+        let sVal = typeof standoffMm === "string" ? parseFloat(standoffMm.replace(",", ".")) : Number(standoffMm);
+        if (isNaN(sVal) || sVal < 0.5) sVal = 1.5;
 
         const isTypeA = (fitting === "reinforcing_sleeve");
         const isFullSleeve = (fitting === "full_encirclement_sleeve");
@@ -681,18 +706,121 @@ class JointSimulator2D {
         if (isFullSleeve) fittingTitle = "FULL ENCIRCLEMENT SLEEVE (Tip B)";
         else if (isTypeA) fittingTitle = "REINFORCING SLEEVE (Tip A)";
 
-        const sleeveThickness = tfVal;
         const width = 540;
-        const height = 280;
-        const scale = Math.min(180 / ((tVal + tfVal) * 1.5), 11);
+        const height = 305;
 
-        const baselineY = 240;
-        const carrierTopY = baselineY - (tVal * scale);
-        const sleeveTopY = carrierTopY - (sleeveThickness * scale);
+        // Scale: px per mm (ensure all components fit comfortably with clearance)
+        const totalStackMm = thVal + tfVal + 4.0 + 2.5;
+        const scale = Math.min(160 / totalStackMm, 8.2);
 
         const centerX = 270;
-        const gapPx = 20;
-        const backingWidth = 64;
+        const baselineY = 265; // Carrier pipe ID bottom
+        const carrierTopY = baselineY - (thVal * scale); // Carrier pipe OD
+
+        // Standoff clearance gap between carrier pipe OD and sleeve ID outside backing strip
+        const standoffPx = Math.max(7, Math.min(13, sVal * scale));
+        const sleeveBotY = carrierTopY - standoffPx; // Sleeve inner surface (ID)
+        const sleeveTopY = sleeveBotY - (tfVal * scale); // Sleeve outer surface (OD)
+
+        // Backing strip (Altlık Laması): Mild steel bar ~30 mm wide x 4 mm thick
+        const stripWPx = Math.max(90, Math.min(130, 30.0 * scale));
+        const stripHPx = Math.max(16, Math.min(22, 4.0 * scale));
+        const stripLeftX = centerX - (stripWPx / 2);
+        const stripRightX = centerX + (stripWPx / 2);
+
+        // Bevel groove geometry
+        const rad = (bVal * Math.PI) / 180;
+        const gapPx = Math.max(14, Math.min(24, gVal * scale));
+        const facePx = Math.max(6, Math.min(12, fVal * scale));
+        const bevelHeightPx = Math.max(0, (tfVal * scale) - facePx);
+        const bevelWidthPx = bevelHeightPx * Math.tan(rad);
+
+        const leftRootX = centerX - (gapPx / 2);
+        const rightRootX = centerX + (gapPx / 2);
+        const leftTopX = leftRootX - bevelWidthPx;
+        const rightTopX = rightRootX + bevelWidthPx;
+
+        // Obtain or synthesize realistic pass list
+        let passList = (Array.isArray(passes) && passes.length > 0) ? [...passes] : [];
+        if (passList.length === 0) {
+            if (tfVal <= 8.0) {
+                passList = [
+                    { pass_name: "Kök (Lama Üzeri)", pass_type: "root", process: "SMAW", filler_metal: "E7016", diameter_mm: 2.5, amperage: 85, voltage: 22, heat_input_kj_mm: 0.85, layer_thickness_mm: 2.4, bead_count: 1 },
+                    { pass_name: "Sıcak Paso", pass_type: "hot", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 115, voltage: 23, heat_input_kj_mm: 1.05, layer_thickness_mm: 2.6, bead_count: 1 },
+                    { pass_name: "Kapak Pasosu", pass_type: "cap", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 120, voltage: 23, heat_input_kj_mm: 1.10, layer_thickness_mm: 2.8, bead_count: 1 }
+                ];
+            } else if (tfVal <= 12.0) {
+                passList = [
+                    { pass_name: "Kök (Lama Üzeri)", pass_type: "root", process: "SMAW", filler_metal: "E7016", diameter_mm: 2.5, amperage: 85, voltage: 22, heat_input_kj_mm: 0.85, layer_thickness_mm: 2.2, bead_count: 1 },
+                    { pass_name: "Sıcak Paso", pass_type: "hot", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 115, voltage: 23, heat_input_kj_mm: 1.05, layer_thickness_mm: 2.4, bead_count: 1 },
+                    { pass_name: "Dolgu Pasosu", pass_type: "fill", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 130, voltage: 24, heat_input_kj_mm: 1.18, layer_thickness_mm: 2.5, bead_count: 1 },
+                    { pass_name: "Kapak Pasosu", pass_type: "cap", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 120, voltage: 23, heat_input_kj_mm: 1.10, layer_thickness_mm: 2.6, bead_count: 1 }
+                ];
+            } else if (tfVal <= 16.0) {
+                passList = [
+                    { pass_name: "Kök (Lama Üzeri)", pass_type: "root", process: "SMAW", filler_metal: "E7016", diameter_mm: 2.5, amperage: 85, voltage: 22, heat_input_kj_mm: 0.85, layer_thickness_mm: 2.0, bead_count: 1 },
+                    { pass_name: "Sıcak Paso", pass_type: "hot", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 115, voltage: 23, heat_input_kj_mm: 1.05, layer_thickness_mm: 2.2, bead_count: 1 },
+                    { pass_name: "Dolgu 1", pass_type: "fill", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 130, voltage: 24, heat_input_kj_mm: 1.18, layer_thickness_mm: 2.4, bead_count: 1 },
+                    { pass_name: "Dolgu 2 (Split)", pass_type: "fill", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 135, voltage: 24, heat_input_kj_mm: 1.22, layer_thickness_mm: 2.4, bead_count: 2 },
+                    { pass_name: "Kapak Pasosu", pass_type: "cap", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 120, voltage: 23, heat_input_kj_mm: 1.10, layer_thickness_mm: 2.5, bead_count: 2 }
+                ];
+            } else {
+                passList = [
+                    { pass_name: "Kök (Lama Üzeri)", pass_type: "root", process: "SMAW", filler_metal: "E7016", diameter_mm: 2.5, amperage: 85, voltage: 22, heat_input_kj_mm: 0.85, layer_thickness_mm: 2.0, bead_count: 1 },
+                    { pass_name: "Sıcak Paso", pass_type: "hot", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 115, voltage: 23, heat_input_kj_mm: 1.05, layer_thickness_mm: 2.2, bead_count: 1 },
+                    { pass_name: "Dolgu 1", pass_type: "fill", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 130, voltage: 24, heat_input_kj_mm: 1.18, layer_thickness_mm: 2.3, bead_count: 1 },
+                    { pass_name: "Dolgu 2 (Split)", pass_type: "fill", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 135, voltage: 24, heat_input_kj_mm: 1.20, layer_thickness_mm: 2.4, bead_count: 2 },
+                    { pass_name: "Dolgu 3 (Split)", pass_type: "fill", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 135, voltage: 24, heat_input_kj_mm: 1.20, layer_thickness_mm: 2.4, bead_count: 2 },
+                    { pass_name: "Kapak Pasosu", pass_type: "cap", process: "SMAW", filler_metal: "E7018", diameter_mm: 3.2, amperage: 120, voltage: 23, heat_input_kj_mm: 1.10, layer_thickness_mm: 2.5, bead_count: 2 }
+                ];
+            }
+        }
+
+        const totalPasses = passList.length;
+        const rawThicknesses = passList.map(p => {
+            const val = typeof p.layer_thickness_mm === "number" ? p.layer_thickness_mm : parseFloat(p.layer_thickness_mm);
+            return (!isNaN(val) && val > 0) ? val : null;
+        });
+        const allHaveThickness = rawThicknesses.every(t => t !== null);
+
+        const grooveTotalH = tfVal * scale;
+        let passHeightsPx = [];
+        if (allHaveThickness) {
+            const sumT = rawThicknesses.reduce((a, b) => a + b, 0);
+            const ratio = grooveTotalH / (sumT > 0 ? sumT : tfVal);
+            passHeightsPx = rawThicknesses.map(t => t * ratio);
+        } else {
+            const avgH = grooveTotalH / totalPasses;
+            passHeightsPx = passList.map(() => avgH);
+        }
+
+        const widthAtY = (y) => {
+            if (y >= sleeveBotY - facePx) {
+                return gapPx / 2;
+            }
+            const rel = Math.min(1.0, Math.max(0, (sleeveBotY - facePx - y) / Math.max(1, bevelHeightPx)));
+            return (gapPx / 2) + (bevelWidthPx * rel);
+        };
+
+        const passTypeOf = (p, idx) => {
+            if (p.pass_type) return p.pass_type;
+            if (idx === 0) return "root";
+            if (idx === 1 && totalPasses > 2) return "hot";
+            if (idx === totalPasses - 1) return "cap";
+            return "fill";
+        };
+
+        const passFillOf = (pType, isSelected) => {
+            if (isSelected) return "url(#passActiveGrad)";
+            if (pType === "root") return "url(#passRootGrad)";
+            if (pType === "hot") return "url(#passHotGrad)";
+            if (pType === "cap") return "url(#passCapGrad)";
+            return "url(#passFillGrad)";
+        };
+
+        const carrierMidY = (carrierTopY + baselineY) / 2;
+        const leftPlateX = 35;
+        const rightPlateX = 505;
 
         let svg = `
         <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto select-none">
@@ -701,102 +829,252 @@ class JointSimulator2D {
                     <line x1="0" y1="0" x2="0" y2="10" stroke="#64748b" stroke-width="1" opacity="0.35" />
                 </pattern>
                 <pattern id="sleeveHatchL" width="10" height="10" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse">
-                    <line x1="0" y1="0" x2="0" y2="10" stroke="#38bdf8" stroke-width="1" opacity="0.35" />
+                    <line x1="0" y1="0" x2="0" y2="10" stroke="#38bdf8" stroke-width="1" opacity="0.32" />
                 </pattern>
                 <linearGradient id="backingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#10b981" stop-opacity="0.9"/>
+                    <stop offset="0%" stop-color="#059669" stop-opacity="0.95"/>
                     <stop offset="100%" stop-color="#047857" stop-opacity="1.0"/>
                 </linearGradient>
-                <linearGradient id="seamPassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85"/>
+                <linearGradient id="passRootGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.95"/>
+                    <stop offset="100%" stop-color="#d97706" stop-opacity="1.0"/>
+                </linearGradient>
+                <linearGradient id="passHotGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#ef4444" stop-opacity="0.95"/>
+                    <stop offset="100%" stop-color="#dc2626" stop-opacity="1.0"/>
+                </linearGradient>
+                <linearGradient id="passFillGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.90"/>
                     <stop offset="100%" stop-color="#0284c7" stop-opacity="0.95"/>
+                </linearGradient>
+                <linearGradient id="passCapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#34d399" stop-opacity="0.95"/>
+                    <stop offset="100%" stop-color="#059669" stop-opacity="1.0"/>
+                </linearGradient>
+                <linearGradient id="passActiveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#fbbf24" stop-opacity="1.0"/>
+                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="1.0"/>
                 </linearGradient>
             </defs>
 
-            <!-- Top HUD Badges -->
+            <!-- Top Status Badges -->
             <g class="joint-quick-info">
-                <rect x="12" y="10" width="220" height="22" rx="4" fill="#064e3b" stroke="#10b981" stroke-width="1" />
-                <text x="122" y="24" text-anchor="middle" fill="#34d399" font-size="9.5" font-family="monospace" font-weight="bold">
+                <rect x="12" y="10" width="205" height="22" rx="4" fill="#064e3b" stroke="#10b981" stroke-width="1" />
+                <text x="114" y="24" text-anchor="middle" fill="#34d399" font-size="9" font-family="monospace" font-weight="bold">
                     ${fittingTitle} Boyuna Alın
                 </text>
-                <rect x="238" y="10" width="135" height="22" rx="4" fill="#022c22" stroke="#10b981" stroke-width="1" />
-                <text x="305" y="24" text-anchor="middle" fill="#34d399" font-size="9.5" font-family="monospace" font-weight="bold">
-                    Boru: t<tspan baseline-shift="sub" font-size="7">h</tspan> = ${tVal.toFixed(1)} mm
+                <rect x="223" y="10" width="145" height="22" rx="4" fill="#022c22" stroke="#10b981" stroke-width="1" />
+                <text x="295" y="24" text-anchor="middle" fill="#34d399" font-size="9" font-family="monospace" font-weight="bold">
+                    Boru: t<tspan baseline-shift="sub" font-size="7">h</tspan> = ${thVal.toFixed(1)} mm
                 </text>
-                <rect x="380" y="10" width="150" height="22" rx="4" fill="#1e1b4b" stroke="#6366f1" stroke-width="1" />
-                <text x="455" y="24" text-anchor="middle" fill="#a5b4fc" font-size="9.5" font-family="monospace" font-weight="bold">
+                <rect x="374" y="10" width="154" height="22" rx="4" fill="#1e1b4b" stroke="#6366f1" stroke-width="1" />
+                <text x="451" y="24" text-anchor="middle" fill="#a5b4fc" font-size="9" font-family="monospace" font-weight="bold">
                     Kovan: t<tspan baseline-shift="sub" font-size="7">f</tspan> = ${tfVal.toFixed(1)} mm
                 </text>
             </g>
 
-            <!-- Carrier Pipe Base -->
-            <rect x="20" y="${carrierTopY}" width="${width - 40}" height="${baselineY - carrierTopY}" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
-            <rect x="20" y="${carrierTopY}" width="${width - 40}" height="${baselineY - carrierTopY}" fill="url(#pipeHatchL)" />
-            <text x="${width / 2}" y="${baselineY - 8}" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="bold">
-                TAŞIYICI ANA BORU (CARRIER PIPE) - DELİNME KORUMALI
+            <!-- Carrier Pipe Base (Taşıyıcı Canlı Boru) -->
+            <rect x="${leftPlateX}" y="${carrierTopY}" width="${rightPlateX - leftPlateX}" height="${baselineY - carrierTopY}" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+            <rect x="${leftPlateX}" y="${carrierTopY}" width="${rightPlateX - leftPlateX}" height="${baselineY - carrierTopY}" fill="url(#pipeHatchL)" />
+            
+            <!-- Pressurized Flow Indicator Line -->
+            <line x1="${leftPlateX + 15}" y1="${carrierMidY}" x2="${rightPlateX - 15}" y2="${carrierMidY}" stroke="#38bdf8" stroke-dasharray="8 4" stroke-width="1.3" opacity="0.6" />
+            <text x="${centerX}" y="${carrierMidY + 3.5}" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="bold" font-family="sans-serif">
+                TAŞIYICI ANA BORU (BASINÇLI CANLI HAT) — t<tspan baseline-shift="sub" font-size="7">h</tspan> = ${thVal.toFixed(1)} mm
             </text>
 
-            <!-- Backing Strip (Altlık Laması) -->
-            <rect x="${centerX - backingWidth / 2}" y="${carrierTopY - 8}" width="${backingWidth}" height="8" rx="2" fill="url(#backingGrad)" stroke="#10b981" stroke-width="1.5" />
-            <text x="${centerX}" y="${carrierTopY - 14}" text-anchor="middle" fill="#10b981" font-size="9" font-weight="bold" font-family="monospace">
-                ALTLIK LAMASI (BACKING STRIP)
+            <!-- Backing Strip (Altlık Laması): Sits between sleeve root and carrier pipe -->
+            <rect x="${stripLeftX}" y="${sleeveBotY}" width="${stripWPx}" height="${stripHPx}" rx="2.5" fill="url(#backingGrad)" stroke="#10b981" stroke-width="1.5" />
+            <text x="${centerX}" y="${sleeveBotY + (stripHPx / 2) + 3.5}" text-anchor="middle" fill="#ecfdf5" font-size="8.5" font-weight="bold" font-family="monospace">
+                ALTLIK LAMASI (30×4 mm)
             </text>
 
             <!-- Left Sleeve Half -->
-            <path d="M 40 ${sleeveTopY}
-                     L ${centerX - gapPx - 20} ${sleeveTopY}
-                     L ${centerX - gapPx} ${carrierTopY - 8}
-                     L 40 ${carrierTopY} Z"
+            <path d="M ${leftPlateX} ${sleeveTopY}
+                     L ${leftTopX} ${sleeveTopY}
+                     L ${leftRootX} ${sleeveBotY - facePx}
+                     L ${leftRootX} ${sleeveBotY}
+                     L ${leftPlateX} ${sleeveBotY} Z"
                   fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
-            <path d="M 40 ${sleeveTopY}
-                     L ${centerX - gapPx - 20} ${sleeveTopY}
-                     L ${centerX - gapPx} ${carrierTopY - 8}
-                     L 40 ${carrierTopY} Z"
+            <path d="M ${leftPlateX} ${sleeveTopY}
+                     L ${leftTopX} ${sleeveTopY}
+                     L ${leftRootX} ${sleeveBotY - facePx}
+                     L ${leftRootX} ${sleeveBotY}
+                     L ${leftPlateX} ${sleeveBotY} Z"
                   fill="url(#sleeveHatchL)" />
-            <text x="${(40 + centerX - gapPx - 20) / 2}" y="${(sleeveTopY + carrierTopY) / 2}" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="bold">
+            <text x="${(leftPlateX + leftTopX) / 2}" y="${(sleeveTopY + sleeveBotY) / 2 + 4}" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-weight="bold">
                 SOL KOVAN YARISI (t<tspan baseline-shift="sub" font-size="7">f</tspan> = ${tfVal.toFixed(1)})
             </text>
 
             <!-- Right Sleeve Half -->
-            <path d="M ${width - 40} ${sleeveTopY}
-                     L ${centerX + gapPx + 20} ${sleeveTopY}
-                     L ${centerX + gapPx} ${carrierTopY - 8}
-                     L ${width - 40} ${carrierTopY} Z"
+            <path d="M ${rightTopX} ${sleeveTopY}
+                     L ${rightPlateX} ${sleeveTopY}
+                     L ${rightPlateX} ${sleeveBotY}
+                     L ${rightRootX} ${sleeveBotY}
+                     L ${rightRootX} ${sleeveBotY - facePx} Z"
                   fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
-            <path d="M ${width - 40} ${sleeveTopY}
-                     L ${centerX + gapPx + 20} ${sleeveTopY}
-                     L ${centerX + gapPx} ${carrierTopY - 8}
-                     L ${width - 40} ${carrierTopY} Z"
+            <path d="M ${rightTopX} ${sleeveTopY}
+                     L ${rightPlateX} ${sleeveTopY}
+                     L ${rightPlateX} ${sleeveBotY}
+                     L ${rightRootX} ${sleeveBotY}
+                     L ${rightRootX} ${sleeveBotY - facePx} Z"
                   fill="url(#sleeveHatchL)" />
-            <text x="${(width - 40 + centerX + gapPx + 20) / 2}" y="${(sleeveTopY + carrierTopY) / 2}" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="bold">
+            <text x="${(rightTopX + rightPlateX) / 2}" y="${(sleeveTopY + sleeveBotY) / 2 + 4}" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-weight="bold">
                 SAĞ KOVAN YARISI (t<tspan baseline-shift="sub" font-size="7">f</tspan> = ${tfVal.toFixed(1)})
             </text>
 
-            <!-- Longitudinal V-Groove Passes -->
-            <path d="M ${centerX - gapPx} ${carrierTopY - 8}
-                     L ${centerX + gapPx} ${carrierTopY - 8}
-                     L ${centerX + gapPx + 10} ${(sleeveTopY + carrierTopY) / 2 + 5}
-                     L ${centerX - gapPx - 10} ${(sleeveTopY + carrierTopY) / 2 + 5} Z"
-                  fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
-            <text x="${centerX}" y="${carrierTopY - 1}" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="bold">P1 Kök (Lama Üzeri)</text>
+            <!-- Seam Centerline -->
+            <line x1="${centerX}" y1="${sleeveTopY - 22}" x2="${centerX}" y2="${sleeveBotY + stripHPx + 8}" stroke="#ef4444" stroke-dasharray="6 3" stroke-width="1" opacity="0.85" />
 
-            <path d="M ${centerX - gapPx - 10} ${(sleeveTopY + carrierTopY) / 2 + 5}
-                     L ${centerX + gapPx + 10} ${(sleeveTopY + carrierTopY) / 2 + 5}
-                     Q ${centerX} ${sleeveTopY - 8} ${centerX - gapPx - 20} ${sleeveTopY}
-                     L ${centerX + gapPx + 20} ${sleeveTopY} Z"
-                  fill="#0369a1" stroke="#38bdf8" stroke-width="1" />
-            <text x="${centerX}" y="${(sleeveTopY + carrierTopY) / 2 - 5}" text-anchor="middle" fill="#bae6fd" font-size="9" font-weight="bold">P2 Dolgu & Kapak</text>
+            <!-- Dynamic Weld Passes Group -->
+            <g id="longitudinal-weld-passes">
+        `;
 
-            <!-- Backing Strip Protection Callout -->
-            <line x1="${centerX + backingWidth / 2}" y1="${carrierTopY - 4}" x2="${centerX + 110}" y2="${carrierTopY - 35}" stroke="#10b981" stroke-width="1.5" />
-            <polygon points="${centerX + backingWidth / 2},${carrierTopY - 4} ${centerX + backingWidth / 2 + 8},${carrierTopY - 8} ${centerX + backingWidth / 2 + 5},${carrierTopY}" fill="#10b981" />
-            <rect x="${centerX + 110}" y="${carrierTopY - 50}" width="155" height="28" rx="4" fill="#064e3b" stroke="#10b981" stroke-width="1" />
-            <text x="${centerX + 116}" y="${carrierTopY - 37}" fill="#34d399" font-size="8.5" font-family="monospace" font-weight="bold">
+        // Render realistic stacked weld beads
+        let currentY = sleeveBotY;
+        passList.forEach((p, idx) => {
+            const hPx = passHeightsPx[idx];
+            const yBot = currentY;
+            const yTop = currentY - hPx;
+            currentY = yTop;
+
+            const wBot = widthAtY(yBot);
+            const wTop = widthAtY(yTop);
+
+            const isSelected = this.selectedPassIndex === idx;
+            const pType = passTypeOf(p, idx);
+            const fillGrad = passFillOf(pType, isSelected);
+            const strokeColor = isSelected ? "#ffffff" : (pType === "root" ? "#d97706" : (pType === "cap" ? "#047857" : "#0284c7"));
+            const strokeW = isSelected ? 2.2 : 1.1;
+
+            const layerNum = Number(p.layer_index);
+            const layerPrefix = (Number.isFinite(layerNum) && layerNum > 0) ? `L${layerNum}·` : "";
+            const layerThk = (typeof p.layer_thickness_mm === "number" && p.layer_thickness_mm > 0)
+                ? p.layer_thickness_mm.toFixed(1) + "mm"
+                : ((tfVal / totalPasses).toFixed(1) + "mm");
+
+            const beadCount = Number(p.bead_count) || 1;
+
+            let beadPath = "";
+            if (idx === 0) {
+                // Root Pass: rests on backing strip, penetrates 3.0px into the strip, fuses bevel root faces
+                const penPx = 3.0;
+                beadPath = `M ${(centerX - wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            Q ${centerX} ${(yBot + penPx).toFixed(1)} ${(centerX + wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            L ${(centerX + wTop).toFixed(1)} ${yTop.toFixed(1)}
+                            Q ${centerX} ${(yTop - 1.8).toFixed(1)} ${(centerX - wTop).toFixed(1)} ${yTop.toFixed(1)} Z`;
+            } else if (idx === totalPasses - 1) {
+                // Cap Pass: crowned reinforcement bead overlapping sleeve bevel shoulders by toe reinforcement width
+                const toeExtPx = Math.max(5, 2.0 * scale);
+                const crownHPx = Math.max(8, 2.0 * scale);
+                beadPath = `M ${(centerX - wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            Q ${centerX} ${(yBot - 1.5).toFixed(1)} ${(centerX + wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            L ${(centerX + wTop + toeExtPx).toFixed(1)} ${yTop.toFixed(1)}
+                            Q ${centerX} ${(yTop - crownHPx).toFixed(1)} ${(centerX - wTop - toeExtPx).toFixed(1)} ${yTop.toFixed(1)} Z`;
+            } else {
+                // Hot and Fill passes
+                beadPath = `M ${(centerX - wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            Q ${centerX} ${(yBot - 1.5).toFixed(1)} ${(centerX + wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            L ${(centerX + wTop).toFixed(1)} ${yTop.toFixed(1)}
+                            Q ${centerX} ${(yTop - 1.8).toFixed(1)} ${(centerX - wTop).toFixed(1)} ${yTop.toFixed(1)} Z`;
+            }
+
+            // Split bead lines
+            let beadSplitLines = "";
+            if (beadCount > 1) {
+                for (let k = 1; k < beadCount; k++) {
+                    const u = k / beadCount;
+                    const xb = centerX - wBot + (2 * wBot) * u;
+                    const xt = centerX - wTop + (2 * wTop) * u;
+                    beadSplitLines += `<line x1="${xb.toFixed(1)}" y1="${yBot.toFixed(1)}" x2="${xt.toFixed(1)}" y2="${yTop.toFixed(1)}" stroke="#fde047" stroke-width="1.2" stroke-dasharray="3,2" />`;
+                }
+            }
+
+            const pName = p.pass_name || `Paso ${idx + 1}`;
+            const pProc = p.process || "SMAW";
+            const pFiller = p.filler_metal || "E7018";
+            const pDia = p.diameter_mm ? `Ø${p.diameter_mm}mm` : "";
+            const pAmp = p.amperage ? `${p.amperage}A` : "";
+            const pVolt = p.voltage ? `${p.voltage}V` : "";
+            const pHi = (p.heat_input_kj_mm !== null && p.heat_input_kj_mm !== undefined && p.heat_input_kj_mm !== "")
+                ? `${p.heat_input_kj_mm} kJ/mm`
+                : "";
+            const pSplit = (beadCount > 1) ? ` | Yan yana ${beadCount} paso (Split-bead)` : "";
+            const titleText = `${layerPrefix}P${idx + 1}: ${pName} [${pProc}] ${pFiller} ${pDia} | ${pAmp} ${pVolt} | Q: ${pHi} | Katman: ${layerThk}${pSplit}`;
+
+            svg += `
+            <g class="cursor-pointer transition-transform duration-150 hover:opacity-95" onclick="window.jointSim.selectPass(${idx})">
+                <path id="hot-tap-pass-${idx}"
+                      d="${beadPath}"
+                      fill="${fillGrad}"
+                      stroke="${strokeColor}"
+                      stroke-width="${strokeW}"
+                >
+                    <title>${titleText}</title>
+                </path>
+                ${beadSplitLines}
+                <text x="${centerX}" y="${((yBot + yTop) / 2 + 3.5).toFixed(1)}"
+                      text-anchor="middle"
+                      fill="${isSelected ? '#000000' : '#ffffff'}"
+                      font-size="${totalPasses > 5 ? 8.5 : 9.5}"
+                      font-weight="bold"
+                      font-family="sans-serif"
+                      class="pointer-events-none select-none">
+                    ${layerPrefix}P${idx + 1} <tspan font-size="${totalPasses > 5 ? 6.5 : 7.5}" fill="${isSelected ? '#451a03' : '#e0f2fe'}">(${pType === 'root' ? 'Kök' : (pType === 'hot' ? 'Sıcak' : (pType === 'cap' ? 'Kapak' : 'Dolgu'))})</tspan>
+                </text>
+            </g>
+            `;
+        });
+
+        svg += `
+            </g>
+
+            <!-- Clearance Standoff Gap Annotation (Left Flank) -->
+            <line x1="125" y1="${sleeveBotY}" x2="125" y2="${carrierTopY}" stroke="#38bdf8" stroke-width="1.2" />
+            <polygon points="125,${sleeveBotY} 122,${sleeveBotY + 4} 128,${sleeveBotY + 4}" fill="#38bdf8" />
+            <polygon points="125,${carrierTopY} 122,${carrierTopY - 4} 128,${carrierTopY - 4}" fill="#38bdf8" />
+            <text x="132" y="${(sleeveBotY + carrierTopY) / 2 + 3}" fill="#38bdf8" font-size="7.5" font-family="monospace">
+                Montaj Boşluğu: ~${sVal.toFixed(1)} mm
+            </text>
+
+            <!-- Backing Strip Safety Callout (API 1104 Annex B) -->
+            <line x1="${stripRightX}" y1="${sleeveBotY + (stripHPx / 2)}" x2="${stripRightX + 40}" y2="${sleeveBotY + stripHPx + 18}" stroke="#10b981" stroke-width="1.5" />
+            <polygon points="${stripRightX},${sleeveBotY + (stripHPx / 2)} ${stripRightX + 7},${sleeveBotY + (stripHPx / 2) - 4} ${stripRightX + 5},${sleeveBotY + (stripHPx / 2) + 4}" fill="#10b981" />
+            <rect x="${stripRightX + 40}" y="${sleeveBotY + stripHPx + 4}" width="168" height="30" rx="4" fill="#064e3b" stroke="#10b981" stroke-width="1" />
+            <text x="${stripRightX + 46}" y="${sleeveBotY + stripHPx + 17}" fill="#34d399" font-size="8.5" font-family="monospace" font-weight="bold">
                 ALTLIK LAMASI KORUMASI
             </text>
-            <text x="${centerX + 116}" y="${carrierTopY - 26}" fill="#a7f3d0" font-size="7.5">
-                Arkın Ana Boruya Teması Yasak
+            <text x="${stripRightX + 46}" y="${sleeveBotY + stripHPx + 28}" fill="#a7f3d0" font-size="7.5">
+                API 1104 §B.4: Arkın ana boruya teması yasak
             </text>
+
+            <!-- Bevel Angle Arc Dimension -->
+            <path d="M ${rightTopX - 10} ${sleeveTopY} A 16 16 0 0 1 ${rightRootX + 10} ${sleeveTopY + 16}" fill="none" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="2,2" />
+            <text x="${rightTopX + 6}" y="${sleeveTopY - 6}" fill="#f59e0b" font-size="9" font-family="monospace" font-weight="bold">
+                Ağız Açısı: ${bVal}° (Dahil 2α=${(bVal * 2).toFixed(0)}°)
+            </text>
+
+            <!-- Root Gap Dimension Line (On Backing Strip Top) -->
+            <line x1="${leftRootX}" y1="${sleeveBotY + 8}" x2="${rightRootX}" y2="${sleeveBotY + 8}" stroke="#f8fafc" stroke-width="1.2" />
+            <polygon points="${leftRootX},${sleeveBotY + 8} ${leftRootX + 4},${sleeveBotY + 6} ${leftRootX + 4},${sleeveBotY + 10}" fill="#f8fafc" />
+            <polygon points="${rightRootX},${sleeveBotY + 8} ${rightRootX - 4},${sleeveBotY + 6} ${rightRootX - 4},${sleeveBotY + 10}" fill="#f8fafc" />
+            <text x="${centerX}" y="${sleeveBotY - 4}" text-anchor="middle" fill="#f8fafc" font-size="8" font-family="monospace" font-weight="bold">
+                Kök Boşluğu: ${gVal.toFixed(1)} mm
+            </text>
+
+            <!-- Sleeve Thickness tf Dimension Witness Lines & Badge (Right Side) -->
+            <line x1="${rightPlateX - 8}" y1="${sleeveTopY}" x2="528" y2="${sleeveTopY}" stroke="#6366f1" stroke-dasharray="2,2" stroke-width="1" opacity="0.6" />
+            <line x1="${rightPlateX - 8}" y1="${sleeveBotY}" x2="528" y2="${sleeveBotY}" stroke="#6366f1" stroke-dasharray="2,2" stroke-width="1" opacity="0.6" />
+            <line x1="522" y1="${sleeveTopY}" x2="522" y2="${sleeveBotY}" stroke="#6366f1" stroke-width="1.4" />
+            <polygon points="522,${sleeveTopY} 519,${sleeveTopY + 5} 525,${sleeveTopY + 5}" fill="#6366f1" />
+            <polygon points="522,${sleeveBotY} 519,${sleeveBotY - 5} 525,${sleeveBotY - 5}" fill="#6366f1" />
+
+            <!-- Carrier Pipe Thickness th Dimension Witness Lines (Left Side) -->
+            <line x1="16" y1="${carrierTopY}" x2="${leftPlateX + 8}" y2="${carrierTopY}" stroke="#10b981" stroke-dasharray="2,2" stroke-width="1" opacity="0.6" />
+            <line x1="16" y1="${baselineY}" x2="${leftPlateX + 8}" y2="${baselineY}" stroke="#10b981" stroke-dasharray="2,2" stroke-width="1" opacity="0.6" />
+            <line x1="22" y1="${carrierTopY}" x2="22" y2="${baselineY}" stroke="#10b981" stroke-width="1.4" />
+            <polygon points="22,${carrierTopY} 19,${carrierTopY + 5} 25,${carrierTopY + 5}" fill="#10b981" />
+            <polygon points="22,${baselineY} 19,${baselineY - 5} 25,${baselineY - 5}" fill="#10b981" />
         </svg>
         `;
 

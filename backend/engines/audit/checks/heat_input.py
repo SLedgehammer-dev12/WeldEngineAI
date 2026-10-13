@@ -4,7 +4,8 @@ API 1104 5.4.2.8 / Annex A / Annex B / Table 20
 ASME QW-409.1 / QW-409.26
 """
 
-from ..base import AuditContext, CheckResult, pass_check, fail_check, warning_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, fail_check, warning_check
 from backend.engines.heat_input import check_heat_input_category2_compliance
 
 
@@ -84,9 +85,9 @@ def _split_pass_heat_input(ctx: AuditContext, checks: list, qualified_ranges: di
 
 def check_heat_input(ctx: AuditContext) -> CheckResult:
     """Check heat input compatibility."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_hi = ctx.pqr_float("heat_input_kj_mm")
     wps_hi = ctx.wps_float("heat_input_kj_mm")

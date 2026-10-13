@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from backend.validation import SizeLimitedModel
 from typing import Optional, List, Dict, Any
 import json
+import sqlite3
 from backend.engines.wpq_engine import evaluate_wpq, wpq_is_valid_for
 from backend.database.db import get_db_connection
 

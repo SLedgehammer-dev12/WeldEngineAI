@@ -111,6 +111,8 @@
                         <select id="pwps-standard" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
                             <option value="API 1104">API 1104 (22. Baskı - Boru Hatları)</option>
                             <option value="ASME Section IX">ASME BPVC Section IX (2023 - Kaynak Nitelendirme Kodu / QW-482)</option>
+                            <option value="EN ISO 15614-1 (Level 2)">EN ISO 15614-1 (Seviye 2 - Kapsamlı Avrupa Şartları)</option>
+                            <option value="EN ISO 15614-1 (Level 1)">EN ISO 15614-1 (Seviye 1 - ASME IX Uyumlu)</option>
                         </select>
                     </div>
 
@@ -665,6 +667,18 @@
                                         </div>
                                     </div>
                                 </div>
+                                <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800/80">
+                                    <div>
+                                        <label class="text-[10px] font-semibold text-slate-400 block mb-0.5" title="ASME Sec VIII Div 1 Şekil UCS-66.1: Gerilme Oranı R = tr*E / (tn - c)">Gerilme Oranı R (UCS-66.1)</label>
+                                        <input type="number" id="pwps-ucs66-ratio" value="1.0" min="0.2" max="1.0" step="0.05" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 font-mono" title="Tasarım gerilmesi / İzin verilen gerilme (0.2 - 1.0)">
+                                    </div>
+                                    <div class="flex items-center pt-3">
+                                        <label class="flex items-center space-x-1.5 text-[11px] text-slate-300 cursor-pointer" title="ASME UCS-68(c): Zorunlu olmayan PWHT uygulandığında 17°C (30°F) MDMT indirimi bonusu">
+                                            <input type="checkbox" id="pwps-ucs66-pwht" class="rounded bg-slate-900 border-slate-700 text-amber-500 focus:ring-0">
+                                            <span>UCS-68(c) PWHT (-17°C)</span>
+                                        </label>
+                                    </div>
+                                </div>
                                 <div id="pwps-ucs66-box" class="text-[10px] font-mono leading-relaxed bg-amber-950/30 border border-amber-500/40 rounded-lg p-2 text-amber-200/90">
                                     UCS-66 ön tarama: MDMT girip termal öneriyi uygulayın (ASME işlerde zorunlu şerh burada görünür).
                                 </div>
@@ -1012,6 +1026,8 @@
                         <select id="pqr-standard" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
                             <option value="API 1104">API 1104 (22. Baskı - Table 3 / 22)</option>
                             <option value="ASME Section IX">ASME Section IX (2023 - Table QW-451.1 Kalifikasyonu)</option>
+                            <option value="EN ISO 15614-1 (Level 2)">EN ISO 15614-1 (Seviye 2 - Kapsamlı Avrupa Şartları)</option>
+                            <option value="EN ISO 15614-1 (Level 1)">EN ISO 15614-1 (Seviye 1 - ASME IX Uyumlu)</option>
                         </select>
                     </div>
 
@@ -1468,6 +1484,57 @@
                                         <span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-mono">ASTM E23</span>
                                     </div>
                                     <p class="text-[10px] text-slate-400"><b>10x10 mm V-Çentik:</b> Dikiş ve ITAB merkezinde 45° çentik. Düşük sıcaklık tokluk enerjisini (Joule) ölçer.</p>
+                                </div>
+                            </div>
+
+                            <!-- Charpy In-Depth Engineering & Placement Standard Guidance -->
+                            <div class="mt-3.5 p-3.5 rounded-xl bg-gradient-to-br from-amber-950/30 via-slate-950 to-slate-900 border border-amber-500/40 space-y-2.5">
+                                <div class="flex items-center justify-between pb-2 border-b border-amber-500/20">
+                                    <h6 class="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center">
+                                        <i data-lucide="book-open" class="w-3.5 h-3.5 mr-1.5 text-amber-400"></i>
+                                        Mühendislik Notu: Charpy Numune Sayısı, Çentik Yerleşimi & Standart Dayanakları
+                                    </h6>
+                                    <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono border border-amber-500/30">
+                                        ASME Sec. IX & API 1104
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px] text-slate-300">
+                                    <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1.5">
+                                        <div class="font-bold text-sky-400 flex items-center">
+                                            <i data-lucide="compass" class="w-3 h-3 mr-1"></i> ASME Section IX (QW-170 / QW-463.1f)
+                                        </div>
+                                        <p class="text-[10px] text-slate-400 leading-relaxed">
+                                            Tasarım kodu (ASME Sec VIII UG-84 veya B31.3) darbe tokluğu şart koştuğunda; <b>1 set Kaynak Metali (3 adet)</b> ve <b>1 set ITAB/HAZ (3 adet)</b> olmak üzere toplam <b>6 adet</b> numune zorunludur. Numuneler kupon yüzeyine paralel, kaynak eksenine dik kesitlerden çıkarılır. Borularda saat 03:00 (WM) ve 09:00 (HAZ) pozisyonları kullanılır.
+                                        </p>
+                                        <div class="text-[9.5px] font-mono text-amber-300/90 bg-amber-950/40 p-1.5 rounded border border-amber-900/40">
+                                            QW-403.6 Kuralı: Tokluk testi gerektiren WPS'te min. kalınlık kupon kalınlığı T veya T/2 ile dondurulur.
+                                        </div>
+                                    </div>
+                                    <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1.5">
+                                        <div class="font-bold text-amber-400 flex items-center">
+                                            <i data-lucide="gauge" class="w-3 h-3 mr-1"></i> API 1104 Category II (Boru Hatları)
+                                        </div>
+                                        <p class="text-[10px] text-slate-400 leading-relaxed">
+                                            Çevresel boru kaynaklarında pozisyon (ısı girdisi ve soğuma hızı) doğrudan mikroyapıyı değiştirdiğinden; <b>12:00 (Düz/Tepe)</b>, <b>03:00 (Dikey/Yan)</b> ve <b>06:00 (Tavan/Dip)</b> olmak üzere 3 kritik kadrandan (her kadrandan 1 set WM + 1 set HAZ) toplam <b>18 adet (6 set)</b> numune çıkarılır.
+                                        </p>
+                                        <div class="text-[9.5px] font-mono text-amber-300/90 bg-amber-950/40 p-1.5 rounded border border-amber-900/40">
+                                            Dayanak: CSA Z662 §7.2.5, DNV-ST-F101 Tablo B-1, API 1104 Annex A (ECA: 6 Charpy + 6 CTOD).
+                                        </div>
+                                    </div>
+                                    <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1.5">
+                                        <div class="font-bold text-rose-400 flex items-center">
+                                            <i data-lucide="target" class="w-3 h-3 mr-1"></i> Çentik (Notch) Konumu & Sub-Size
+                                        </div>
+                                        <p class="text-[10px] text-slate-400 leading-relaxed">
+                                            <b>WM:</b> Dikiş ekseni tam merkezi.<br>
+                                            <b>FL:</b> Ergime çizgisi (Fusion Line / %50 WM + %50 HAZ).<br>
+                                            <b>FL+2mm / FL+5mm:</b> Kaba taneli ve ince taneli ITAB tokluk profili.<br>
+                                            Et kalınlığı &lt; 12 mm ise ASTM A370 uyarınca alt boyut (sub-size) numuneler kullanılır.
+                                        </p>
+                                        <div class="text-[9.5px] font-mono text-emerald-300/90 bg-emerald-950/40 p-1.5 rounded border border-emerald-900/40">
+                                            10×10 mm (%100) | 10×7.5 (%83) | 10×5 (%67) | 10×3.3 (%50)
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2506,7 +2573,9 @@
     <script src="/static/js/position_3d.js?v=4.0"></script>
     <script src="/static/js/pipe_3d.js?v=3.8"></script>
     <script src="/static/js/pqr_forecast_3d.js?v=1.0"></script>
-    <script src="/static/js/app.js?v=3.11"></script>
+    <script src="/static/js/modules/wpq.js?v=1.0"></script>
+    <script src="/static/js/modules/autosave.js?v=1.0"></script>
+    <script src="/static/js/app.js?v=3.12"></script>
     <script>
         // Initialize Lucide Icons on start
         if (window.lucide) {

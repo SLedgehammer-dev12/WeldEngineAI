@@ -4,14 +4,15 @@ API 1104 5.4.2.12
 ASME QW-410.26
 """
 
-from ..base import AuditContext, CheckResult, pass_check, warning_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, warning_check
 
 
 def check_cleaning(ctx: AuditContext) -> CheckResult:
     """Check cleaning method compatibility."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     pqr_clean = ctx.pqr_get("cleaning_method")
     wps_clean = ctx.wps_get("cleaning_method")

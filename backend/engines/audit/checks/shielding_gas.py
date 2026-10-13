@@ -4,14 +4,15 @@ API 1104 5.4.2.7.a/b
 ASME QW-408.2 / QW-408.9
 """
 
-from ..base import AuditContext, CheckResult, pass_check, fail_check
+from typing import List, Dict, Any
+from ..base import AuditContext, CheckResult, AuditCheck, pass_check, fail_check
 
 
 def check_shielding_gas(ctx: AuditContext) -> CheckResult:
     """Check shielding gas and flow rate compatibility."""
-    checks = []
-    violations = []
-    qualified_ranges = {}
+    checks: List[AuditCheck] = []
+    violations: List[str] = []
+    qualified_ranges: Dict[str, Any] = {}
     
     # Shielding Gas
     pqr_gas = ctx.pqr_str("shielding_gas")

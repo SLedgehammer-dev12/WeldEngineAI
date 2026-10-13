@@ -39,6 +39,20 @@ def check_base_metal(ctx: AuditContext) -> CheckResult:
                 f"WPS malzemesi ({wps_grade}), PQR kalifikasyon sınırı (<= {pqr_grade}) içindedir."
             ))
         qualified_ranges["base_metal"] = f"Nominal SMYS <= {pqr_smys} ksi ({pqr_grade} ve daha düşük kaliteler)"
+    elif ctx.is_iso:
+        from backend.engines.iso15614_engine import evaluate_iso15608_group, evaluate_iso15614_material_scope
+        pqr_bm = ctx.pqr_str("base_metal_1") or ctx.pqr_str("base_metal") or "S355"
+        wps_bm = ctx.wps_str("base_metal_1") or ctx.wps_str("base_metal") or "S355"
+        pqr_grp = ctx.pqr_get("iso15608_group") or evaluate_iso15608_group(pqr_bm)["iso15608_group"]
+        wps_grp = ctx.wps_get("iso15608_group") or evaluate_iso15608_group(wps_bm)["iso15608_group"]
+        iso_level = 1 if ("Level 1" in ctx.standard or "Seviye 1" in ctx.standard) else 2
+        res = evaluate_iso15614_material_scope(pqr_grp, wps_grp, level=iso_level)
+        qualified_ranges["base_metal"] = f"ISO/TR 15608 Grup {pqr_grp} Kapsamı"
+        if not res["is_qualified"]:
+            violations.append(res["rule_basis"])
+            checks.append(fail_check("Ana Malzeme Grubu (ISO/TR 15608)", "EN ISO 15614-1 Tablo 3/4", res["rule_basis"]))
+        else:
+            checks.append(pass_check("Ana Malzeme Grubu (ISO/TR 15608)", "EN ISO 15614-1 Tablo 3/4", f"WPS grubu ({wps_grp}) PQR grubu ({pqr_grp}) kapsamındadır."))
     else:
         p_eval = evaluate_asme_p_number_scope(
             pqr_p_no=ctx.pqr_get("p_number", 1),

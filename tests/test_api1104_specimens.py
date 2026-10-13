@@ -135,8 +135,43 @@ def test_api1104_annex_a_ctod_cvn():
     assert specs["charpy_cvn"] == 6
     assert res["total_destructive_count"] == 8 + 6 + 6  # 20 specimens
     
-    # Check layout coordinates contain CTOD and CVN
+    # Check layout coordinates contain 6 CTOD (3 WM + 3 HAZ) and 2 CVN sets
     ctod_locs = [loc for loc in res["layout_coordinates"] if "ctod" in loc["id"].lower()]
-    assert len(ctod_locs) == 4
+    assert len(ctod_locs) == 6
+    wm_ctods = [loc for loc in ctod_locs if "wm" in loc["type"].lower()]
+    haz_ctods = [loc for loc in ctod_locs if "haz" in loc["type"].lower()]
+    assert len(wm_ctods) == 3
+    assert len(haz_ctods) == 3
     cvn_locs = [loc for loc in res["layout_coordinates"] if "cvn" in loc["id"].lower()]
     assert len(cvn_locs) == 2
+    # Verify explanatory note present
+    assert any("CTOD numuneleri 3 ana kadrana" in n for n in res["notes"])
+
+
+def test_clock_position_formatting():
+    """Verify that _format_clock_pos avoids 'HH:60' minute overflows and handles boundaries."""
+    from backend.engines.api1104_engine import _format_clock_pos, generate_api1104_specimen_locations
+    assert _format_clock_pos(0.0) == "12:00"
+    assert _format_clock_pos(30.0) == "01:00"
+    assert _format_clock_pos(90.0) == "03:00"
+    assert _format_clock_pos(180.0) == "06:00"
+    assert _format_clock_pos(270.0) == "09:00"
+    assert _format_clock_pos(29.9) == "01:00"   # Not "12:60"
+    assert _format_clock_pos(89.9) == "03:00"   # Not "02:60"
+    assert _format_clock_pos(359.9) == "12:00"  # Not "11:60"
+
+    locs = generate_api1104_specimen_locations(
+        od_mm=219.1, is_thick=False, tensile_count=2, nick_break_count=2, bend_count=4, is_category_2=False
+    )
+    for loc in locs:
+        clock = loc["clock"]
+        h_str, m_str = clock.split(":")
+        h, m = int(h_str), int(m_str)
+        assert 1 <= h <= 12, f"Hour {h} out of bounds in {clock}"
+        assert 0 <= m < 60, f"Minute {m} out of bounds in {clock}"
+
+
+def test_footnote_a_smys_threshold():
+    """Verify Table 3 footnote a cites 42.1 ksi SMYS."""
+    res = get_api1104_test_specimens(od_mm=50.0, wall_thickness_mm=4.0, smys_ksi=52.2)
+    assert any("42.1 ksi" in fn["text"] for fn in res["footnote_legend"].values())
