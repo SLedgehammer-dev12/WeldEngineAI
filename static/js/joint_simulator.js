@@ -701,44 +701,47 @@ class JointSimulator2D {
 
         const isTypeA = (fitting === "reinforcing_sleeve");
         const isFullSleeve = (fitting === "full_encirclement_sleeve");
+        const isSplitTee = (fitting === "split_tee");
 
         let fittingTitle = "SPLIT-TEE";
         if (isFullSleeve) fittingTitle = "FULL ENCIRCLEMENT SLEEVE (Tip B)";
         else if (isTypeA) fittingTitle = "REINFORCING SLEEVE (Tip A)";
 
-        const width = 540;
-        const height = 305;
+        // Total SVG ViewBox: 720 x 340 (Dual-view: Context Assembly on left, Macro Detail on right)
+        const width = 720;
+        const height = 340;
 
-        // Scale: px per mm (ensure all components fit comfortably with clearance)
-        const totalStackMm = thVal + tfVal + 4.0 + 2.5;
-        const scale = Math.min(160 / totalStackMm, 8.2);
+        // Macro Detail geometry (Right side: X from 180 to 695)
+        const macroCenterX = 450;
+        const scale = Math.min(130 / (tfVal + thVal + 6.0), 9.0);
+        const rad = (bVal * Math.PI) / 180;
 
-        const centerX = 270;
-        const baselineY = 265; // Carrier pipe ID bottom
+        // Vertical stack
+        const baselineY = 275; // Carrier pipe ID bottom
         const carrierTopY = baselineY - (thVal * scale); // Carrier pipe OD
+        const standoffPx = Math.max(7, sVal * scale);
+        const sleeveBotY = carrierTopY - standoffPx; // Sleeve ID
+        const sleeveTopY = sleeveBotY - (tfVal * scale); // Sleeve OD
 
-        // Standoff clearance gap between carrier pipe OD and sleeve ID outside backing strip
-        const standoffPx = Math.max(7, Math.min(13, sVal * scale));
-        const sleeveBotY = carrierTopY - standoffPx; // Sleeve inner surface (ID)
-        const sleeveTopY = sleeveBotY - (tfVal * scale); // Sleeve outer surface (OD)
-
-        // Backing strip (Altlık Laması): Mild steel bar ~30 mm wide x 4 mm thick
+        // Backing strip (Altlık Laması ~30 mm x 4 mm)
         const stripWPx = Math.max(90, Math.min(130, 30.0 * scale));
         const stripHPx = Math.max(16, Math.min(22, 4.0 * scale));
-        const stripLeftX = centerX - (stripWPx / 2);
-        const stripRightX = centerX + (stripWPx / 2);
+        const stripLeftX = macroCenterX - (stripWPx / 2);
+        const stripRightX = macroCenterX + (stripWPx / 2);
 
-        // Bevel groove geometry
-        const rad = (bVal * Math.PI) / 180;
-        const gapPx = Math.max(14, Math.min(24, gVal * scale));
-        const facePx = Math.max(6, Math.min(12, fVal * scale));
+        // Bevel geometry
+        const gapPx = Math.max(16, Math.min(26, gVal * scale));
+        const facePx = Math.max(7, Math.min(14, fVal * scale));
         const bevelHeightPx = Math.max(0, (tfVal * scale) - facePx);
         const bevelWidthPx = bevelHeightPx * Math.tan(rad);
 
-        const leftRootX = centerX - (gapPx / 2);
-        const rightRootX = centerX + (gapPx / 2);
+        const leftRootX = macroCenterX - (gapPx / 2);
+        const rightRootX = macroCenterX + (gapPx / 2);
         const leftTopX = leftRootX - bevelWidthPx;
         const rightTopX = rightRootX + bevelWidthPx;
+
+        const leftPlateX = 180;
+        const rightPlateX = 690;
 
         // Obtain or synthesize realistic pass list
         let passList = (Array.isArray(passes) && passes.length > 0) ? [...passes] : [];
@@ -818,18 +821,82 @@ class JointSimulator2D {
             return "url(#passFillGrad)";
         };
 
-        const carrierMidY = (carrierTopY + baselineY) / 2;
-        const leftPlateX = 35;
-        const rightPlateX = 505;
+        // Assembly Context View (Left side circular pipe and sleeve shells)
+        const cxPipe = 80;
+        const cyPipe = 185;
+        const rPipeIn = 42;
+        const rPipeOut = 50;
+        const rSleeveIn = 52.5;
+        const rSleeveOut = 60;
+
+        let assemblySvg = `
+            <!-- ASSEMBLY CONTEXT VIEW (LEFT) -->
+            <g id="assembly-context">
+                <rect x="12" y="10" width="138" height="22" rx="4" fill="#0f172a" stroke="#334155" stroke-width="1" />
+                <text x="81" y="24" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="monospace" font-weight="bold">GENEL MONTAJ KESİTİ</text>
+
+                <!-- Pipe fluid cross section -->
+                <circle cx="${cxPipe}" cy="${cyPipe}" r="${rPipeIn}" fill="#0369a1" fill-opacity="0.25" stroke="#0284c7" stroke-width="1" stroke-dasharray="3,2" />
+                <text x="${cxPipe}" y="${cyPipe + 3}" text-anchor="middle" fill="#38bdf8" font-size="8" font-family="sans-serif" font-weight="bold">CANLI HAT</text>
+
+                <!-- Carrier Pipe Wall -->
+                <circle cx="${cxPipe}" cy="${cyPipe}" r="${rPipeOut}" fill="none" stroke="#64748b" stroke-width="${rPipeOut - rPipeIn}" />
+
+                <!-- Bottom Sleeve Half (180 to 360 deg) -->
+                <path d="M ${cxPipe - rSleeveOut} ${cyPipe}
+                         A ${rSleeveOut} ${rSleeveOut} 0 0 0 ${cxPipe + rSleeveOut} ${cyPipe}
+                         L ${cxPipe + rSleeveIn} ${cyPipe}
+                         A ${rSleeveIn} ${rSleeveIn} 0 0 1 ${cxPipe - rSleeveIn} ${cyPipe} Z"
+                      fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+
+                <!-- Top Sleeve Half -->
+                ${isSplitTee ? `
+                <!-- Split-Tee Top Half with Extruded Branch Neck -->
+                <path d="M ${cxPipe - rSleeveOut} ${cyPipe}
+                         A ${rSleeveOut} ${rSleeveOut} 0 0 1 ${cxPipe - 16} ${cyPipe - rSleeveOut + 2}
+                         L ${cxPipe - 16} ${cyPipe - rSleeveOut - 35}
+                         L ${cxPipe + 16} ${cyPipe - rSleeveOut - 35}
+                         L ${cxPipe + 16} ${cyPipe - rSleeveOut + 2}
+                         A ${rSleeveOut} ${rSleeveOut} 0 0 1 ${cxPipe + rSleeveOut} ${cyPipe}
+                         L ${cxPipe + rSleeveIn} ${cyPipe}
+                         A ${rSleeveIn} ${rSleeveIn} 0 0 0 ${cxPipe - rSleeveIn} ${cyPipe} Z"
+                      fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+                <rect x="${cxPipe - 11}" y="${cyPipe - rSleeveOut - 35}" width="22" height="35" fill="#0284c7" fill-opacity="0.2" />
+                <text x="${cxPipe}" y="${cyPipe - rSleeveOut - 18}" text-anchor="middle" fill="#a5b4fc" font-size="7.5" font-weight="bold">Branşman</text>
+                ` : `
+                <!-- Full Encirclement Sleeve Top Half -->
+                <path d="M ${cxPipe - rSleeveOut} ${cyPipe}
+                         A ${rSleeveOut} ${rSleeveOut} 0 0 1 ${cxPipe + rSleeveOut} ${cyPipe}
+                         L ${cxPipe + rSleeveIn} ${cyPipe}
+                         A ${rSleeveIn} ${rSleeveIn} 0 0 0 ${cxPipe - rSleeveIn} ${cyPipe} Z"
+                      fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+                `}
+
+                <!-- Two Longitudinal Seams with Backing Strips at 9 and 3 o'clock -->
+                <rect x="${cxPipe - rSleeveOut - 2}" y="${cyPipe - 5}" width="6" height="10" fill="#10b981" rx="1" />
+                <line x1="${cxPipe - rSleeveOut}" y1="${cyPipe}" x2="${cxPipe - rSleeveIn}" y2="${cyPipe}" stroke="#f59e0b" stroke-width="2.5" />
+
+                <rect x="${cxPipe + rSleeveIn - 2}" y="${cyPipe - 5}" width="6" height="10" fill="#10b981" rx="1" />
+                <line x1="${cxPipe + rSleeveIn}" y1="${cyPipe}" x2="${cxPipe + rSleeveOut}" y2="${cyPipe}" stroke="#f59e0b" stroke-width="2.5" />
+
+                <!-- Zoom Magnifier Circle on Right Seam -->
+                <circle cx="${cxPipe + rSleeveOut}" cy="${cyPipe}" r="14" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3,2" />
+                <text x="${cxPipe + rSleeveOut}" y="${cyPipe + 22}" text-anchor="middle" fill="#fbbf24" font-size="7.5" font-weight="bold">Boyuna Dikiş</text>
+
+                <!-- Zoom Cones expanding into macro detail -->
+                <line x1="${cxPipe + rSleeveOut + 14}" y1="${cyPipe - 8}" x2="${leftPlateX - 5}" y2="85" stroke="#f59e0b" stroke-width="1" stroke-dasharray="2,2" opacity="0.6" />
+                <line x1="${cxPipe + rSleeveOut + 14}" y1="${cyPipe + 8}" x2="${leftPlateX - 5}" y2="280" stroke="#f59e0b" stroke-width="1" stroke-dasharray="2,2" opacity="0.6" />
+            </g>
+        `;
 
         let svg = `
         <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto select-none">
             <defs>
                 <pattern id="pipeHatchL" width="10" height="10" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
-                    <line x1="0" y1="0" x2="0" y2="10" stroke="#64748b" stroke-width="1" opacity="0.35" />
+                    <line x1="0" y1="0" x2="0" y2="10" stroke="#64748b" stroke-width="1" opacity="0.4" />
                 </pattern>
                 <pattern id="sleeveHatchL" width="10" height="10" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse">
-                    <line x1="0" y1="0" x2="0" y2="10" stroke="#38bdf8" stroke-width="1" opacity="0.32" />
+                    <line x1="0" y1="0" x2="0" y2="10" stroke="#38bdf8" stroke-width="1" opacity="0.35" />
                 </pattern>
                 <linearGradient id="backingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="#059669" stop-opacity="0.95"/>
@@ -857,18 +924,21 @@ class JointSimulator2D {
                 </linearGradient>
             </defs>
 
+            ${assemblySvg}
+
+            <!-- MACRO DETAIL VIEW (RIGHT) -->
             <!-- Top Status Badges -->
             <g class="joint-quick-info">
-                <rect x="12" y="10" width="205" height="22" rx="4" fill="#064e3b" stroke="#10b981" stroke-width="1" />
-                <text x="114" y="24" text-anchor="middle" fill="#34d399" font-size="9" font-family="monospace" font-weight="bold">
+                <rect x="180" y="10" width="180" height="22" rx="4" fill="#064e3b" stroke="#10b981" stroke-width="1" />
+                <text x="270" y="24" text-anchor="middle" fill="#34d399" font-size="9" font-family="monospace" font-weight="bold">
                     ${fittingTitle} Boyuna Alın
                 </text>
-                <rect x="223" y="10" width="145" height="22" rx="4" fill="#022c22" stroke="#10b981" stroke-width="1" />
-                <text x="295" y="24" text-anchor="middle" fill="#34d399" font-size="9" font-family="monospace" font-weight="bold">
+                <rect x="368" y="10" width="150" height="22" rx="4" fill="#022c22" stroke="#10b981" stroke-width="1" />
+                <text x="443" y="24" text-anchor="middle" fill="#34d399" font-size="9" font-family="monospace" font-weight="bold">
                     Boru: t<tspan baseline-shift="sub" font-size="7">h</tspan> = ${thVal.toFixed(1)} mm
                 </text>
-                <rect x="374" y="10" width="154" height="22" rx="4" fill="#1e1b4b" stroke="#6366f1" stroke-width="1" />
-                <text x="451" y="24" text-anchor="middle" fill="#a5b4fc" font-size="9" font-family="monospace" font-weight="bold">
+                <rect x="526" y="10" width="164" height="22" rx="4" fill="#1e1b4b" stroke="#6366f1" stroke-width="1" />
+                <text x="608" y="24" text-anchor="middle" fill="#a5b4fc" font-size="9" font-family="monospace" font-weight="bold">
                     Kovan: t<tspan baseline-shift="sub" font-size="7">f</tspan> = ${tfVal.toFixed(1)} mm
                 </text>
             </g>
@@ -878,14 +948,14 @@ class JointSimulator2D {
             <rect x="${leftPlateX}" y="${carrierTopY}" width="${rightPlateX - leftPlateX}" height="${baselineY - carrierTopY}" fill="url(#pipeHatchL)" />
             
             <!-- Pressurized Flow Indicator Line -->
-            <line x1="${leftPlateX + 15}" y1="${carrierMidY}" x2="${rightPlateX - 15}" y2="${carrierMidY}" stroke="#38bdf8" stroke-dasharray="8 4" stroke-width="1.3" opacity="0.6" />
-            <text x="${centerX}" y="${carrierMidY + 3.5}" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="bold" font-family="sans-serif">
+            <line x1="${leftPlateX + 15}" y1="${(carrierTopY + baselineY) / 2}" x2="${rightPlateX - 15}" y2="${(carrierTopY + baselineY) / 2}" stroke="#38bdf8" stroke-dasharray="8 4" stroke-width="1.2" opacity="0.6" />
+            <text x="${macroCenterX}" y="${(carrierTopY + baselineY) / 2 + 3.5}" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="bold" font-family="sans-serif">
                 TAŞIYICI ANA BORU (BASINÇLI CANLI HAT) — t<tspan baseline-shift="sub" font-size="7">h</tspan> = ${thVal.toFixed(1)} mm
             </text>
 
-            <!-- Backing Strip (Altlık Laması): Sits between sleeve root and carrier pipe -->
+            <!-- Backing Strip (Altlık Laması ~30x4 mm): Sits between sleeve root and carrier pipe -->
             <rect x="${stripLeftX}" y="${sleeveBotY}" width="${stripWPx}" height="${stripHPx}" rx="2.5" fill="url(#backingGrad)" stroke="#10b981" stroke-width="1.5" />
-            <text x="${centerX}" y="${sleeveBotY + (stripHPx / 2) + 3.5}" text-anchor="middle" fill="#ecfdf5" font-size="8.5" font-weight="bold" font-family="monospace">
+            <text x="${macroCenterX}" y="${sleeveBotY + (stripHPx / 2) + 3.5}" text-anchor="middle" fill="#ecfdf5" font-size="8.5" font-weight="bold" font-family="monospace">
                 ALTLIK LAMASI (30×4 mm)
             </text>
 
@@ -902,7 +972,7 @@ class JointSimulator2D {
                      L ${leftRootX} ${sleeveBotY}
                      L ${leftPlateX} ${sleeveBotY} Z"
                   fill="url(#sleeveHatchL)" />
-            <text x="${(leftPlateX + leftTopX) / 2}" y="${(sleeveTopY + sleeveBotY) / 2 + 4}" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-weight="bold">
+            <text x="${(leftPlateX + leftTopX) / 2}" y="${(sleeveTopY + sleeveBotY) / 2 + 4}" text-anchor="middle" fill="#38bdf8" font-size="9" font-weight="bold">
                 SOL KOVAN YARISI (t<tspan baseline-shift="sub" font-size="7">f</tspan> = ${tfVal.toFixed(1)})
             </text>
 
@@ -919,12 +989,12 @@ class JointSimulator2D {
                      L ${rightRootX} ${sleeveBotY}
                      L ${rightRootX} ${sleeveBotY - facePx} Z"
                   fill="url(#sleeveHatchL)" />
-            <text x="${(rightTopX + rightPlateX) / 2}" y="${(sleeveTopY + sleeveBotY) / 2 + 4}" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-weight="bold">
+            <text x="${(rightTopX + rightPlateX) / 2}" y="${(sleeveTopY + sleeveBotY) / 2 + 4}" text-anchor="middle" fill="#38bdf8" font-size="9" font-weight="bold">
                 SAĞ KOVAN YARISI (t<tspan baseline-shift="sub" font-size="7">f</tspan> = ${tfVal.toFixed(1)})
             </text>
 
             <!-- Seam Centerline -->
-            <line x1="${centerX}" y1="${sleeveTopY - 22}" x2="${centerX}" y2="${sleeveBotY + stripHPx + 8}" stroke="#ef4444" stroke-dasharray="6 3" stroke-width="1" opacity="0.85" />
+            <line x1="${macroCenterX}" y1="${sleeveTopY - 20}" x2="${macroCenterX}" y2="${sleeveBotY + stripHPx + 6}" stroke="#ef4444" stroke-dasharray="6,3" stroke-width="1" opacity="0.85" />
 
             <!-- Dynamic Weld Passes Group -->
             <g id="longitudinal-weld-passes">
@@ -944,7 +1014,7 @@ class JointSimulator2D {
             const isSelected = this.selectedPassIndex === idx;
             const pType = passTypeOf(p, idx);
             const fillGrad = passFillOf(pType, isSelected);
-            const strokeColor = isSelected ? "#ffffff" : (pType === "root" ? "#d97706" : (pType === "cap" ? "#047857" : "#0284c7"));
+            const strokeColor = isSelected ? "#ffffff" : (pType === "root" ? "#b45309" : (pType === "cap" ? "#065f46" : "#0369a1"));
             const strokeW = isSelected ? 2.2 : 1.1;
 
             const layerNum = Number(p.layer_index);
@@ -956,27 +1026,28 @@ class JointSimulator2D {
             const beadCount = Number(p.bead_count) || 1;
 
             let beadPath = "";
+            const penPx = 3.5;
+            const crownHPx = Math.max(8, 2.2 * scale);
+
             if (idx === 0) {
-                // Root Pass: rests on backing strip, penetrates 3.0px into the strip, fuses bevel root faces
-                const penPx = 3.0;
-                beadPath = `M ${(centerX - wBot).toFixed(1)} ${yBot.toFixed(1)}
-                            Q ${centerX} ${(yBot + penPx).toFixed(1)} ${(centerX + wBot).toFixed(1)} ${yBot.toFixed(1)}
-                            L ${(centerX + wTop).toFixed(1)} ${yTop.toFixed(1)}
-                            Q ${centerX} ${(yTop - 1.8).toFixed(1)} ${(centerX - wTop).toFixed(1)} ${yTop.toFixed(1)} Z`;
+                // Root Pass: penetrating into backing strip, fusing bevel root faces
+                beadPath = `M ${(macroCenterX - wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            Q ${macroCenterX} ${(yBot + penPx).toFixed(1)} ${(macroCenterX + wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            L ${(macroCenterX + wTop).toFixed(1)} ${yTop.toFixed(1)}
+                            Q ${macroCenterX} ${(yTop - 2.0).toFixed(1)} ${(macroCenterX - wTop).toFixed(1)} ${yTop.toFixed(1)} Z`;
             } else if (idx === totalPasses - 1) {
                 // Cap Pass: crowned reinforcement bead overlapping sleeve bevel shoulders by toe reinforcement width
                 const toeExtPx = Math.max(5, 2.0 * scale);
-                const crownHPx = Math.max(8, 2.0 * scale);
-                beadPath = `M ${(centerX - wBot).toFixed(1)} ${yBot.toFixed(1)}
-                            Q ${centerX} ${(yBot - 1.5).toFixed(1)} ${(centerX + wBot).toFixed(1)} ${yBot.toFixed(1)}
-                            L ${(centerX + wTop + toeExtPx).toFixed(1)} ${yTop.toFixed(1)}
-                            Q ${centerX} ${(yTop - crownHPx).toFixed(1)} ${(centerX - wTop - toeExtPx).toFixed(1)} ${yTop.toFixed(1)} Z`;
+                beadPath = `M ${(macroCenterX - wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            Q ${macroCenterX} ${(yBot - 1.5).toFixed(1)} ${(macroCenterX + wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            L ${(macroCenterX + wTop + toeExtPx).toFixed(1)} ${yTop.toFixed(1)}
+                            Q ${macroCenterX} ${(yTop - crownHPx).toFixed(1)} ${(macroCenterX - wTop - toeExtPx).toFixed(1)} ${yTop.toFixed(1)} Z`;
             } else {
                 // Hot and Fill passes
-                beadPath = `M ${(centerX - wBot).toFixed(1)} ${yBot.toFixed(1)}
-                            Q ${centerX} ${(yBot - 1.5).toFixed(1)} ${(centerX + wBot).toFixed(1)} ${yBot.toFixed(1)}
-                            L ${(centerX + wTop).toFixed(1)} ${yTop.toFixed(1)}
-                            Q ${centerX} ${(yTop - 1.8).toFixed(1)} ${(centerX - wTop).toFixed(1)} ${yTop.toFixed(1)} Z`;
+                beadPath = `M ${(macroCenterX - wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            Q ${macroCenterX} ${(yBot - 1.5).toFixed(1)} ${(macroCenterX + wBot).toFixed(1)} ${yBot.toFixed(1)}
+                            L ${(macroCenterX + wTop).toFixed(1)} ${yTop.toFixed(1)}
+                            Q ${macroCenterX} ${(yTop - 2.0).toFixed(1)} ${(macroCenterX - wTop).toFixed(1)} ${yTop.toFixed(1)} Z`;
             }
 
             // Split bead lines
@@ -984,8 +1055,8 @@ class JointSimulator2D {
             if (beadCount > 1) {
                 for (let k = 1; k < beadCount; k++) {
                     const u = k / beadCount;
-                    const xb = centerX - wBot + (2 * wBot) * u;
-                    const xt = centerX - wTop + (2 * wTop) * u;
+                    const xb = macroCenterX - wBot + (2 * wBot) * u;
+                    const xt = macroCenterX - wTop + (2 * wTop) * u;
                     beadSplitLines += `<line x1="${xb.toFixed(1)}" y1="${yBot.toFixed(1)}" x2="${xt.toFixed(1)}" y2="${yTop.toFixed(1)}" stroke="#fde047" stroke-width="1.2" stroke-dasharray="3,2" />`;
                 }
             }
@@ -1013,7 +1084,7 @@ class JointSimulator2D {
                     <title>${titleText}</title>
                 </path>
                 ${beadSplitLines}
-                <text x="${centerX}" y="${((yBot + yTop) / 2 + 3.5).toFixed(1)}"
+                <text x="${macroCenterX}" y="${((yBot + yTop) / 2 + 3.5).toFixed(1)}"
                       text-anchor="middle"
                       fill="${isSelected ? '#000000' : '#ffffff'}"
                       font-size="${totalPasses > 5 ? 8.5 : 9.5}"
@@ -1030,27 +1101,27 @@ class JointSimulator2D {
             </g>
 
             <!-- Clearance Standoff Gap Annotation (Left Flank) -->
-            <line x1="125" y1="${sleeveBotY}" x2="125" y2="${carrierTopY}" stroke="#38bdf8" stroke-width="1.2" />
-            <polygon points="125,${sleeveBotY} 122,${sleeveBotY + 4} 128,${sleeveBotY + 4}" fill="#38bdf8" />
-            <polygon points="125,${carrierTopY} 122,${carrierTopY - 4} 128,${carrierTopY - 4}" fill="#38bdf8" />
-            <text x="132" y="${(sleeveBotY + carrierTopY) / 2 + 3}" fill="#38bdf8" font-size="7.5" font-family="monospace">
+            <line x1="230" y1="${sleeveBotY}" x2="230" y2="${carrierTopY}" stroke="#38bdf8" stroke-width="1.2" />
+            <polygon points="230,${sleeveBotY} 227,${sleeveBotY + 4} 233,${sleeveBotY + 4}" fill="#38bdf8" />
+            <polygon points="230,${carrierTopY} 227,${carrierTopY - 4} 233,${carrierTopY - 4}" fill="#38bdf8" />
+            <text x="238" y="${(sleeveBotY + carrierTopY) / 2 + 3}" fill="#38bdf8" font-size="7.5" font-family="monospace">
                 Montaj Boşluğu: ~${sVal.toFixed(1)} mm
             </text>
 
             <!-- Backing Strip Safety Callout (API 1104 Annex B) -->
-            <line x1="${stripRightX}" y1="${sleeveBotY + (stripHPx / 2)}" x2="${stripRightX + 40}" y2="${sleeveBotY + stripHPx + 18}" stroke="#10b981" stroke-width="1.5" />
-            <polygon points="${stripRightX},${sleeveBotY + (stripHPx / 2)} ${stripRightX + 7},${sleeveBotY + (stripHPx / 2) - 4} ${stripRightX + 5},${sleeveBotY + (stripHPx / 2) + 4}" fill="#10b981" />
-            <rect x="${stripRightX + 40}" y="${sleeveBotY + stripHPx + 4}" width="168" height="30" rx="4" fill="#064e3b" stroke="#10b981" stroke-width="1" />
-            <text x="${stripRightX + 46}" y="${sleeveBotY + stripHPx + 17}" fill="#34d399" font-size="8.5" font-family="monospace" font-weight="bold">
+            <line x1="${stripRightX}" y1="${sleeveBotY + (stripHPx / 2)}" x2="${stripRightX + 35}" y2="${sleeveBotY + stripHPx + 22}" stroke="#10b981" stroke-width="1.5" />
+            <polygon points="${stripRightX},${sleeveBotY + (stripHPx / 2)} ${stripRightX + 6},${sleeveBotY + (stripHPx / 2) - 3} ${stripRightX + 4},${sleeveBotY + (stripHPx / 2) + 4}" fill="#10b981" />
+            <rect x="${stripRightX + 35}" y="${sleeveBotY + stripHPx + 6}" width="168" height="30" rx="4" fill="#064e3b" stroke="#10b981" stroke-width="1" />
+            <text x="${stripRightX + 41}" y="${sleeveBotY + stripHPx + 19}" fill="#34d399" font-size="8.5" font-family="monospace" font-weight="bold">
                 ALTLIK LAMASI KORUMASI
             </text>
-            <text x="${stripRightX + 46}" y="${sleeveBotY + stripHPx + 28}" fill="#a7f3d0" font-size="7.5">
+            <text x="${stripRightX + 41}" y="${sleeveBotY + stripHPx + 30}" fill="#a7f3d0" font-size="7.5">
                 API 1104 §B.4: Arkın ana boruya teması yasak
             </text>
 
             <!-- Bevel Angle Arc Dimension -->
             <path d="M ${rightTopX - 10} ${sleeveTopY} A 16 16 0 0 1 ${rightRootX + 10} ${sleeveTopY + 16}" fill="none" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="2,2" />
-            <text x="${rightTopX + 6}" y="${sleeveTopY - 6}" fill="#f59e0b" font-size="9" font-family="monospace" font-weight="bold">
+            <text x="${rightTopX + 8}" y="${sleeveTopY - 6}" fill="#f59e0b" font-size="9" font-family="monospace" font-weight="bold">
                 Ağız Açısı: ${bVal}° (Dahil 2α=${(bVal * 2).toFixed(0)}°)
             </text>
 
@@ -1058,23 +1129,17 @@ class JointSimulator2D {
             <line x1="${leftRootX}" y1="${sleeveBotY + 8}" x2="${rightRootX}" y2="${sleeveBotY + 8}" stroke="#f8fafc" stroke-width="1.2" />
             <polygon points="${leftRootX},${sleeveBotY + 8} ${leftRootX + 4},${sleeveBotY + 6} ${leftRootX + 4},${sleeveBotY + 10}" fill="#f8fafc" />
             <polygon points="${rightRootX},${sleeveBotY + 8} ${rightRootX - 4},${sleeveBotY + 6} ${rightRootX - 4},${sleeveBotY + 10}" fill="#f8fafc" />
-            <text x="${centerX}" y="${sleeveBotY - 4}" text-anchor="middle" fill="#f8fafc" font-size="8" font-family="monospace" font-weight="bold">
+            <text x="${macroCenterX}" y="${sleeveBotY - 4}" text-anchor="middle" fill="#f8fafc" font-size="8" font-family="monospace" font-weight="bold">
                 Kök Boşluğu: ${gVal.toFixed(1)} mm
             </text>
 
-            <!-- Sleeve Thickness tf Dimension Witness Lines & Badge (Right Side) -->
-            <line x1="${rightPlateX - 8}" y1="${sleeveTopY}" x2="528" y2="${sleeveTopY}" stroke="#6366f1" stroke-dasharray="2,2" stroke-width="1" opacity="0.6" />
-            <line x1="${rightPlateX - 8}" y1="${sleeveBotY}" x2="528" y2="${sleeveBotY}" stroke="#6366f1" stroke-dasharray="2,2" stroke-width="1" opacity="0.6" />
-            <line x1="522" y1="${sleeveTopY}" x2="522" y2="${sleeveBotY}" stroke="#6366f1" stroke-width="1.4" />
-            <polygon points="522,${sleeveTopY} 519,${sleeveTopY + 5} 525,${sleeveTopY + 5}" fill="#6366f1" />
-            <polygon points="522,${sleeveBotY} 519,${sleeveBotY - 5} 525,${sleeveBotY - 5}" fill="#6366f1" />
-
-            <!-- Carrier Pipe Thickness th Dimension Witness Lines (Left Side) -->
-            <line x1="16" y1="${carrierTopY}" x2="${leftPlateX + 8}" y2="${carrierTopY}" stroke="#10b981" stroke-dasharray="2,2" stroke-width="1" opacity="0.6" />
-            <line x1="16" y1="${baselineY}" x2="${leftPlateX + 8}" y2="${baselineY}" stroke="#10b981" stroke-dasharray="2,2" stroke-width="1" opacity="0.6" />
-            <line x1="22" y1="${carrierTopY}" x2="22" y2="${baselineY}" stroke="#10b981" stroke-width="1.4" />
-            <polygon points="22,${carrierTopY} 19,${carrierTopY + 5} 25,${carrierTopY + 5}" fill="#10b981" />
-            <polygon points="22,${baselineY} 19,${baselineY - 5} 25,${baselineY - 5}" fill="#10b981" />
+            <!-- Sleeve Thickness tf Dimension Witness Lines (Right Side) -->
+            <line x1="${rightPlateX - 8}" y1="${sleeveTopY}" x2="710" y2="${sleeveTopY}" stroke="#6366f1" stroke-dasharray="2,2" stroke-width="1" opacity="0.6" />
+            <line x1="${rightPlateX - 8}" y1="${sleeveBotY}" x2="710" y2="${sleeveBotY}" stroke="#6366f1" stroke-dasharray="2,2" stroke-width="1" opacity="0.6" />
+            <line x1="705" y1="${sleeveTopY}" x2="705" y2="${sleeveBotY}" stroke="#6366f1" stroke-width="1.4" />
+            <polygon points="705,${sleeveTopY} 702,${sleeveTopY + 5} 708,${sleeveTopY + 5}" fill="#6366f1" />
+            <polygon points="705,${sleeveBotY} 702,${sleeveBotY - 5} 708,${sleeveBotY - 5}" fill="#6366f1" />
+            <text x="705" y="${(sleeveTopY + sleeveBotY) / 2 + 3}" text-anchor="end" fill="#a5b4fc" font-size="8" font-family="monospace" transform="rotate(-90 705 ${(sleeveTopY + sleeveBotY) / 2})">tf = ${tfVal.toFixed(1)}</text>
         </svg>
         `;
 
