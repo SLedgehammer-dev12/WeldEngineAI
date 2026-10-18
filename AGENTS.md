@@ -29,6 +29,33 @@ Take the first option that fully works:
 
 Never cut: validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs, anything the user asked for.
 
+## Agent Skills & Orchestration Model (addyosmani/agent-skills)
+
+This repository follows the three-layer composition and orchestration architecture:
+
+1. **Skills (`skills/`, `.agents/skills/`, `.opencode/skills/`)** — The *how*: Executable procedures with verification criteria. Always invoke matching skills for:
+   - Specification → `spec-driven-development`
+   - Planning & Tasks → `planning-and-task-breakdown`
+   - Implementation → `incremental-implementation` + `test-driven-development`
+   - Debugging & Errors → `debugging-and-error-recovery`
+   - Review & Quality → `code-review-and-quality`
+   - Launch & Ship → `shipping-and-launch`
+   - Refactoring → `code-simplification`
+   - UI & CWV → `frontend-ui-engineering` + `performance-optimization`
+2. **Personas / Subagents (`agents/`, `.opencode/agents/`)** — The *who*: Single-perspective specialist roles:
+   - `code-reviewer`: 5-axis review before merge
+   - `security-auditor`: OWASP vulnerability audit, secrets, and injection checks
+   - `test-engineer`: Test strategy, boundary conditions, QA matrix
+   - `web-performance-auditor`: Core Web Vitals, load & render performance
+   - `welding-standards`: International welding codes & metallurgy verification
+   - `refactoring-engineer`: Technical debt & god-function decomposition
+   - `ux-engineer`: CAD SVG visualization and responsive ergonomics
+3. **Slash Commands & Orchestrator (`.opencode/command/`)** — The *when*: User entry points:
+   - `/spec`, `/plan`, `/build`, `/test`, `/review`, `/ship`, `/webperf`, `/constraints`, `/code-simplify`
+   - `/ship` acts as a **parallel fan-out orchestrator**: Dispatches `code-reviewer`, `security-auditor`, `test-engineer` (and `welding-standards` for WPS logic) concurrently, then merges findings into a single GO / NO-GO verdict.
+
+**Orchestration rule:** The user or command is the orchestrator. Personas do not invoke other personas.
+
 ## WPS Project Domain Specific Rules
 
 - Strictly adhere to international welding standards: ASME BPVC Section IX, ASME B31.8, API 1104, EN ISO 15614-1.

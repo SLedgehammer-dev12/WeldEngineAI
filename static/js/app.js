@@ -538,18 +538,31 @@ function syncScheduleDropdownWithManualThickness(prefix, manualVal) {
 }
 
 // Global Hot Tap Badge & Progression helper
+// Not: position_3d.js updateHUD etiketleriyle aynı küme (tek kaynak sayılır).
 function getHotTapBadgeAndProg(fit, view) {
     if (fit === "reinforcement_pad") {
+        if (view === "branch") {
+            return { badge: "Hot-Tap: Takviye Pedi - Branch Groove (Branşman Oluk)", prog: "Torç: Oluk Dibinde Dairesel İlerleme (fittingsiz)" };
+        }
         return {
             badge: (view === "longitudinal") ? "Hot-Tap: Takviye Pedi - İç Köşe (Branşman)" : "Hot-Tap: Takviye Pedi - Dış Köşe & Temper",
             prog: (view === "longitudinal") ? "45° Branşman Çevresel Yörünge" : "45° Sele Çevresi Torç Açısı | Çevresel İlerleme"
         };
     } else if (fit === "saddle") {
+        if (view === "branch") {
+            return { badge: "Hot-Tap: Takviye Semeri - Branch Groove (Branşman Oluk)", prog: "Torç: Oluk Dibinde Dairesel İlerleme (fittingsiz)" };
+        }
         return {
             badge: (view === "longitudinal") ? "Hot-Tap: Takviye Semeri - İç Köşe (Branşman)" : "Hot-Tap: Takviye Semeri - Dış Köşe & Temper",
             prog: (view === "longitudinal") ? "45° Branşman Çevresel Yörünge" : "45° Semer Çevresi Torç Açısı | Çevresel İlerleme"
         };
     } else if (fit === "full_encirclement_sleeve") {
+        if (view === "branch") {
+            return { badge: "Hot-Tap: Tam Saran Kovan (Tip B) - Branch Groove (Branşman Oluk)", prog: "Torç: Oluk Dibinde Dairesel İlerleme (fittingsiz)" };
+        }
+        if (view === "sb_fillet") {
+            return { badge: "Hot-Tap: Tam Saran Kovan (Tip B) - Manşon-Branşman Köşe", prog: "Torç: Manşon-Branşman Birleşiminde Dairesel İlerleme" };
+        }
         return {
             badge: (view === "longitudinal") ? "Hot-Tap: Tam Saran Kovan (Tip B) - Boyuna Alın" : "Hot-Tap: Tam Saran Kovan (Tip B) - Çevresel Köşe & Temper",
             prog: (view === "longitudinal") ? "Eksenel Boyuna İlerleme (Longitudinal)" : "45° Köşe Torç Açısı | Çevresel İlerleme"
@@ -2940,9 +2953,9 @@ async function refreshUcs66Box() {
         const need = j.requires_impact_test ? "DARBE TESTİ GEREKİR" : "MUAF (Exempt)";
         box.className = `text-[10px] font-mono leading-relaxed rounded-lg p-2 border ${j.requires_impact_test ? "bg-red-950/40 border-red-500/50 text-red-200" : "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"}`;
         
-        let details = `Temel: ${j.base_exempt_temp_celsius}°C`;
-        if (j.ratio_reduction_celsius > 0) details += ` | R İndirimi (${j.coincident_ratio}): -${j.ratio_reduction_celsius}°C`;
-        if (j.pwht_reduction_celsius > 0) details += ` | PWHT Bonusu: -${j.pwht_reduction_celsius}°C`;
+        let details = `Temel: ${SecurityUtils.escapeHtml(j.base_exempt_temp_celsius)}°C`;
+        if (j.ratio_reduction_celsius > 0) details += ` | R İndirimi (${SecurityUtils.escapeHtml(j.coincident_ratio)}): -${SecurityUtils.escapeHtml(j.ratio_reduction_celsius)}°C`;
+        if (j.pwht_reduction_celsius > 0) details += ` | PWHT Bonusu: -${SecurityUtils.escapeHtml(j.pwht_reduction_celsius)}°C`;
         
         box.innerHTML = `<strong>UCS-66 (${SecurityUtils.escapeHtml(j.governing_code || "UCS-66")} / Eğri ${SecurityUtils.escapeHtml(j.curve || "?")}): ${need}</strong> — Net Eşik ${SecurityUtils.escapeHtml(j.threshold_temp_celsius)}°C, MDMT ${SecurityUtils.escapeHtml(j.mdmt_celsius)}°C.<br/><span class="text-xs text-sky-300/80 font-sans">${details}</span><br/><span class="text-amber-200/90">${SecurityUtils.escapeHtml(j.engineering_disclaimer || "")}</span><br/><span class="text-slate-400">${SecurityUtils.escapeHtml(j.reason || "")}</span>`;
     } catch (e) {
@@ -2975,8 +2988,8 @@ function applyThermalRecommendationsUI(rec, forceApply = false) {
     if (ratEl) {
         const ruleNotice = rec.preheat?.rules_applied?.[0] || rec.preheat?.rationale || "";
         const soak = rec.pwht?.soaking_time_h;
-        const soakTxt = (soak && soak > 0) ? ` | Bekleme: ${soak} saat (1sa/inç)` : "";
-        let html = `<strong>${rec.summary_badge}${soakTxt}</strong><br/><span class="text-slate-400">${ruleNotice}</span>`;
+        const soakTxt = (soak && soak > 0) ? ` | Bekleme: ${SecurityUtils.escapeHtml(soak)} saat (1sa/inç)` : "";
+        let html = `<strong>${SecurityUtils.escapeHtml(rec.summary_badge)}${soakTxt}</strong><br/><span class="text-slate-400">${SecurityUtils.escapeHtml(ruleNotice)}</span>`;
         const en = rec.en1011_2;
         if (en) {
             if (en.is_stainless) {
@@ -2984,7 +2997,7 @@ function applyThermalRecommendationsUI(rec, forceApply = false) {
             } else if (en.cet != null) {
                 const t85 = en.t8_5 || {};
                 const src = en.chemistry_source === "mtc" ? "MTC" : "Standart Varsayılan";
-                html += `<br/><span class="text-sky-300/90">EN 1011-2 [${src}]: CET=${en.cet} | CE_IIW=${en.ce_iiw} | Pcm=${en.pcm} | d=${en.combined_thickness_mm} mm | t8/5=${t85.t8_5_seconds} s (${t85.mode}) | EN ön ısıtma önerisi=${en.recommended_preheat_c}°C</span>`;
+                html += `<br/><span class="text-sky-300/90">EN 1011-2 [${SecurityUtils.escapeHtml(src)}]: CET=${SecurityUtils.escapeHtml(en.cet)} | CE_IIW=${SecurityUtils.escapeHtml(en.ce_iiw)} | Pcm=${SecurityUtils.escapeHtml(en.pcm)} | d=${SecurityUtils.escapeHtml(en.combined_thickness_mm)} mm | t8/5=${SecurityUtils.escapeHtml(t85.t8_5_seconds)} s (${SecurityUtils.escapeHtml(t85.mode)}) | EN ön ısıtma önerisi=${SecurityUtils.escapeHtml(en.recommended_preheat_c)}°C</span>`;
             }
         }
         const ph = rec.postheat;
@@ -3242,9 +3255,9 @@ function renderPQRForecastCard(forecast) {
                 </div>
                 ${used.map(fid => {
                     const lg = fnLegend[fid];
-                    return `<div id="pqr-fn-${fid}" class="flex items-start p-1.5 rounded-lg border border-transparent text-[11px] leading-relaxed transition-all">
-                        <span class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-300 font-mono font-bold text-[11px] mr-2 shrink-0">${lg.mark || "*"}</span>
-                        <span><b class="text-amber-200 font-mono">${lg.table || ""}:</b> <span class="text-slate-300">${lg.text || ""}</span></span>
+                    return `<div id="pqr-fn-${SecurityUtils.escapeAttr(fid)}" class="flex items-start p-1.5 rounded-lg border border-transparent text-[11px] leading-relaxed transition-all">
+                        <span class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-300 font-mono font-bold text-[11px] mr-2 shrink-0">${SecurityUtils.escapeHtml(lg.mark || "*")}</span>
+                        <span><b class="text-amber-200 font-mono">${SecurityUtils.escapeHtml(lg.table || "")}:</b> <span class="text-slate-300">${SecurityUtils.escapeHtml(lg.text || "")}</span></span>
                     </div>`;
                 }).join("")}
             </div>`;
@@ -3278,7 +3291,7 @@ function renderPQRForecastCard(forecast) {
                     </div>
                 </div>
                 <div class="text-[10px] text-amber-200/90 bg-amber-950/40 p-2 rounded-lg border border-amber-900/50 space-y-1">
-                    <div><b>Numune Tipi & Boyutu:</b> ${c2.subsize_name} (ASTM A370 Tablo 9) | Enerji Çarpanı: %${c2.energy_factor_pct}</div>
+                    <div><b>Numune Tipi & Boyutu:</b> ${SecurityUtils.escapeHtml(c2.subsize_name)} (ASTM A370 Tablo 9) | Enerji Çarpanı: %${SecurityUtils.escapeHtml(c2.energy_factor_pct)}</div>
                     <div class="text-slate-400"><b>Dayanak Standartlar:</b> API 1104 §5.4.1 / Ek A.3.2, CSA Z662 §7.2.5, DNV-ST-F101 Tablo B-1, ASTM A370</div>
                 </div>
             </div>
@@ -3309,8 +3322,8 @@ function renderPQRForecastCard(forecast) {
                     </div>
                 </div>
                 <div class="text-[10px] text-amber-200/90 bg-amber-950/40 p-2 rounded-lg border border-amber-900/50 space-y-1">
-                    <div><b>Kriter:</b> ${asmeImp.acceptance_criteria}</div>
-                    <div class="text-slate-400"><b>Dayanak:</b> ${asmeImp.standard_ref}</div>
+                    <div><b>Kriter:</b> ${SecurityUtils.escapeHtml(asmeImp.acceptance_criteria)}</div>
+                    <div class="text-slate-400"><b>Dayanak:</b> ${SecurityUtils.escapeHtml(asmeImp.standard_ref)}</div>
                 </div>
             </div>
         `;
@@ -3319,7 +3332,7 @@ function renderPQRForecastCard(forecast) {
     if (forecast.notes && forecast.notes.length > 0) {
         html += `
             <div class="mt-3 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-[11px] text-slate-400 space-y-1">
-                ${forecast.notes.map(n => `<div class="flex items-start"><span class="text-sky-400 mr-1.5">•</span><span>${n}</span></div>`).join("")}
+                ${forecast.notes.map(n => `<div class="flex items-start"><span class="text-sky-400 mr-1.5">•</span><span>${SecurityUtils.escapeHtml(n)}</span></div>`).join("")}
             </div>
         `;
     }
@@ -3327,8 +3340,8 @@ function renderPQRForecastCard(forecast) {
     if (forecast.fit_check && forecast.fit_check.status === "FAIL") {
         html += `
             <div class="mt-3 p-2.5 rounded-xl bg-red-950/40 border border-red-500/50 text-[11px] text-red-200 space-y-1">
-                <div class="font-bold text-red-300">⚠ Alınma Yeri Sığma Uyarısı: ${forecast.fit_check.message || ""}</div>
-                <div class="font-mono text-[10px] text-red-200/80">Gerekli ~${forecast.fit_check.required_mm || "?"} mm / Mevcut ~${forecast.fit_check.available_mm || "?"} mm</div>
+                <div class="font-bold text-red-300">⚠ Alınma Yeri Sığma Uyarısı: ${SecurityUtils.escapeHtml(forecast.fit_check.message || "")}</div>
+                <div class="font-mono text-[10px] text-red-200/80">Gerekli ~${SecurityUtils.escapeHtml(forecast.fit_check.required_mm || "?")} mm / Mevcut ~${SecurityUtils.escapeHtml(forecast.fit_check.available_mm || "?")} mm</div>
             </div>
         `;
     }
@@ -4399,35 +4412,35 @@ function openSpecimenModal(sp, allMatching = null, allLayoutCoords = null, activ
         dimsEl.innerHTML = `
             <div class="flex justify-between py-1 border-b border-slate-800/80">
                 <span class="text-slate-400">Toplam Uzunluk (L):</span>
-                <span class="text-sky-300 font-bold">${d.length_mm || '-'} mm</span>
+                <span class="text-sky-300 font-bold">${SecurityUtils.escapeHtml(d.length_mm || '-')} mm</span>
             </div>
             <div class="flex justify-between py-1 border-b border-slate-800/80">
                 <span class="text-slate-400">Grip Genişliği (W):</span>
-                <span class="text-sky-300 font-bold">${d.width_mm || '-'} mm</span>
+                <span class="text-sky-300 font-bold">${SecurityUtils.escapeHtml(d.width_mm || '-')} mm</span>
             </div>
             ${d.od_mm ? `
             <div class="flex justify-between py-1 border-b border-slate-800/80">
                 <span class="text-slate-400">Boru Dış Çapı (OD):</span>
-                <span class="text-emerald-400 font-bold">Ø ${d.od_mm} mm</span>
+                <span class="text-emerald-400 font-bold">Ø ${SecurityUtils.escapeHtml(d.od_mm)} mm</span>
             </div>` : ''}
             ${d.reduced_width_mm ? `
             <div class="flex justify-between py-1 border-b border-slate-800/80">
                 <span class="text-slate-400">Daraltılmış Kesit (W_red):</span>
-                <span class="text-emerald-400 font-bold">${d.reduced_width_mm} mm</span>
+                <span class="text-emerald-400 font-bold">${SecurityUtils.escapeHtml(d.reduced_width_mm)} mm</span>
             </div>` : ''}
             <div class="flex justify-between py-1 border-b border-slate-800/80">
                 <span class="text-slate-400">Numune Kalınlığı (t):</span>
-                <span class="text-sky-300 font-bold">${d.thickness_mm || '-'} mm</span>
+                <span class="text-sky-300 font-bold">${SecurityUtils.escapeHtml(d.thickness_mm || '-')} mm</span>
             </div>
             ${d.corner_radius_mm ? `
             <div class="flex justify-between py-1 border-b border-slate-800/80">
                 <span class="text-slate-400">Köşe / Geçiş Radyüsü (R):</span>
-                <span class="text-amber-300 font-bold">R=${d.corner_radius_mm} mm</span>
+                <span class="text-amber-300 font-bold">R=${SecurityUtils.escapeHtml(d.corner_radius_mm)} mm</span>
             </div>` : ''}
             ${d.notch_depth_mm ? `
             <div class="flex justify-between py-1 border-b border-slate-800/80">
                 <span class="text-slate-400">Çentik Derinliği & Açısı:</span>
-                <span class="text-rose-300 font-bold">${d.notch_depth_mm} mm (${d.notch_angle_deg || 45}°)</span>
+                <span class="text-rose-300 font-bold">${SecurityUtils.escapeHtml(d.notch_depth_mm)} mm (${SecurityUtils.escapeHtml(d.notch_angle_deg || 45)}°)</span>
             </div>` : ''}
         `;
     }

@@ -433,8 +433,11 @@ class PqrForecastViewer3D extends PositionVisualizer3D {
         const R = this.pipeRadius || 3.5;
         const fit = (this.currentConfig || {}).hotTapFitting || "split_tee";
         const isPad = (fit === "reinforcement_pad" || fit === "saddle");
-        const sleeveLen = 8.4, sleeveR = R + 0.55 * this._tfScale();
-        const branchR = R * this.hotTapBranchRatio(0.5);
+        const isSplitTee = (fit === 'split_tee');
+        const branchR = R * this.hotTapBranchRatio(isSplitTee ? 0.52 : 0.5);
+        // shortcut: split-tee'de builder ile aynı dinamik kovan boyu (max(8.4, 3×D))
+        const sleeveLen = isSplitTee ? Math.max(8.4, branchR * 2 * 3.0) : 8.4;
+        const sleeveR = R + 0.55 * this._tfScale();
         const axisY = new THREE.Vector3(0, 1, 0);
         const zeroXZ = this._ringZeroXZ();
         const zeroPhi = this._ringZeroPhi();

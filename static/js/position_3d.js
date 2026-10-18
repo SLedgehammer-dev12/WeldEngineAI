@@ -150,6 +150,9 @@ class PositionVisualizer3D {    constructor(containerId) {
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         this.container.innerHTML = "";
         this.container.style.position = "relative";
+        this.container.setAttribute("tabindex", "0");
+        this.container.setAttribute("role", "application");
+        this.container.setAttribute("aria-label", "3D kaynak pozisyonu görünümü. Ok tuşlarıyla döndürün, artı ve eksi tuşlarıyla yakınlaştırın.");
         this.container.appendChild(this.renderer.domElement);
 
         // Lighting
@@ -251,6 +254,11 @@ class PositionVisualizer3D {    constructor(containerId) {
                 badgePos.textContent = `Pozisyon: ${position || '5G'} (${formLabel} - Kilitli Eksen)`;
                 badgePos.className = "px-2 py-0.5 rounded bg-slate-900/90 border border-sky-500/40 text-[10px] font-bold text-sky-400 backdrop-blur-sm shadow";
             }
+            // Şematik ölçü şerhi: kovan/branşman oranları (3×D, 1×D, eyer eğrisi)
+            // tasarıma esas değildir; B31.8 Ek I + fitting üretici şartnamesine bakınız.
+            badgePos.title = isHotTap
+                ? "Şematik görünüm — kovan/branşman ölçüleri tasarıma esas değildir; B31.8 Ek I ve fitting üretici şartnamesine bakınız."
+                : "Şematik görünüm";
         }
 
         if (badgeProg) {
@@ -334,6 +342,22 @@ class PositionVisualizer3D {    constructor(containerId) {
             this.cameraRadius += e.deltaY * 0.025;
             this.cameraRadius = Math.min(Math.max(this.cameraRadius, 14), 50);
             this.updateCameraOrbit();
+        });
+
+        // Klavye ile orbit: ok tuşları döndürür, +/- yakınlaştırır
+        this.container.addEventListener('keydown', (e) => {
+            const step = 0.12;
+            let handled = true;
+            switch (e.key) {
+                case 'ArrowLeft': this.cameraTheta += step; break;
+                case 'ArrowRight': this.cameraTheta -= step; break;
+                case 'ArrowUp': this.cameraPhi = Math.max(0.15, this.cameraPhi - step); break;
+                case 'ArrowDown': this.cameraPhi = Math.min(Math.PI - 0.15, this.cameraPhi + step); break;
+                case '+': case '=': this.cameraRadius = Math.max(14, this.cameraRadius - 1.5); break;
+                case '-': case '_': this.cameraRadius = Math.min(50, this.cameraRadius + 1.5); break;
+                default: handled = false;
+            }
+            if (handled) { e.preventDefault(); this.updateCameraOrbit(); }
         });
     }
 
@@ -815,6 +839,21 @@ class PositionVisualizer3D {    constructor(containerId) {
         return out;
     }
 
+    // Ped dış yarıçapı (rOut): builder ve torç animasyonu aynı kuralı kullanır.
+    // Semer + geçerli branşman duvar/OD bilgisi varsa ID tabanlı, yoksa oran tabanlı.
+    padOuterRadius(isSaddle) {
+        const radius = this.pipeRadius;
+        const branchRadius = radius * this.hotTapBranchRatio(0.50);
+        const bWallCfg = parseFloat(this.currentConfig.branchWallMm);
+        const bOdCfg = parseFloat(this.currentConfig.branchDiameterMm);
+        const idScene = (!isNaN(bWallCfg) && bWallCfg > 0 && !isNaN(bOdCfg) && bOdCfg > 2 * bWallCfg)
+            ? 2 * branchRadius * (1 - 2 * bWallCfg / bOdCfg)
+            : null;
+        return (isSaddle && idScene !== null)
+            ? (branchRadius + idScene) / 1.3
+            : branchRadius * (isSaddle ? 2.3 : 1.95);
+    }
+
     createCurvedPadGeometry(pipeRadius, padThickness, rIn, rOut, isSaddle = false) {
         const geo = new THREE.BufferGeometry();
         const radialSegs = isSaddle ? 32 : 8;
@@ -997,14 +1036,7 @@ class PositionVisualizer3D {    constructor(containerId) {
         const weldGap = 0.04;
         const rIn = branchRadius + weldGap;
         // Semer eksenel yarı-boy = r_OD + ID (2D kesitle birebir); ID sahne-orantılı
-        const bWallCfg = parseFloat(this.currentConfig.branchWallMm);
-        const bOdCfg = parseFloat(this.currentConfig.branchDiameterMm);
-        const idScene = (!isNaN(bWallCfg) && bWallCfg > 0 && !isNaN(bOdCfg) && bOdCfg > 2 * bWallCfg)
-            ? 2 * branchRadius * (1 - 2 * bWallCfg / bOdCfg)
-            : null;
-        const rOut = (isSaddle && idScene !== null)
-            ? (branchRadius + idScene) / 1.3
-            : branchRadius * (isSaddle ? 2.3 : 1.95);
+        const rOut = this.padOuterRadius(isSaddle);
         // Boru boru boyu semerden kısa kalamaz: eksenel yarı-uzanım + sabit pay
         const saddleHalfMax = (rOut + 0.36 + 0.16 + 0.28) * (isSaddle ? 1.3 : 1.0);
         const length = Math.max(15.0, 2 * (saddleHalfMax + 2.0));
@@ -1528,12 +1560,13 @@ class PositionVisualizer3D {    constructor(containerId) {
             if (this.torchProgress < 0.0) this.torchProgress = 1.0;
         }
 
-        // Live Electric Arc Flicker Effect
+        // Live Electric Arc Flicker Effect (reduced-motion'da sabit)
+        const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (this.arcLight) {
-            this.arcLight.intensity = 2.2 + Math.sin(Date.now() * 0.05) * 0.8 + Math.random() * 0.6;
+            this.arcLight.intensity = reduceMotion ? 2.2 : (2.2 + Math.sin(Date.now() * 0.05) * 0.8 + Math.random() * 0.6);
         }
         if (this.arcFlame) {
-            const scale = 0.85 + Math.random() * 0.35;
+            const scale = reduceMotion ? 1.0 : (0.85 + Math.random() * 0.35);
             this.arcFlame.scale.set(scale, scale, scale);
         }
 
@@ -1548,7 +1581,7 @@ class PositionVisualizer3D {    constructor(containerId) {
             if (isPadOrSaddle) {
                 const isSaddle = (fit === 'saddle');
                 const branchRadius = this.pipeRadius * this.hotTapBranchRatio(0.50);
-                const rOut = branchRadius * (isSaddle ? 2.3 : 1.95);
+                const rOut = this.padOuterRadius(isSaddle);
                 const tfVal = this.currentConfig.fittingThicknessMm || 9.5;
                 const tfScale = Math.max(0.4, Math.min(2.2, tfVal / 9.5));
                 const padThickness = 0.52 * tfScale;
@@ -1618,7 +1651,10 @@ class PositionVisualizer3D {    constructor(containerId) {
                 }
             } else {
                 // Split-Tee, Full Encirclement Sleeve (Tip B) veya Reinforcing Sleeve (Tip A)
-                const sleeveLength = 8.4;
+                // shortcut: yalnızca split-tee dinamik kovan boyunu kullanır, diğer fittingler sabit kalır
+                const isSplitTeeFit = (fit === 'split_tee');
+                const dynBranchR = this.pipeRadius * this.hotTapBranchRatio(0.52);
+                const sleeveLength = isSplitTeeFit ? Math.max(8.4, dynBranchR * 2 * 3.0) : 8.4;
                 const tfVal = this.currentConfig.fittingThicknessMm || 9.5;
                 const tfScale = Math.max(0.4, Math.min(2.2, tfVal / 9.5));
                 const sleeveThickness = 0.55 * tfScale;
