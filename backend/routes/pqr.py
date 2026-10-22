@@ -55,6 +55,7 @@ from backend.documents import (
 )
 from backend.storage import (
     MAX_FILES_PER_PQR,
+    MAX_FILE_SIZE_BYTES,
     StorageError,
     content_disposition,
     move_to_trash,
@@ -514,7 +515,13 @@ async def upload_pqr_document(
                     detail="Silinmiş bir belge revizyon kaynağı gösterilemez.",
                 )
 
-        content = await file.read()
+        # Sınırlı oku: Content-Length atlatılsa (chunked) bile bellekte en fazla MAX+1 tutulur.
+        content = await file.read(MAX_FILE_SIZE_BYTES + 1)
+        if len(content) > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Dosya boyutu {MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB sınırını aşıyor.",
+            )
         try:
             meta = save_bytes(content, file.filename or "rapor", pqr_docs_dir(pqr_id))
         except StorageError as e:
@@ -571,10 +578,14 @@ def download_pqr_document(pqr_id: int, document_id: int, inline: bool = False):
         if not path.exists():
             raise HTTPException(status_code=404, detail="Dosya diskte bulunamadı.")
         disposition = "inline" if inline else "attachment"
+        headers = {"Content-Disposition": content_disposition(doc.get("file_name", "rapor"), disposition), "Cache-Control": "no-store"}
+        _mime = (doc.get("mime_type") or "").split(";")[0].strip().lower()
+        if inline and _mime != "application/pdf":
+            headers["Content-Security-Policy"] = "sandbox"
         return FileResponse(
             str(path),
             media_type=doc.get("mime_type") or "application/octet-stream",
-            headers={"Content-Disposition": content_disposition(doc.get("file_name", "rapor"), disposition)},
+            headers=headers,
         )
     finally:
         conn.close()

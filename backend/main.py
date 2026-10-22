@@ -3,13 +3,16 @@ Main FastAPI Server Application
 Welding Engineering Intelligent pWPS, PQR Specimen Guide and Independent WPS Audit Platform
 """
 
+import hmac
 import os
+import time
 from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 
 from backend.database.db import init_db, get_db_connection
 from backend.database.migrate import run_migrations
@@ -29,11 +32,20 @@ async def lifespan(app: FastAPI):
     seed_demo_records()
     yield
 
+# Prod'da veya API anahtari etkinken dokumantasyon/OpenAPI uclarini kapat (kesif yuzeyini daralt).
+_DOCS_DISABLED = (
+    os.environ.get("WPS_ENV", "development").lower().startswith("prod")
+    or bool(os.environ.get("WPS_API_KEY", "").strip())
+)
+
 app = FastAPI(
     title="Kaynak Mühendisliği Akıllı pWPS, PQR ve WPS Denetim Platformu",
     description="API 1104 (22. Baskı) & ASME Section VIII / IX (2023) Kapsamında Akıllı Kaynak Koordinasyon Platformu",
     version="2.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url=None if _DOCS_DISABLED else "/docs",
+    redoc_url=None if _DOCS_DISABLED else "/redoc",
+    openapi_url=None if _DOCS_DISABLED else "/openapi.json",
 )
 
 # CORS — uretimde CORS_ALLOWED_ORIGINS env ile kisitlanir (or. "https://wps.sirket.com,https://erp.sirket.com")
@@ -54,36 +66,102 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# JSON/HTML/JS yanıtlarını sıkıştır (1 KB üstü); transfer boyutunu belirgin azaltır.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
 # Opsiyonel API anahtari: WPS_API_KEY set edilirse tum /api/* istekleri X-API-Key ister.
 # Varsayilan olarak kapali (geriye donuk uyumluluk); uretimde mutlaka set edilmelidir.
 API_KEY = os.environ.get("WPS_API_KEY", "").strip()
 
+# Opsiyonel rate limit: WPS_RATE_LIMIT_PER_MIN > 0 ise /api/* için istemci başına dakikalık kota.
+# Varsayılan 0 (kapalı) — testler ve yerel geliştirme etkilenmez; üretimde açılmalıdır.
+_RATE_LIMIT_PER_MIN = int(os.environ.get("WPS_RATE_LIMIT_PER_MIN", "0") or 0)
+_rate_buckets = {}
+
+
+def _rate_limited(client_key: str) -> bool:
+    if _RATE_LIMIT_PER_MIN <= 0:
+        return False
+    key = (client_key, int(time.time() // 60))
+    if len(_rate_buckets) > 10000:
+        _rate_buckets.clear()
+    count = _rate_buckets.get(key, 0) + 1
+    _rate_buckets[key] = count
+    return count > _RATE_LIMIT_PER_MIN
+
+def _apply_security_headers(response, path: str, query: str) -> None:
+    try:
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        _csp_extra = "frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'self'"
+        _existing_csp = response.headers.get("Content-Security-Policy")
+        response.headers["Content-Security-Policy"] = (
+            f"{_existing_csp}; {_csp_extra}" if _existing_csp else _csp_extra
+        )
+        if path.startswith("/static/"):
+            # Yalnız sürümlü (?v=) varlıklar immutable; sürümsüzler her zaman doğrulanır.
+            response.headers["Cache-Control"] = (
+                "public, max-age=31536000, immutable" if "v=" in (query or "") else "no-cache"
+            )
+        elif path == "/":
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+    except (AttributeError, TypeError):
+        pass
+
+
+def _json_error(status_code: int, detail: str, path: str, query: str = "") -> JSONResponse:
+    resp = JSONResponse(status_code=status_code, content={"detail": detail})
+    _apply_security_headers(resp, path, query)
+    return resp
+
+
 @app.middleware("http")
 async def _api_key_guard(request: Request, call_next):
-    if API_KEY and request.url.path.startswith("/api/"):
-        if request.headers.get("X-API-Key") != API_KEY:
-            return JSONResponse(status_code=401, content={"detail": "Geçersiz veya eksik API anahtarı."})
+    path = request.url.path
+    query = request.url.query
+    if API_KEY and path.startswith("/api/"):
+        provided = request.headers.get("X-API-Key") or ""
+        try:
+            ok = hmac.compare_digest(
+                provided.encode("utf-8", "surrogateescape"),
+                API_KEY.encode("utf-8", "surrogateescape"),
+            )
+        except (UnicodeError, TypeError):
+            ok = False
+        if not ok:
+            return _json_error(401, "Geçersiz veya eksik API anahtarı.", path, query)
+    # CSRF/drive-by: mutasyon isteklerinde yabancı Origin'i reddet (tam origin eşleşmesi).
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origin = request.headers.get("origin")
+        if origin:
+            if origin == "null":
+                return _json_error(403, "Geçersiz istek kaynağı (Origin).", path, query)
+            scheme = request.headers.get("x-forwarded-proto") or request.url.scheme
+            host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+            expected = f"{scheme}://{host}"
+            if origin != expected and origin not in _cors_origins():
+                return _json_error(403, "Geçersiz istek kaynağı (Origin).", path, query)
+    if path.startswith("/api/"):
+        client_key = request.client.host if request.client else "unknown"
+        if _rate_limited(client_key):
+            return _json_error(429, "İstek kotası aşıldı.", path, query)
     # Global gövde boyutu DoS koruması (Content-Length varsa)
     if request.method in ("POST", "PUT", "PATCH"):
         cl = request.headers.get("content-length")
         if cl:
             try:
                 if int(cl) > MAX_BODY_BYTES:
-                    return JSONResponse(status_code=413, content={"detail": "İstek gövdesi çok büyük."})
+                    return _json_error(413, "İstek gövdesi çok büyük.", path, query)
             except ValueError:
                 pass
     response = await call_next(request)
-    # Güvenlik ve önbellek bayatlamasını önleme başlıkları
-    try:
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        if request.url.path.startswith("/static/") or request.url.path == "/":
-            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-            response.headers["Pragma"] = "no-cache"
-            response.headers["Expires"] = "0"
-    except (AttributeError, TypeError):
-        pass
+    _apply_security_headers(response, path, query)
     return response
 
 # Include API Routers

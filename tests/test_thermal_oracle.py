@@ -264,7 +264,7 @@ class TestThermalPackageIntegration:
         assert "governing_preheat_c" in pkg
         assert "preheat_consistency" in pkg
 
-    def test_governing_preheat_is_max_of_two_models(self):
+    def test_governing_preheat_never_below_mandatory(self):
         pkg = get_complete_thermal_package(
             standard="API 1104",
             base_metal="X65",
@@ -274,9 +274,30 @@ class TestThermalPackageIntegration:
             category="Category II",
             heat_input_kj_mm=1.0
         )
-        # Governing should be max of screening and EN1011-2
-        assert pkg["governing_preheat_c"] >= pkg["preheat"]["preheat_temp_c"]
-        assert pkg["governing_preheat_c"] >= pkg["en1011_2"]["recommended_preheat_c"]
+        # X65/ortam 10°C -> tarama zorunlu 80°C; EN C.8 daha düşük olsa da düşüremez.
+        assert pkg["governing_preheat_c"] == 80.0
+        assert pkg["en1011_2"]["recommended_preheat_c"] < 80.0
+        assert pkg["preheat_consistency"]["en1011_preheat_c"] is not None
+        # Badge, form ve PDF aynı değeri kullanır.
+        assert pkg["preheat"]["preheat_temp_c"] == pkg["governing_preheat_c"]
+
+    def test_crmo_mandatory_preheat_not_lowered_by_en(self):
+        # P-No 4/5A: yasal zorunlu minimum EN C.8 ile düşürülemez.
+        for metal, minimum in (("SA-335 P11", 150.0), ("SA-335 P22", 175.0)):
+            pkg = get_complete_thermal_package(
+                "ASME Section IX", metal, 12.0, heat_input_kj_mm=1.0, process="SMAW"
+            )
+            assert pkg["governing_preheat_c"] >= minimum
+            assert pkg["preheat"]["preheat_temp_c"] == pkg["governing_preheat_c"]
+
+    def test_preheat_capped_not_above_max_or_interpass(self):
+        # P-No 5C (P9): EN 336°C -> 200°C tavanına çekilir, interpass'ı aşmaz.
+        pkg = get_complete_thermal_package(
+            "ASME Section IX", "SA-335 P9", 12.0, heat_input_kj_mm=1.0, process="SMAW"
+        )
+        assert pkg["governing_preheat_c"] == 200.0
+        assert pkg["governing_preheat_c"] <= pkg["interpass"]["interpass_temp_max_c"]
+        assert pkg["preheat_consistency"]["preheat_exceeded"] is True
 
     def test_preheat_consistency_reporting(self):
         pkg = get_complete_thermal_package(
@@ -297,3 +318,26 @@ class TestThermalPackageIntegration:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+class TestEN1011C8IndependentOracle:
+    """EN 1011-2 Ek C.8 bağımsız oracle: elle hesaplanmış değer (motor formülünden bağımsız)."""
+
+    def test_x52_c8_closed_form(self):
+        import math
+        from backend.engines.thermal_engine import get_en1011_2_preheat
+        chem = {"C": 0.145, "Mn": 1.40, "Mo": 0.01, "Cr": 0.03, "Cu": 0.03,
+                "Ni": 0.03, "Si": 0.20, "P": 0.02, "S": 0.01,
+                "V": 0.01, "Nb": 0.01, "Ti": 0.01, "B": 0.0}
+        r = get_en1011_2_preheat(chem, 10.0, hydrogen_class="H10", heat_input_kj_mm=1.0)
+        cet = 0.145 + (1.40 + 0.01) / 10 + (0.03 + 0.03) / 20 + 0.03 / 40
+        tp = (697 * cet + 160 * math.tanh(10 / 35) + 62 * (10 ** 0.35)
+              + (53 * cet - 32) * 1.0 - 328)
+        assert r["recommended_preheat_c"] == round(max(0.0, tp), 0) == 41.0
+
+    def test_c8_validity_envelope_warnings(self):
+        from backend.engines.thermal_engine import get_en1011_2_preheat
+        # d < 10 mm ve Q < 0.5 → geçerlilik uyarısı
+        r = get_en1011_2_preheat({"C": 0.145, "Mn": 1.40}, 6.0, heat_input_kj_mm=0.3)
+        assert r["is_valid"] is False
+        joined = " ".join(r["validity_warnings"])
+        assert "geçerlilik aralığı" in joined

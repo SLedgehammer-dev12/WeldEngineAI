@@ -3,6 +3,10 @@
  * Accurately renders bevel geometry, root face, root gap, and stacked pass layers.
  */
 
+function _esc(v) {
+    return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 class JointSimulator2D {
     constructor(containerId) {
         this.container = document.getElementById(containerId);
@@ -328,7 +332,7 @@ class JointSimulator2D {
                       class="cursor-pointer transition-all duration-200 hover:opacity-90"
                       onclick="window.jointSim.selectPass(${idx})"
                 >
-                    <title>${p.pass_name} - ${p.filler_metal} (Katman: ${layerThicknessText}, ${p.amperage}A, ${p.voltage}V, ${p.heat_input_kj_mm} kJ/mm${(Number(p.bead_count) > 1 ? `, yan yana ${p.bead_count} paso` : "")})</title>
+                    <title>${_esc(p.pass_name)} - ${_esc(p.filler_metal)} (Katman: ${layerThicknessText}, ${p.amperage}A, ${p.voltage}V, ${p.heat_input_kj_mm} kJ/mm${(Number(p.bead_count) > 1 ? `, yan yana ${p.bead_count} paso` : "")})</title>
                 </path>
                 ${(() => {
                     const beadCount = Number(p.bead_count) || 1;
@@ -1061,9 +1065,9 @@ class JointSimulator2D {
                 }
             }
 
-            const pName = p.pass_name || `Paso ${idx + 1}`;
-            const pProc = p.process || "SMAW";
-            const pFiller = p.filler_metal || "E7018";
+            const pName = _esc(p.pass_name || `Paso ${idx + 1}`);
+            const pProc = _esc(p.process || "SMAW");
+            const pFiller = _esc(p.filler_metal || "E7018");
             const pDia = p.diameter_mm ? `Ø${p.diameter_mm}mm` : "";
             const pAmp = p.amperage ? `${p.amperage}A` : "";
             const pVolt = p.voltage ? `${p.voltage}V` : "";
@@ -1620,7 +1624,7 @@ class JointSimulator2D {
             const f0 = acc; acc += frac; const f1 = acc;
             const pt = ptOf(p, i);
             const isCap = (i === nPass - 1);
-            const fname = String(p.filler_metal || p.filler || "").split(" ")[0];
+            const fname = _esc(String(p.filler_metal || p.filler || "").split(" ")[0]);
             const A = P1, B = Bpt, C = Cpt;
             const q = (M, f) => [A[0] + (M[0] - A[0]) * f, A[1] + (M[1] - A[1]) * f];
             const b1 = q(B, f0), b2 = q(B, f1), c2 = q(C, f1), c1 = q(C, f0);

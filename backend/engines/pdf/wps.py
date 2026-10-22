@@ -26,6 +26,8 @@ from backend.engines.iso15614_engine import (
     get_iso15614_diameter_range
 )
 from backend.engines.pdf.base import (
+    _iso4063_label,
+    _iso6947_label,
     FONT_REGULAR, FONT_BOLD, _sanitize_tree, _doc_title,
     _table_style_header_panel, _table_style_card_panel, _table_style_bordered_box,
     _layer_bead_annotation, _layer_settings_note
@@ -730,51 +732,6 @@ def generate_asme_qw482_pdf(pwps_data: Dict[str, Any]) -> bytes:
     return buffer.getvalue()
 
 
-
-
-def _iso4063_label(proc: str) -> str:
-    p = (proc or "").strip().upper()
-    if "111" in p or "SMAW" in p or "MMA" in p:
-        return "111 (Manuel Metal Ark - MMA)"
-    if "141" in p or "GTAW" in p or "TIG" in p:
-        return "141 (Gaz Altı Tungsten Ark - TIG)"
-    if "135" in p or ("GMAW" in p and "MAG" in p) or "MAG" in p:
-        return "135 (Gaz Altı Metal Ark - MAG Masif)"
-    if "131" in p or ("GMAW" in p and "MIG" in p) or "MIG" in p:
-        return "131 (Gaz Altı Metal Ark - MIG)"
-    if "136" in p or "FCAW" in p:
-        return "136 (Gaz Korumalı Özlü Tel Ark - FCAW)"
-    if "121" in p or "SAW" in p:
-        return "121 (Tozaltı Ark - SAW)"
-    if "138" in p:
-        return "138 (Metal Özlü Tel Ark - MAG)"
-    if p:
-        return f"{p} (EN ISO 4063)"
-    return "111 (MMA)"
-
-
-def _iso6947_label(pos: str, prog: str = "") -> str:
-    p = (pos or "").strip().upper()
-    pr = (prog or "").strip().lower()
-    if "1G" in p or "PA" in p:
-        return "PA (Yatay / Oluk)"
-    if "2G" in p or "PC" in p:
-        return "PC (Yatay-Düşey)"
-    if "3G" in p or "PF" in p or "PG" in p:
-        if "down" in pr or "PG" in p:
-            return "PG (Dikey Aşağı)"
-        return "PF (Dikey Yukarı)"
-    if "4G" in p or "PE" in p:
-        return "PE (Tavan)"
-    if "5G" in p or "PH" in p or "PJ" in p:
-        if "down" in pr or "PJ" in p:
-            return "PJ (Sabit Boru Aşağı)"
-        return "PH / PF (Sabit Boru Yukarı)"
-    if "6G" in p or "H-L045" in p or "J-L045" in p:
-        if "down" in pr or "J-L045" in p:
-            return "J-L045 (Eğimli Boru 45° Aşağı)"
-        return "H-L045 (Eğimli Boru 45° Yukarı)"
-    return f"{pos or 'PA'} (EN ISO 6947)"
 
 
 def _calc_heat_input_iso(voltage: float, current: float, speed_mm_min: float, proc: str) -> Optional[float]:

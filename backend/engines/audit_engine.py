@@ -8,26 +8,8 @@ MODULAR ARCHITECTURE: Core logic extracted to backend.engines.audit.checks.*
 This file now serves as: public API, helpers, remediations, and constants.
 """
 
-import re
-from typing import Dict, List, Any, Optional, Sequence
-from .api1104_engine import (
-    get_api1104_qualified_thickness_range, 
-    get_api1104_qualified_diameter_range
-)
-from .asme_engine import (
-    get_asme_test_specimens_and_range, 
-    evaluate_asme_p_number_scope
-)
-from .heat_input import (
-    check_heat_input_category2_compliance,
-    evaluate_annex_b_burn_through,
-    evaluate_annex_b_hardness_detail,
-)
-from .thermal_engine import get_material_metallurgy, evaluate_temper_bead_qw290
-from backend.database.seed_data import FILLER_METALS, get_filler_safety_meta
-
-# Import helpers from audit.base to avoid circular imports
-from .audit.base import _as_float, _as_str, normalize_position
+from typing import Dict, List, Any, Sequence
+from .audit.base import _as_float, _as_str, normalize_position, _strip_aws_filler_suffix
 
 # Re-export the modular perform_wps_audit as the public API
 from .audit.composer import perform_wps_audit
@@ -39,33 +21,6 @@ __all__ = [
     "_as_str",
     "_strip_aws_filler_suffix",
 ]
-
-# ==============================================================================
-# ASME Section IX Table QW-461.9: Procedure Qualification Position Matrix
-# (Groove Welds in Plate and Pipe)
-#
-# Technical Justification & Standard References:
-# 1. 1G (Plate / Pipe Rotated): Qualifies Flat (1G) position only.
-# 2. 2G (Plate / Pipe Fixed Vertical Axis): Qualifies Flat (1G) and Horizontal (2G).
-# 3. 3G (Plate): Qualifies Flat (1G) and Vertical (3G).
-# 4. 4G (Plate): Qualifies Flat (1G) and Overhead (4G).
-# 5. 5G (Pipe Fixed Horizontal Axis): Qualifies Flat (1G), Vertical (3G/5G), and Overhead (4G).
-#    IMPORTANT NOTE (Table QW-461.9): A 5G pipe test DOES NOT qualify Horizontal (2G) position!
-#    In 5G pipe welding, the pipe axis is horizontal and welding progresses circumferentially
-def _strip_aws_filler_suffix(cls_name: str) -> str:
-    """
-    Strips recognized AWS secondary designator suffixes (e.g. toughness '-1', 
-    mixed gas '-M', diffusible hydrogen '-H4/-H8/-H16', '-J', or dot notation '.1')
-    without altering primary classification identifiers (e.g., preserves E71T-1 vs E71T-12).
-    """
-    if not cls_name:
-        return ""
-    c = cls_name.strip().upper()
-    # Strip diffusible hydrogen e.g. H4, H8, H16, R
-    c = re.sub(r'-?H[0-9]+R?$', '', c)
-    # Strip toughness and shielding gas suffixes: -1, -M, -J, .1
-    c = re.sub(r'(-1|-M|-J|\.1)$', '', c)
-    return c
 
 def generate_audit_remediations(pqr_data: Dict[str, Any], wps_data: Dict[str, Any], audit_items: Sequence[Any]) -> List[Dict[str, Any]]:
     """

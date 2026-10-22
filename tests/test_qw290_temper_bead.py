@@ -41,3 +41,20 @@ def test_qw290_not_applied_skips_checks():
     r = evaluate_temper_bead_qw290(base_metal="X52", wall_thickness_mm=8.0)
     assert r["is_compliant"] is True
     assert r["min_temper_passes_required"] == 0
+
+
+def test_qw290_ratio_tolerance_by_pno():
+    # P-No 1: ±%20 → 1.15 uygun
+    ok = evaluate_temper_bead_qw290(
+        base_metal="SA-516 Gr. 70", wall_thickness_mm=20.0,
+        temper_bead_passes=1, temper_bead_applied=True,
+        temper_bead_heat_input_kj_mm=1.15, root_pass_heat_input_kj_mm=1.0,
+    )
+    assert ok["is_compliant"] is True
+    # P-No 5A: ±%10 → 1.15 ihlal
+    bad = evaluate_temper_bead_qw290(
+        base_metal="SA-335 P22", wall_thickness_mm=20.0,
+        temper_bead_passes=1, temper_bead_applied=True,
+        temper_bead_heat_input_kj_mm=1.15, root_pass_heat_input_kj_mm=1.0,
+    )
+    assert bad["is_compliant"] is False

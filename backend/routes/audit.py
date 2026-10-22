@@ -74,7 +74,7 @@ def _attach_document_integrity(audit_res: Dict[str, Any], pqr_data: Dict[str, An
     except (sqlite3.Error, ValueError, TypeError, KeyError):
         return audit_res
     finally:
-        pass
+        conn.close()
 
 
 class AuditRequest(SizeLimitedModel):

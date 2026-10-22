@@ -648,6 +648,8 @@ class PqrForecastViewer3D extends PositionVisualizer3D {
 
     animate() {
         this.animationId = requestAnimationFrame(this.animate);
+        if (document.hidden) return;
+        if (this.container && (this.container.clientWidth === 0 || this.container.clientHeight === 0)) return;
         const speed = 0.09;
         this.explosionProgress += (this.targetProgress - this.explosionProgress) * speed;
         this.specimenMeshes.forEach((m, idx) => {

@@ -43,3 +43,7 @@ Thumbs.db
 
 # Node build tooling
 node_modules/
+
+# Test artifacts
+.coverage
+.coverage.*

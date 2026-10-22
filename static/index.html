@@ -16,9 +16,12 @@
     <!-- Tailwind CSS (derlenmiş, self-host) + self-host fontlar -->
     <link rel="stylesheet" href="/static/css/tailwind.css?v=1.0">
     <link rel="stylesheet" href="/static/css/fonts.css?v=1.0">
+    <!-- Latin fontları erken yükle (FCP/CLS iyileşmesi) -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwgknk-4.woff2">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yygg_vb.woff2">
     <!-- Self-host vendor kütüphaneleri (harici CDN yok) -->
-    <script src="/static/vendor/lucide.min.js"></script>
-    <script src="/static/vendor/three.min.js"></script>
+    <script src="/static/vendor/lucide.min.js" defer></script>
+    <script src="/static/vendor/three.min.js" defer></script>
     <!-- Custom CSS -->
     <link rel="stylesheet" href="/static/css/app.css?v=3.5">
 </head>
@@ -544,13 +547,13 @@
                                         <span>Akıllı Termal Öneriyi Uygula</span>
                                     </button>
                                 </div>
-                                <div id="pwps-thermal-rationale" class="text-[9.5px] text-slate-400 font-mono leading-tight bg-slate-900/60 p-1.5 rounded border border-slate-800/60">
+                                <div id="pwps-thermal-rationale" aria-live="polite" class="text-[11px] text-slate-300 font-mono leading-tight bg-slate-900/60 p-1.5 rounded border border-slate-800/60">
                                     API 1104 5.4.2.9 & EN 1011-2: CE_IIW, et kalınlığı ve hava sıcaklığına göre ön ısıtma ve interpass otomatik hesaplanır.
                                 </div>
 
                                 <!-- EN 1011-2 Chemical Composition (MTC / Standard Default) -->
                                 <div class="mt-2 pt-2 border-t border-sky-800/50 space-y-1.5">
-                                    <button type="button" id="btn-toggle-chem" class="w-full flex items-center justify-between text-left">
+                                    <button type="button" id="btn-toggle-chem" aria-expanded="false" aria-controls="chem-panel" class="w-full flex items-center justify-between text-left">
                                         <span class="text-[10px] font-bold text-sky-300 flex items-center">
                                             <i data-lucide="flask-conical" class="w-3.5 h-3.5 mr-1.5 text-sky-400"></i>
                                             Kimyasal Kompozisyon (EN 1011-2 / MTC)
@@ -772,7 +775,7 @@
                                 </div>
                             </div>
                             <div class="relative bg-slate-950/90 rounded-xl border border-slate-800 flex-1 min-h-[420px] overflow-hidden">
-                                <div id="position-3d-container" class="w-full h-full min-h-[420px]">
+                                <div id="position-3d-container" role="img" aria-label="3D kaynak pozisyonu görselleştirmesi" tabindex="0" class="w-full h-full min-h-[420px]">
                                     <!-- Dynamic 3D Three.js canvas rendered here -->
                                 </div>
                                 <div id="pos-3d-seq-legend" class="hidden absolute top-2 left-2 rounded-lg bg-slate-950/85 border border-amber-500/40 backdrop-blur px-2 py-1.5 space-y-1 text-[10px] font-mono">
@@ -987,7 +990,7 @@
                                 </div>
                             </div>
                             <!-- Coupon 3D Viewer Wrap -->
-                            <div id="pwps-3d-fg-coupon-wrap" class="relative">
+                            <div id="pwps-3d-fg-coupon-wrap" role="img" aria-label="3D numune kupon görselleştirmesi" tabindex="0" class="relative">
                                 <div id="pwps-3d-first-glance-coupon-container" class="w-full h-[300px] bg-slate-950 rounded-xl overflow-hidden border border-sky-500/30 relative">
                                     <!-- Three.js Fitting Coupon canvas mounts here -->
                                 </div>
@@ -1880,7 +1883,7 @@
                         <label class="text-[10px] font-bold text-slate-400 block mb-1">Ara (PQR No / Proje / pWPS / Malzeme)</label>
                         <div class="relative">
                             <i data-lucide="search" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"></i>
-                            <input id="archive-search" type="text" autocomplete="off" placeholder="Örn. PQR-API, X52, TST40C701…" class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-200 focus:border-sky-500" />
+                            <input id="archive-search" type="text" aria-label="PQR arşivinde ara" autocomplete="off" placeholder="Örn. PQR-API, X52, TST40C701…" class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-200 focus:border-sky-500" />
                         </div>
                     </div>
                     <div>
@@ -2183,13 +2186,13 @@
                     </div>
                     <button id="btn-close-project-detail" aria-label="Kapat" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
                 </div>
-                <div class="px-6 pt-3 flex items-center space-x-2 border-b border-slate-800 bg-slate-950/40">
-                    <button data-project-tab="overview" class="project-tab-btn px-3 py-2 text-xs font-bold text-sky-400 border-b-2 border-sky-500">Özet</button>
-                    <button data-project-tab="pwps" class="project-tab-btn px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">pWPS</button>
-                    <button data-project-tab="pqr" class="project-tab-btn px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">PQR</button>
-                    <button data-project-tab="audits" class="project-tab-btn px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">Denetimler</button>
-                    <button data-project-tab="members" class="project-tab-btn px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">Ekip</button>
-                    <button data-project-tab="documents" class="project-tab-btn px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">Dokümanlar</button>
+                <div class="px-6 pt-3 flex items-center space-x-2 border-b border-slate-800 bg-slate-950/40 overflow-x-auto" role="tablist" aria-label="Proje detay sekmeleri">
+                    <button role="tab" aria-selected="true" data-project-tab="overview" class="project-tab-btn shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-sky-400 border-b-2 border-sky-500">Özet</button>
+                    <button role="tab" aria-selected="false" data-project-tab="pwps" class="project-tab-btn shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">pWPS</button>
+                    <button role="tab" aria-selected="false" data-project-tab="pqr" class="project-tab-btn shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">PQR</button>
+                    <button role="tab" aria-selected="false" data-project-tab="audits" class="project-tab-btn shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">Denetimler</button>
+                    <button role="tab" aria-selected="false" data-project-tab="members" class="project-tab-btn shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">Ekip</button>
+                    <button role="tab" aria-selected="false" data-project-tab="documents" class="project-tab-btn shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-slate-400 border-b-2 border-transparent">Dokümanlar</button>
                 </div>
                 <div id="project-detail-body" class="p-6 overflow-y-auto space-y-4 text-xs flex-1"></div>
                 <div class="flex items-center justify-between px-6 py-4 border-t border-slate-800 bg-slate-950/80">
@@ -2332,7 +2335,7 @@
         </div>
 
         <!-- ==================== SINGLE SPECIMEN 3D CAD INSPECTOR MODAL ==================== -->
-        <div id="specimen-3d-detail-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div id="specimen-3d-detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-sp-title" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
             <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                 <!-- Modal Header -->
                 <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/90">
@@ -2349,7 +2352,7 @@
                             </p>
                         </div>
                     </div>
-                    <button id="btn-close-sp-modal" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                    <button id="btn-close-sp-modal" aria-label="Kapat" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
@@ -2568,19 +2571,21 @@
     </footer>
 
     <!-- Application Controller Script -->
-    <script src="/static/js/joint_simulator.js?v=5.2"></script>
-    <script src="/static/js/heat_gauge.js?v=3.5"></script>
-    <script src="/static/js/position_3d.js?v=4.1"></script>
-    <script src="/static/js/pipe_3d.js?v=3.9"></script>
-    <script src="/static/js/pqr_forecast_3d.js?v=1.1"></script>
-    <script src="/static/js/modules/wpq.js?v=1.1"></script>
-    <script src="/static/js/modules/autosave.js?v=1.1"></script>
-    <script src="/static/js/app.js?v=5.2"></script>
+    <script src="/static/js/joint_simulator.js?v=5.3" defer></script>
+    <script src="/static/js/heat_gauge.js?v=3.5" defer></script>
+    <script src="/static/js/position_3d.js?v=4.2" defer></script>
+    <script src="/static/js/pipe_3d.js?v=4.0" defer></script>
+    <script src="/static/js/pqr_forecast_3d.js?v=1.2" defer></script>
+    <script src="/static/js/modules/wpq.js?v=1.1" defer></script>
+    <script src="/static/js/modules/autosave.js?v=1.1" defer></script>
+    <script src="/static/js/app.js?v=5.3" defer></script>
     <script>
-        // Initialize Lucide Icons on start
-        if (window.lucide) {
-            lucide.createIcons();
-        }
+        // Deferred script'ler DOMContentLoaded öncesi çalışır; lucide burada hazır olur.
+        document.addEventListener("DOMContentLoaded", () => {
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        });
     </script>
 </body>
 </html>

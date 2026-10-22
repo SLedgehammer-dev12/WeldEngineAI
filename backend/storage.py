@@ -44,6 +44,20 @@ MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024  # 25 MB
 MAX_FILES_PER_PQR = 20
 MAX_FILES_PER_PROJECT = 50
 
+# Uzantı → izin verilen dosya imzası (magic bytes). Metin türleri (.txt/.csv) atlanır.
+_MAGIC_SIGNATURES = {
+    ".pdf": (b"%PDF",),
+    ".png": (b"\x89PNG\r\n\x1a\n",),
+    ".jpg": (b"\xff\xd8\xff",),
+    ".jpeg": (b"\xff\xd8\xff",),
+    ".tif": (b"II*\x00", b"MM\x00*"),
+    ".tiff": (b"II*\x00", b"MM\x00*"),
+    ".doc": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"{\\rtf"),
+    ".xls": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",),
+    ".docx": (b"PK\x03\x04",),
+    ".xlsx": (b"PK\x03\x04",),
+}
+
 
 class StorageError(ValueError):
     pass
@@ -95,10 +109,24 @@ def project_docs_dir(project_id: int) -> Path:
     return ensure_upload_root() / "projects" / str(int(project_id))
 
 
+def _signature_matches(ext: str, content: bytes) -> bool:
+    """Uzantı-imza uyumunu kontrol eder. PDF imzası ilk 1024 baytta aranır (BOM/önek toleransı)."""
+    signatures = _MAGIC_SIGNATURES.get(ext)
+    if not signatures:
+        return True
+    if ext == ".pdf":
+        return b"%PDF" in content[:1024]
+    return any(content.startswith(sig) for sig in signatures)
+
+
 def save_bytes(content: bytes, original_name: str, target_dir: Path) -> Dict[str, object]:
     """Dosyayı UUID adıyla diske yazar; künye sözlüğü döner."""
     original_name = sanitize_filename(original_name)
     ext = validate_upload(original_name, len(content))
+    if not _signature_matches(ext, content):
+        raise StorageError(
+            f"Dosya içeriği uzantısıyla uyuşmuyor ({ext}). Lütfen geçerli bir dosya yükleyin."
+        )
     target_dir.mkdir(parents=True, exist_ok=True)
     stored_name = f"{uuid.uuid4().hex}{ext}"
     dest = target_dir / stored_name

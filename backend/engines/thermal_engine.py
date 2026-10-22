@@ -241,71 +241,76 @@ def calculate_recommended_preheat(
     mn_val = chemistry.get("Mn", 0.0)
     ce_b31_8 = calculate_ce_b31_8(c_val, mn_val) if (c_val or mn_val) else 0.0
 
-    # B31.8 CE = C + Mn/4 (for pipeline steels per B31.8 Part 5)
-    # Get chemistry from MTC or catalog
-    chemistry = meta.get("chemistry", {})
-    c_val = chemistry.get("C", 0.0)
-    mn_val = chemistry.get("Mn", 0.0)
-    ce_b31_8 = calculate_ce_b31_8(c_val, mn_val) if (c_val or mn_val) else 0.0
-
     # Dissimilar metal preheat handling (B31.8 §841.1 / AWS D1.1)
     # If joining dissimilar metals, use the higher preheat requirement
     dm_preheat = 0.0
     if dissimilar_metal and dissimilar_wall_thickness_mm:
-        dm_meta = get_material_metallurgy(dissimilar_metal)
-        dm_chemistry = dm_meta.get("chemistry", {})
-        dm_c = dm_chemistry.get("C", 0.0)
-        dm_mn = dm_chemistry.get("Mn", 0.0)
-        dm_ce = calculate_ce_b31_8(dm_chemistry.get("C", 0.0), dm_chemistry.get("Mn", 0.0))
-        dm_thickness = dissimilar_wall_thickness_mm or wall_thickness_mm
-        # Recursively calculate preheat for dissimilar metal
+        # Recursively calculate preheat for the dissimilar metal using its own
+        # catalog CE_IIW/Pcm (B31.8 C+Mn/4 burada geçersiz — yanlış yüksek değer üretiyordu).
         dm_result = calculate_recommended_preheat(
             base_metal=dissimilar_metal,
-            wall_thickness_mm=dm_thickness,
+            wall_thickness_mm=dissimilar_wall_thickness_mm or wall_thickness_mm,
             ambient_temp_c=ambient_temp_c,
             is_cellulosic=is_cellulosic,
-            mtc_ce=dm_ce if dm_ce else None,
-            mtc_pcm=dm_meta.get("pcm") if dm_meta.get("pcm") else None,
         )
         dm_preheat = dm_result.get("preheat_temp_c", 0.0)
     else:
         dm_preheat = 0.0
 
+    def _with_dissimilar(result: Dict[str, Any]) -> Dict[str, Any]:
+        """Daha yüksek olan farklı malzeme ön ısıtmasını sonuca uygular."""
+        result["dissimilar_metal_preheat_c"] = dm_preheat if dm_preheat > 0.0 else None
+        if dm_preheat > float(result.get("preheat_temp_c") or 0.0):
+            result["preheat_temp_c"] = dm_preheat
+            result.setdefault("rules_applied", []).append(
+                f"Farklı malzeme kuralı (B31.8): Farklı malzeme ({dissimilar_metal}) için daha yüksek ön ısıtma ({dm_preheat}°C) uygulanıyor."
+            )
+        cap = result.get("preheat_max_c")
+        if cap is not None and float(result["preheat_temp_c"]) > float(cap):
+            result["preheat_exceeded"] = True
+        return result
+
     # Alloy steel P-No 4 and P-No 5A mandatory preheat (ASME Sec IX QW-406 & Sec VIII Div 1 UCS-56 / App R & ASME B31.3 Tablo 330.1.1)
     if p_no == 4:
         t_req = max(150.0, 120.0 + wall_thickness_mm * 1.5)
-        return {
+        return _with_dissimilar({
             "preheat_temp_c": round(t_req, 0),
             "rationale": f"Düşük Alaşımlı Çelik (P-No 4 / 1.25Cr-0.5Mo): ASME Sec IX QW-406 & Sec VIII Div 1 UCS-56 / Ek R ve ASME B31.3 Tablo 330.1.1 uyarınca min. {round(t_req, 0)}°C zorunlu ön ısıtma gereklidir.",
             "ce_iiw": ce,
             "pcm": pcm,
             "is_mandatory": True,
+            "preheat_max_c": 200.0,
+            "preheat_max_ref": "ASME B31.3 Table 330.1.1",
+            "preheat_exceeded": False,
             "advisory_label": "Yasal Zorunlu Ön Isıtma (ASME Sec IX QW-406 & Sec VIII Div 1 UCS-56 / ASME B31.3 Tablo 330.1.1)",
             "rules_applied": [
                 "ASME Section IX QW-406 & Section VIII Div 1 UCS-56 / Nonmandatory Appendix R",
                 "ASME B31.3 Tablo 330.1.1"
             ]
-        }
+        })
     elif p_no in ["5A", 5]:
         t_req = max(175.0, 150.0 + wall_thickness_mm * 1.5)
-        return {
+        return _with_dissimilar({
             "preheat_temp_c": round(t_req, 0),
             "rationale": f"Düşük Alaşımlı Çelik (P-No 5A / 2.25Cr-1Mo): ASME Sec IX QW-406 & Sec VIII Div 1 UCS-56 / Ek R ve ASME B31.3 Tablo 330.1.1 uyarınca min. {round(t_req, 0)}°C zorunlu ön ısıtma gereklidir.",
             "ce_iiw": ce,
             "pcm": pcm,
             "is_mandatory": True,
+            "preheat_max_c": 200.0,
+            "preheat_max_ref": "ASME B31.3 Table 330.1.1",
+            "preheat_exceeded": False,
             "advisory_label": "Yasal Zorunlu Ön Isıtma (ASME Sec IX QW-406 & Sec VIII Div 1 UCS-56 / ASME B31.3 Tablo 330.1.1)",
             "rules_applied": [
                 "ASME Section IX QW-406 & Section VIII Div 1 UCS-56 / Nonmandatory Appendix R",
                 "ASME B31.3 Tablo 330.1.1"
             ]
-        }
+        })
     elif p_no in ["5B", "5C"]:
         # P-No 5B/5C (SA-335 P5/P9): yüksek Cr içeriği nedeniyle HAZ sertleşmesi ve
         # soğuk çatlama riski çok yüksektir; karbon çeliği taramasına düşmemelidir.
         t_req = max(200.0, 175.0 + wall_thickness_mm * 1.5)
         label = "P-No 5B / 4-6Cr (SA-335 P5)" if p_no == "5B" else "P-No 5C / 8-10Cr (SA-335 P9)"
-        return {
+        return _with_dissimilar({
             "preheat_temp_c": round(t_req, 0),
             "rationale": (
                 f"Düşük Alaşımlı Çelik ({label}): Yüksek Cr içeriği nedeniyle HAZ martenzit/sertleşme riski yüksektir; "
@@ -314,6 +319,9 @@ def calculate_recommended_preheat(
             "ce_iiw": ce,
             "pcm": pcm,
             "is_mandatory": True,
+            "preheat_max_c": 200.0,
+            "preheat_max_ref": "ASME B31.3 Table 330.1.1 (proje bazında teyit)",
+            "preheat_exceeded": False,
             "advisory_label": "Zorunlu Ön Isıtma (ASME Sec IX QW-406 & referans yapı kodu; proje bazında doğrulanmalıdır)",
             "rules_applied": [
                 "ASME Section IX QW-406",
@@ -323,7 +331,7 @@ def calculate_recommended_preheat(
                 "P-No 5B/5C zorunlu ön ısıtma sıcaklığı yapı kodunun tablosundan "
                 "(B31.3 Tablo 330.1.1 / UCS-56) proje bazında doğrulanmalıdır."
             )
-        }
+        })
 
     # Carbon & Microalloyed Steels (P-No 1 / API 5L Grade B to X80)
     rules_applied = []
@@ -393,8 +401,6 @@ def calculate_recommended_preheat(
         else:
             rules_applied.append(f"Farklı malzeme kuralı (B31.8): Baz malzeme ön ısıtması ({final_tp}°C) farklı malzemeden ({dm_preheat}°C) daha yüksek, bu değer korunuyor.")
 
-    final_tp = max(20.0, float(int(math.ceil(base_tp / 5.0) * 5)))
-
     # --- Preheat upper limit checks (CR-THERMO-3.6) ---
     # API 1104 §5.4.2.9: No explicit upper limit, but PQR max +55°C for interpass
     # ASME QW-406.1: Preheat decrease > 55°C is essential variable
@@ -403,9 +409,7 @@ def calculate_recommended_preheat(
     # B31.8 §841.1: Maximum preheat limits
     preheat_max_c = None
     preheat_max_ref = None
-    p_no = meta.get("p_no", 1)
-    ce = mtc_ce if mtc_ce is not None else meta.get("ce_iiw", 0.40)
-    
+
     if p_no == 1:
         # Carbon steel P-No 1: B31.3 Table 330.1.1 max 200°C (or per PQR)
         preheat_max_c = 200.0
@@ -432,18 +436,6 @@ def calculate_recommended_preheat(
             "PQR onayı gerekebilir (ASME QW-406.1)."
         )
         final_tp = preheat_max_c  # Cap at maximum
-    
-    final_tp = max(20.0, float(int(math.ceil(base_tp / 5.0) * 5)))
-
-    # Dissimilar metal preheat: use higher of the two
-    if dm_preheat > 0.0:
-        if dm_preheat > final_tp:
-            rules_applied.append(f"Farklı malzeme kuralı (B31.8): Farklı malzeme ({dissimilar_metal}) için daha yüksek ön ısıtma ({dm_preheat}°C) uygulanıyor.")
-            final_tp = max(final_tp, dm_preheat)
-        else:
-            rules_applied.append(f"Farklı malzeme kuralı (B31.8): Baz malzeme ön ısıtması ({final_tp}°C) farklı malzemeden ({dm_preheat}°C) daha yüksek, bu değer korunuyor.")
-
-    final_tp = max(20.0, float(int(math.ceil(base_tp / 5.0) * 5)))
 
     rationale_str = " | ".join(rules_applied) if rules_applied else "Standart oda sıcaklığı yeterlidir (t <= 12.7 mm, CE normal, ılıman hava)."
     return {
@@ -698,22 +690,27 @@ def evaluate_temper_bead_qw290(
             "details": f"Temper bead pass sayısı ({temper_bead_passes}) minimum gereken ({min_temper_passes}) altındadır. Minimum {min_temper_passes} temper bead passi gereklidir (API 1104 5.4.2.11 / ASME QW-290.1)."
         })
     
+    # QW-409.29: izin verilen ısı girdisi oranı P-No 1/3 için ±%20, diğerlerinde ±%10.
+    _p_no = get_material_metallurgy(base_metal).get("p_no")
+    _tol = 0.20 if _p_no in (1, 3, "1", "3") else 0.10
+    _lo, _hi = 1.0 - _tol, 1.0 + _tol
+
     # QW-290.2: Temper bead heat input control
     if temper_bead_heat_input_kj_mm is not None and root_pass_heat_input_kj_mm is not None:
         # QW-409.29: Temper bead heat input ratio to root pass
         hi_ratio = temper_bead_heat_input_kj_mm / root_pass_heat_input_kj_mm
-        if hi_ratio < 0.8 or hi_ratio > 1.2:
+        if hi_ratio < _lo or hi_ratio > _hi:
             violations.append({
                 "parameter": "Temper Bead Heat Input Ratio",
                 "status": "FAIL",
                 "rule": "ASME QW-409.29",
-                "details": f"Temper bead ısı girdisi oranı ({hi_ratio:.2f}) 0.8-1.2 aralığı dışında. Kök paso ısı girdisine oran 0.8-1.2 arasında olmalıdır."
+                "details": f"Temper bead ısı girdisi oranı ({hi_ratio:.2f}) {_lo:.2f}-{_hi:.2f} aralığı dışında. Kök paso ısı girdisine oran P-No {_p_no} için ±%{int(_tol*100)} olmalıdır."
             })
     
     # QW-290.3: Temper bead heat input vs fill pass (advisory)
     if temper_bead_heat_input_kj_mm is not None and fill_pass_heat_input_kj_mm:
         hi_ratio_fill = temper_bead_heat_input_kj_mm / fill_pass_heat_input_kj_mm
-        if hi_ratio_fill < 0.8 or hi_ratio_fill > 1.2:
+        if hi_ratio_fill < _lo or hi_ratio_fill > _hi:
             warnings.append({
                 "parameter": "Temper Bead vs Fill Pass Heat Input Ratio",
                 "status": "WARNING",
@@ -794,7 +791,6 @@ def evaluate_pwht_requirement(
     # 400°F/saat / inc kalınlık (max), minimum 100°F/saat
     inches = wall_thickness_mm / 25.4
     max_heat_rate_fph = 400.0 / max(inches, 0.1) if inches > 0 else 4000.0
-    min_heat_rate_fph = 100.0 / max(inches, 0.1) if inches > 0 else 1000.0
     
     if heating_rate_fph is not None and heating_rate_fph > max_heat_rate_fph:
         heating_rate_warning = f"Isıtma hızı ({heating_rate_fph:.0f} °F/saat) UCS-56 max ({max_heat_rate_fph:.0f} °F/saat) aşıyor!"
@@ -807,8 +803,7 @@ def evaluate_pwht_requirement(
         cooling_rate_warning = None
     
     # Bekleme süresi hesapla (1 saat/inc, minimum 1 saat, 0.5 saat hassasiyet)
-    inches = wall_thickness_mm / 25.4
-    soak_hours = max(1.0, math.ceil(inches * 2.0) / 2.0)
+    soak_hours = _pwht_soaking_hours(wall_thickness_mm)
     
     # ısıl işlem detayları
     pwht_details = {
@@ -933,6 +928,10 @@ def get_complete_thermal_package(
     process: Optional[str] = None,
     used_pipe: bool = False,
     sour_service: bool = False,
+    weld_chemistry: Optional[Dict[str, float]] = None,
+    weld_length_mm: Optional[float] = None,
+    is_multi_pass: Optional[bool] = None,
+    postheat_applied: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """
     Returns unified bundle of all thermal and metallurgical parameters:
@@ -940,8 +939,11 @@ def get_complete_thermal_package(
     - en1011_2: kapalı-form EN 1011-2 bölümü (kimya/CET/t8-5/birleşik kalınlık).
       Kimya verilmezse seçilen malzemenin standart bazlı varsayılan kompozisyonu kullanılır.
     - process: net ısı girdisi dönüşümü (Q_net = k·E) ve EN Method B için kullanılır.
-    - governing_preheat_c / preheat_consistency: iki modelin (yasal tarama ve EN C.8)
-      farkını şeffaf gösterir; nihai öneri bu iki değerin büyüğüdür (güvenli taraf).
+    - governing_preheat_c / preheat_consistency: EN 1011-2 Ek C.8 danışma değeridir;
+      yasal zorunlu minimumun (QW-406 / B31.3) altına inmez ve preheat_max_c tavanını aşmaz.
+      İki modelin farkı preheat_consistency içinde şeffaf raporlanır.
+    - Ek C.3.3 koşulları (a-d) weld_chemistry / weld_length_mm / is_multi_pass /
+      postheat_applied ile denetlenir.
     """
     preheat_res = calculate_recommended_preheat(
         base_metal=base_metal,
@@ -983,36 +985,62 @@ def get_complete_thermal_package(
         d3_mm=d3_mm,
         hydrogen_class=hydrogen_class,
         process=process,
+        weld_chemistry=weld_chemistry,
+        weld_length_mm=weld_length_mm,
+        is_multi_pass=is_multi_pass,
+        postheat_applied=postheat_applied,
     )
 
     screening_c = float(preheat_res.get("preheat_temp_c") or 0.0)
+    # Yasal zorunlu ön ısıtma (P-No 4/5 vb.) danışma modeliyle DÜŞÜRÜLEMEZ (QW-406 / B31.3).
+    mandatory_min_c = screening_c if preheat_res.get("is_mandatory") else 0.0
     en_c = en1011_res.get("recommended_preheat_c")
+    preheat_max_c = preheat_res.get("preheat_max_c")
+
     if en_c is None:
         governing_c = screening_c
-        preheat_consistency = {
-            "screening_preheat_c": screening_c,
-            "en1011_preheat_c": None,
-            "governing_preheat_c": governing_c,
-            "delta_c": None,
-            "note": "EN 1011-2 Method B hesabı için ısı girdisi (net) gerekli; öneri tarama modeline dayanıyor.",
-        }
+        note = "EN 1011-2 Method B hesabı için ısı girdisi (net) gerekli; öneri tarama modeline dayanıyor."
     else:
-        governing_c = max(screening_c, float(en_c))
-        preheat_consistency = {
-            "screening_preheat_c": screening_c,
-            "en1011_preheat_c": float(en_c),
-            "governing_preheat_c": governing_c,
-            "delta_c": round(float(en_c) - screening_c, 1),
-            "note": (
-                "İki model uyumlu (|Δ| <= 25 °C)."
-                if abs(float(en_c) - screening_c) <= 25.0
-                else "Modeller arasında > 25 °C fark var; nihai öneri güvenli taraf (maksimum) olarak verildi. "
-                     "Proje bazında yapı kodu tablosu ve PQR ile doğrulanmalıdır."
-            ),
-        }
+        # EN 1011-2 Ek C.8 danışma değeri; zorunlu minimumun altına inmez.
+        governing_c = max(float(en_c), mandatory_min_c)
+        if mandatory_min_c and governing_c > float(en_c):
+            note = (
+                f"EN C.8 ({float(en_c):.0f}°C) yasal zorunlu minimumun ({mandatory_min_c:.0f}°C) altında; "
+                "zorunlu minimum uygulandı (QW-406 / B31.3)."
+            )
+        elif abs(float(en_c) - screening_c) <= 25.0:
+            note = "EN 1011-2 Ek C.8 tek doğruluk kaynağı; tarama modeli ayrı P-No tabanı."
+        else:
+            note = (
+                f"EN C.8 ({float(en_c):.0f}°C) ve tarama modeli ({screening_c:.0f}°C) arasında > 25 °C fark; "
+                "nihai öneri EN C.8'dir. Proje bazında yapı kodu tablosu ve PQR ile doğrulanmalıdır."
+            )
+
+    # Üst sınır: hesaplanan değer izin verilen maksimumu aşıyorsa kırp — ama zorunlu minimumun altına indirmeden.
+    governing_exceeded = False
+    if preheat_max_c is not None:
+        allowed_max = max(float(preheat_max_c), mandatory_min_c)
+        if governing_c > allowed_max:
+            governing_c = allowed_max
+            governing_exceeded = True
+
+    preheat_consistency = {
+        "screening_preheat_c": screening_c,
+        "en1011_preheat_c": None if en_c is None else float(en_c),
+        "governing_preheat_c": governing_c,
+        "delta_c": None if en_c is None else round(float(en_c) - screening_c, 1),
+        "mandatory_min_c": mandatory_min_c or None,
+        "preheat_max_c": preheat_max_c,
+        "preheat_exceeded": governing_exceeded,
+        "note": note,
+    }
+    # Form/PDF tek değer kullanır (badge ile aynı): tarama bloğunu nihai değere hizala.
+    # screening_preheat_c yukarıda saklandığı için tarama tabanı kaybolmaz.
+    preheat_res["preheat_temp_c"] = governing_c
+    preheat_res["preheat_exceeded"] = governing_exceeded
 
     badge = (
-        f"Ön Isıtma: {preheat_res['preheat_temp_c']}°C | "
+        f"Ön Isıtma: {governing_c}°C | "
         f"Interpass: {interpass_res['interpass_temp_max_c']}°C | "
         f"Kök-Sıcak: {time_res['minutes']} dk"
     )
@@ -1062,6 +1090,10 @@ def build_en1011_2_section(
     d3_mm: float = 0.0,
     hydrogen_class: str = "H10",
     process: Optional[str] = None,
+    weld_chemistry: Optional[Dict[str, float]] = None,
+    weld_length_mm: Optional[float] = None,
+    is_multi_pass: Optional[bool] = None,
+    postheat_applied: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """
     EN 1011-2 kapalı-form bölümü: kimyasal kompozisyon (MTC veya standart varsayılan),
@@ -1072,6 +1104,8 @@ def build_en1011_2_section(
     - heat_input_kj_mm: brüt ark enerjisi (API 1104 §5.3.2.6) olarak beklenir.
     - process verilirse net değere çevrilir; verilmezse brüt kabul edilir (uyarı döner).
     - Isı girdisi verilmezse t8/5 ve Method B hesabı yapılmaz (uydurma değer üretilmez).
+    - Ek C.3.3 koşulları (a-d) weld_chemistry / weld_length_mm / is_multi_pass /
+      postheat_applied ile denetlenir ve validity_warnings'a eklenir.
     """
     meta = get_material_metallurgy(base_metal)
     chem, source, source_note = resolve_chemistry(base_metal, chemistry)
@@ -1129,6 +1163,10 @@ def build_en1011_2_section(
         chem, d_combined,
         hydrogen_class=hydrogen_class, ambient_c=ambient_c,
         heat_input_kj_mm=net_hi,
+        weld_chemistry=weld_chemistry,
+        weld_length_mm=weld_length_mm,
+        is_multi_pass=is_multi_pass,
+        postheat_applied=postheat_applied,
     )
     section.update({
         "cet": en["cet"],
@@ -1140,6 +1178,8 @@ def build_en1011_2_section(
         "heat_input_required": en["heat_input_required"],
         "is_valid": en["is_valid"],
         "validity_warnings": en["validity_warnings"],
+        "weld_cet": en["weld_cet"],
+        "c33_conditions": en["c33_conditions"],
         "note": (
             "Kimya: kullanıcı MTC değerleri." if source == "mtc"
             else "Kimya: standart bazlı malzeme varsayılanı (MTC ile doğrulanmalıdır)."
@@ -1254,7 +1294,11 @@ def calculate_t8_5(heat_input_kj_mm: float, thickness_mm: float, preheat_c: floa
 def get_en1011_2_preheat(chemistry: Dict[str, float], thickness_mm: float,
                          hydrogen_class: str = "H10", ambient_c: float = 20.0,
                          d2: float = 0.0, d3: float = 0.0,
-                         heat_input_kj_mm: Optional[float] = None) -> Dict[str, Any]:
+                         heat_input_kj_mm: Optional[float] = None,
+                         weld_chemistry: Optional[Dict[str, float]] = None,
+                         weld_length_mm: Optional[float] = None,
+                         is_multi_pass: Optional[bool] = None,
+                         postheat_applied: Optional[bool] = None) -> Dict[str, Any]:
     """
     EN 1011-2 Ek C.8 (Method B) kapalı-form ön ısıtma hesabı:
 
@@ -1263,6 +1307,12 @@ def get_en1011_2_preheat(chemistry: Dict[str, float], thickness_mm: float,
     Geçerlilik aralığı (EN 1011-2 C.8):
         CET = %0.2–0.5 · d = 10–90 mm · HD = 1–20 ml/100g · Q = 0.5–4.0 kJ/mm
         (akma dayanımı <= 1000 N/mm²)
+
+    Ek C.3.3 koşulları (Method B geçerliliği):
+        (a) Ana metal CET >= kaynak metal CET + 0.03
+        (b) Min. 50 mm dikiş boyu
+        (c) Çok paslı ısı transferi
+        (d) Post-heating (gerekliyse)
 
     - HD, hidrojen sınıfından üst sınır olarak eşlenir: H5→5, H10→10, H15→15 ml/100g.
     - Q net ısı girdisidir; verilmezse hesap yapılmaz (uydurma değer üretilmez).
@@ -1308,6 +1358,39 @@ def get_en1011_2_preheat(chemistry: Dict[str, float], thickness_mm: float,
             f"Isı girdisi Q={q:.3f} kJ/mm EN 1011-2 C.8 geçerlilik aralığı [0.5 - 4.0 kJ/mm] dışındadır."
         )
 
+    # --- EN 1011-2 Ek C.3.3 koşulları ---
+    # C.3.3(a): Ana metal CET >= kaynak metal CET + 0.03
+    weld_cet = None
+    if weld_chemistry is not None:
+        wc = weld_chemistry
+        weld_cet = calculate_cet(
+            float(wc.get("C", 0.0)), float(wc.get("Mn", 0.0)),
+            float(wc.get("Mo", 0.0)), float(wc.get("Cr", 0.0)),
+            float(wc.get("Cu", 0.0)), float(wc.get("Ni", 0.0)),
+        )
+        if cet < weld_cet + 0.03:
+            validity_warnings.append(
+                f"EN 1011-2 Ek C.3.3(a): Ana metal CET ({cet:.3f}), kaynak metal CET "
+                f"({weld_cet:.3f}) + 0.03 eşiğinin altında; Method B geçerliliği sınırlı."
+            )
+    # C.3.3(b): Min. 50 mm dikiş boyu
+    if weld_length_mm is not None:
+        if float(weld_length_mm) < 50.0:
+            validity_warnings.append(
+                f"EN 1011-2 Ek C.3.3(b): Dikiş boyu {float(weld_length_mm):.0f} mm < 50 mm; "
+                "Method B geçerliliği sınırlı."
+            )
+    # C.3.3(c): Çok paslı ısı transferi
+    if is_multi_pass is False:
+        validity_warnings.append(
+            "EN 1011-2 Ek C.3.3(c): Tek paslı kaynak; Method B çok paslı ısı transferi varsayımıyla ilişkilidir."
+        )
+    # C.3.3(d): Post-heating
+    if postheat_applied is False:
+        validity_warnings.append(
+            "EN 1011-2 Ek C.3.3(d): Post-heating uygulanmıyor; yüksek hidrojen / kalın et kombinasyonunda gerekli olabilir."
+        )
+
     components = None
     recommended = None
     if q is not None:
@@ -1339,5 +1422,16 @@ def get_en1011_2_preheat(chemistry: Dict[str, float], thickness_mm: float,
         "components": components,
         "is_valid": len(validity_warnings) == 0,
         "validity_warnings": validity_warnings,
+        "weld_cet": weld_cet,
+        "c33_conditions": {
+            "a_parent_cet_ge_weld_plus_003": (
+                cet >= weld_cet + 0.03 if weld_cet is not None else None
+            ),
+            "b_min_50mm_weld_length": (
+                float(weld_length_mm) >= 50.0 if weld_length_mm is not None else None
+            ),
+            "c_multi_pass": is_multi_pass,
+            "d_postheat_applied": postheat_applied,
+        },
         "rule": "EN 1011-2 Ek C.8 (Method B): Tp = 697·CET + 160·tanh(d/35) + 62·HD^0.35 + (53·CET−32)·Q − 328",
     }

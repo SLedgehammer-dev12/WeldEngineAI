@@ -1916,6 +1916,9 @@ class PipeSpecimen3D {
 
     animate() {
         this.animationId = requestAnimationFrame(this.animate);
+        // Görünmeyen sekme/canvas için render ve ağır güncellemeleri atla (GPU/CPU tasarrufu).
+        if (document.hidden) return;
+        if (this.container && (this.container.clientWidth === 0 || this.container.clientHeight === 0)) return;
 
         // Smoothly interpolate towards targetProgress
         const speed = 0.09;
@@ -2486,6 +2489,8 @@ class SpecimenDetailViewer3D {
 
     animate() {
         this.animationId = requestAnimationFrame(this.animate);
+        if (document.hidden) return;
+        if (this.container && (this.container.clientWidth === 0 || this.container.clientHeight === 0)) return;
         if (this.currentMeshGroup) {
             this.currentMeshGroup.rotation.y += 0.005;
         }

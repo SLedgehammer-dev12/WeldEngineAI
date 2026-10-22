@@ -140,6 +140,10 @@ def get_thermal_recommendations_endpoint(req: ThermalRecommendationRequest):
         process=req.welding_process or "SMAW",
         used_pipe=bool(req.used_pipe),
         sour_service=bool(req.sour_service),
+        weld_chemistry=req.weld_chemistry,
+        weld_length_mm=req.weld_length_mm,
+        is_multi_pass=req.is_multi_pass,
+        postheat_applied=req.postheat_applied,
     )
 
 

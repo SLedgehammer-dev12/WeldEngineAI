@@ -173,3 +173,52 @@ def test_documents_for_unknown_pqr_return_404():
         files={"file": ("rapor.pdf", b"%PDF", "application/pdf")},
         data={"doc_type": "tensile"},
     ).status_code == 404
+
+
+def test_upload_rejects_oversized_file(monkeypatch):
+    """Sınırlı okuma: boyut limiti aşılırsa 413 döner (chunked/Content-Length atlatsa bile)."""
+    import backend.routes.pqr as pqr_routes
+    pqr_id = _register_pqr()
+    monkeypatch.setattr(pqr_routes, "MAX_FILE_SIZE_BYTES", 8)
+    res = _upload(pqr_id, content=b"%PDF-1.4 bu dosya limiti asiyor")
+    assert res.status_code == 413, res.text
+
+
+def test_upload_rejects_mismatched_magic_bytes():
+    """Uzantı .png ama içerik PNG imzası taşımıyorsa 400 (magic-byte kontrolü)."""
+    pqr_id = _register_pqr()
+    res = _upload(pqr_id, filename="sahte.png", content=b"bu bir png degil")
+    assert res.status_code == 400, res.text
+
+
+def test_inline_download_gets_sandbox_csp():
+    # PDF dışı inline türler sandbox alır (PDF görüntüleyiciyi bozmamak için PDF hariç).
+    pqr_id = _register_pqr()
+    up = _upload(pqr_id, filename="rapor.png", content=b"\x89PNG\r\n\x1a\n test")
+    doc_id = up.json()["id"]
+    res = client.get(f"/api/pqr/{pqr_id}/documents/{doc_id}/download?inline=true")
+    assert res.status_code == 200
+    csp = res.headers.get("content-security-policy", "")
+    assert "sandbox" in csp and "frame-ancestors 'none'" in csp
+
+    pdf = _upload(pqr_id, content=b"%PDF-1.4 inline test")
+    pdf_res = client.get(f"/api/pqr/{pqr_id}/documents/{pdf.json()['id']}/download?inline=true")
+    assert "sandbox" not in pdf_res.headers.get("content-security-policy", "")
+
+
+def test_download_is_not_cached():
+    pqr_id = _register_pqr()
+    doc_id = _upload(pqr_id, content=b"%PDF-1.4 cache test").json()["id"]
+    res = client.get(f"/api/pqr/{pqr_id}/documents/{doc_id}/download")
+    assert res.status_code == 200
+    assert "no-store" in res.headers.get("cache-control", "")
+
+
+def test_magic_bytes_pdf_leading_bytes_and_rtf_doc():
+    pqr_id = _register_pqr()
+    # PDF imzası ilk 1024 baytta ise kabul (BOM/önek toleransı)
+    assert _upload(pqr_id, content=b"\n%PDF-1.7 onekli").status_code == 200
+    # RTF tabanlı .doc kabul
+    assert _upload(pqr_id, filename="notlar.doc", content=b"{\\rtf1\\ansi test}").status_code == 200
+    # Uyuşmayan .doc reddedilir
+    assert _upload(pqr_id, filename="bozuk.doc", content=b"duz metin").status_code == 400

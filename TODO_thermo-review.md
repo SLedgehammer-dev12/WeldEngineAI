@@ -27,7 +27,7 @@
 
 ### Kritik
 
-- [x] **CR-THERMO-1.1 [İki paralel ön ısıtma modeli çelişkili sonuç üretiyor]** (uygulandı)
+- [x] **CR-THERMO-1.1 [İki paralel ön ısıtma modeli çelişkili sonuç üretiyor]** (uygulandı; P0 kapanışı tamamlandı — `governing_preheat_c` EN 1011-2 Ek C.8 danışma değeridir, ancak **yasal zorunlu minimumun (QW-406/B31.3) altına inmez** ve `preheat_max_c` tavanını aşmaz; `preheat.preheat_temp_c` nihai değere hizalandı, tarama tabanı `preheat_consistency`'de korunuyor)
   - **Şiddet**: Kritik
   - **Yer**: `backend/engines/thermal_engine.py:194-331` (basamaklı CE/Pcm/et modeli) ile `:700-753` (CET + sabit eklemeli model); ikisi de `get_complete_thermal_package` içinde birlikte dönüyor (`:539-549`).
   - **Açıklama**: Aynı girdi için iki farklı ön ısıtma değeri üretiliyor ve ikisi de kullanıcıya gösteriliyor. X52 / t=12 mm / ortam 20 °C / selülozik / H10 örneği: tarama modeli **50 °C**, EN eklemeli model **75 °C**, EN 1011-2 C.8 gerçek denklemi **48.9 °C**. Ayrıca eklemeli modeldeki 0/25/50 °C hidrojen ve 0/50/100/150 °C CET basamakları standartta yoktur; EN yöntemi sürekli `HD` (ml/100g) ve `Q` (kJ/mm) kullanır.
@@ -121,7 +121,7 @@
 
 ### Orta
 
-- [x] **CR-THERMO-3.1 [EN 1011-2 Method B geçerlilik aralıkları ve Ek C.3.3 koşulları kontrol edilmiyor]** (kısmen uygulandı: C.8 geçerlilik aralığı kontrolü ve `validity_warnings` eklendi; Ek C.3.3(a–d) koşulları hâlâ eksik)
+- [x] **CR-THERMO-3.1 [EN 1011-2 Method B geçerlilik aralıkları ve Ek C.3.3 koşulları kontrol edilmiyor]** (uygulandı: C.8 geçerlilik aralığı kontrolü ve `validity_warnings`; Ek C.3.3(a–d) koşulları `weld_chemistry`/`weld_length_mm`/`is_multi_pass`/`postheat_applied` ile denetleniyor ve `c33_conditions` çıktısında raporlanıyor; UI `is_multi_pass` gönderiyor ve `validity_warnings` EN bloğunda render ediliyor)
   - **Şiddet**: Orta
   - **Yer**: `backend/engines/thermal_engine.py:700-753`.
   - **Açıklama**: Method B denklemi CET %0.2–0.5, d 10–90 mm, HD 1–20 ml/100g, Q 0.5–4.0 kJ/mm ve akma ≤1000 N/mm² aralığında geçerlidir; motor her girdiyi kabul eder (ör. d=8 mm, CET=0.15). Ek C.3.3(a–d) koşulları (ana metal CET'inin kaynak metalinden ≥0.03 fazla olması, 50 mm minimum dikiş boyu, çok paslı ısı transferi, post-heating) uygulanmaz.
@@ -151,7 +151,7 @@
   - **Açıklama**: `heat_input_kj_mm` yoksa q=1.0 alınıp t8/5 hesaplanıyor ve rozet/UI'da gerçek bir değer gibi gösteriliyor; karar destek çıktısı uydurma girdiye dayanıyor.
   - **Öneri**: Girdi yoksa t8/5 `None` döndür ve "ısı girdisi gerekli" notu üret; kullanıcı girdisini zorunlu kılan UI doğrulaması ekle.
 
-- [x] **CR-THERMO-3.6 [Ön ısıtma üst sınırı ve interpass üst sınırı referanssız/eksik]** (uygulandı: `calculate_recommended_preheat` P-No bazlı üst sınır + `evaluate_recommended_interpass` referanslı üst sınır + audit entegrasyonu)
+- [x] **CR-THERMO-3.6 [Ön ısıtma üst sınırı ve interpass üst sınırı referanssız/eksik]** (uygulandı: `calculate_recommended_preheat` P-No bazlı üst sınır + `evaluate_recommended_interpass` referanslı üst sınır + audit entegrasyonu; ayrıca üst sınır uygulandıktan sonra `final_tp`'nin `base_tp`'den yeniden hesaplanıp sınırı ve farklı malzeme değerini ezmesi hatası giderildi — regresyon: `test_preheat_upper_cap_is_not_discarded`, `test_dissimilar_metal_preheat_actually_applied`)
   - **Şiddet**: Orta
   - **Yer**: `backend/engines/thermal_engine.py:320-331` (ön ısıtma tek yönlü artırım), `:333-364` (interpass 150/220/250 °C).
   - **Açıklama**: Q&T yüksek mukavemetli çeliklerde aşırı ön ısıtma/interpass tokluk kaybı yaratabilir; motor yalnız "minimum" mantığıyla artırıyor, üst sınır önermiyor. 220/250/150 °C değerleri "şirket şartnamesi tavsiyesi" olarak veriliyor; API/ASME dayanağı yok.
@@ -220,8 +220,9 @@
 
 ### Kalan işler (sonraki turlar)
 
-- **P0 kapanışı**: CR-THERMO-1.1 için tarama modelinin tamamen kaldırılması veya resmî olarak
-  "yasal taban" katmanına ayrılması.
+- **P0 kapanışı**: ~~CR-THERMO-1.1 için tarama modelinin tamamen kaldırılması veya resmî olarak
+  "yasal taban" katmanına ayrılması.~~ **Tamamlandı** — `governing_preheat_c` EN 1011-2 Ek C.8'dir;
+  tarama modeli `preheat_consistency.screening_preheat_c` altında ayrı P-No tabanı olarak raporlanır.
 - **P1**: CR-THERMO-2.1 … 2.6, 2.8, 3.7 (postheat/bakeout, Annex B işletme parametreleri, tolerans rotaları,
   ASME QW-409.1/406.3, temper bead).
 

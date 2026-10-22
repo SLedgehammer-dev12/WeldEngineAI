@@ -12,6 +12,7 @@ Compliant with:
 """
 
 import math
+import re
 from typing import Dict, List, Any, Optional
 
 def get_asme_test_specimens_and_range(
@@ -100,11 +101,12 @@ def get_asme_test_specimens_and_range(
 
     # Maximum deposited weld metal thickness (QW-451.1 column)
     if T > 150.0 and t >= 19.0:
-        # QW-451.1: kupon > 150 mm (6 in.) ve t >= 19 mm -> birikinti 1.33t ile sınırlıdır.
+        # shortcut: QW-451.1 deposited-weld-metal kolonu tam modellenmedi; muhafazakâr 1.33t
+        # uygulanıyor (aşırı nitelendirme yapmamak için). Standarda göre genişletmeden önce teyit et.
         max_deposited_weld_metal = round(1.33 * t, 2)
         notes.append(
-            f"QW-451.1: T > 150 mm (6 in.) ve t >= 19 mm için nitelenen birikinti metal kalınlığı "
-            f"1.33t ({max_deposited_weld_metal} mm) ile sınırlıdır."
+            f"QW-451.1: T > 150 mm (6 in.) ve t >= 19 mm için muhafazakâr birikinti sınırı "
+            f"1.33t ({max_deposited_weld_metal} mm) uygulandı (standart teyidi gerekir)."
         )
     elif t < 19.0:
         max_deposited_weld_metal = round(2.0 * t, 2)
@@ -114,6 +116,7 @@ def get_asme_test_specimens_and_range(
             max_deposited_weld_metal = 200.0  # 8 in.
             notes.append(f"QW-451.1 Not 3: t >= 19 mm, 38 <= T <= 150 mm ve {proc_norm} için nitelenen birikinti metal kalınlığı maks. 200 mm (8 in.)'dir.")
         else:
+            # shortcut: QW-451.1 deposited-weld-metal kolonu tam modellenmedi; muhafazakâr 2t.
             max_deposited_weld_metal = round(2.0 * t, 2)
 
     # Note 4 Multiple Specimen Warning for Heavy Section
@@ -394,8 +397,10 @@ def evaluate_asme_ucs66_impact_requirement(
                 ratio_reduction = d1 + (r1 - r) / (r1 - r2) * (d2 - d1)
                 break
 
-    # UCS-68(c) PWHT Temperature Reduction (17°C / 30°F bonus for P-No 1 steels)
-    pwht_reduction = 17.0 if pwht_applied else 0.0
+    # UCS-68(c) PWHT Temperature Reduction (17°C / 30°F) — yalnız P-No 1 karbon çelikleri için.
+    # Tam spec eşleşmesi: "SA-53" alt-dizisi "SA-533"ü yanlışlıkla yakalamamalı.
+    _is_pno1 = bool(re.match(r"^(?:SA|A)-(?:53|105|106|178|192|210|299|333|350|515|516)\b", mat_upper))
+    pwht_reduction = 17.0 if (pwht_applied and _is_pno1) else 0.0
 
     threshold_temp = base_exempt_temp - ratio_reduction - pwht_reduction
 

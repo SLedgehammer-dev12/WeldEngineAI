@@ -185,3 +185,8 @@ class ThermalRecommendationRequest(SizeLimitedModel):
     hydrogen_class: Optional[str] = "H10"
     used_pipe: Optional[bool] = False
     sour_service: Optional[bool] = None
+    # EN 1011-2 Ek C.3.3 geçerlilik koşulları (opsiyonel; verilirse denetlenir)
+    weld_chemistry: Optional[Dict[str, float]] = None
+    weld_length_mm: Optional[float] = None
+    is_multi_pass: Optional[bool] = None
+    postheat_applied: Optional[bool] = None

@@ -18,6 +18,7 @@ from backend.database.db import get_db_connection, raise_db_http_error
 from backend.database.numbering import next_document_number
 from backend.storage import (
     MAX_FILES_PER_PROJECT,
+    MAX_FILE_SIZE_BYTES,
     StorageError,
     cleanup_orphans,
     content_disposition,
@@ -505,7 +506,13 @@ async def upload_project_document(
         ).fetchone()[0]
         if count >= MAX_FILES_PER_PROJECT:
             raise HTTPException(status_code=400, detail=f"Proje başına en fazla {MAX_FILES_PER_PROJECT} doküman yüklenebilir.")
-        content = await file.read()
+        # Sınırlı oku: Content-Length atlatılsa (chunked) bile bellekte en fazla MAX+1 tutulur.
+        content = await file.read(MAX_FILE_SIZE_BYTES + 1)
+        if len(content) > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Dosya boyutu {MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB sınırını aşıyor.",
+            )
         try:
             meta = save_bytes(content, file.filename or "belge", project_docs_dir(project_id))
         except StorageError as e:
@@ -549,10 +556,14 @@ def download_project_document(project_id: int, document_id: int, inline: bool = 
         if not path.exists():
             raise HTTPException(status_code=404, detail="Dosya diskte bulunamadı.")
         disposition = "inline" if inline else "attachment"
+        headers = {"Content-Disposition": content_disposition(doc.get("file_name", "belge"), disposition), "Cache-Control": "no-store"}
+        _mime = (doc.get("mime_type") or "").split(";")[0].strip().lower()
+        if inline and _mime != "application/pdf":
+            headers["Content-Security-Policy"] = "sandbox"
         return FileResponse(
             str(path),
             media_type=doc.get("mime_type") or "application/octet-stream",
-            headers={"Content-Disposition": content_disposition(doc.get("file_name", "belge"), disposition)},
+            headers=headers,
         )
     finally:
         conn.close()

@@ -19,6 +19,79 @@ window.SecurityUtils = window.SecurityUtils || {
     }
 };
 
+// A11y: `for` niteliği eksik etiketleri aynı ebeveyndeki form kontrolüne bağla.
+function associateFormLabels() {
+    document.querySelectorAll("label:not([for])").forEach(label => {
+        const control = label.parentElement?.querySelector("input, select, textarea");
+        if (!control) return;
+        if (!control.id) control.id = `auto-field-${Math.random().toString(36).slice(2, 9)}`;
+        label.htmlFor = control.id;
+    });
+}
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", associateFormLabels);
+} else {
+    associateFormLabels();
+}
+
+// A11y: Escape ile görünür modalı kapat (mevcut kapat butonu üzerinden).
+document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const open = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'))
+        .filter(m => !m.classList.contains("hidden")).pop();
+    if (!open) return;
+    const closeBtn = open.querySelector('[aria-label="Kapat"]');
+    if (closeBtn) {
+        e.preventDefault();
+        closeBtn.click();
+    }
+});
+
+// A11y: Modal açılınca odağı içine al, kapanınca tetikleyiciye geri ver; Tab tuzağı.
+(function setupModalFocusTrap() {
+    const SEL = '[role="dialog"][aria-modal="true"]';
+    const dialogs = () => Array.from(document.querySelectorAll(SEL));
+    const isOpen = (m) => !m.classList.contains("hidden");
+    const focusables = (root) => Array.from(
+        root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+    ).filter(el => !el.disabled && el.offsetParent !== null);
+    const state = new WeakMap();
+
+    const observer = new MutationObserver(() => {
+        dialogs().forEach(m => {
+            const open = isOpen(m);
+            const s = state.get(m) || {};
+            if (open && !s.open) {
+                s.open = true;
+                s.trigger = document.activeElement;
+                state.set(m, s);
+                if (!m.hasAttribute("tabindex")) m.setAttribute("tabindex", "-1");
+                const f = focusables(m)[0];
+                (f || m).focus?.();
+            } else if (!open && s.open) {
+                s.open = false;
+                state.set(m, s);
+                s.trigger?.focus?.();
+            }
+        });
+    });
+    dialogs().forEach(m => observer.observe(m, { attributes: true, attributeFilter: ["class"] }));
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Tab") return;
+        const open = dialogs().filter(isOpen).pop();
+        if (!open) return;
+        const nodes = focusables(open);
+        if (!nodes.length) return;
+        const first = nodes[0], last = nodes[nodes.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault(); last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault(); first.focus();
+        }
+    });
+})();
+
 const state = {
     catalog: null,
     currentPWPS: null,
@@ -1541,7 +1614,15 @@ function updateSeqLegend() {
     }
 }
 
-async function triggerPWPSCalculation() {
+let _pwpsCalcTimer = null;
+
+function triggerPWPSCalculation() {
+    // Hızlı ardışık input olaylarını birleştir: fetch + DOM + 3D rebuild sayısını azaltır.
+    clearTimeout(_pwpsCalcTimer);
+    _pwpsCalcTimer = setTimeout(_runPWPSCalculation, 150);
+}
+
+async function _runPWPSCalculation() {
     const std = document.getElementById("pwps-standard").value;
     const app = document.getElementById("pwps-application-method").value;
     const proc = document.getElementById("pwps-process").value;
@@ -2999,6 +3080,11 @@ function applyThermalRecommendationsUI(rec, forceApply = false) {
                 const src = en.chemistry_source === "mtc" ? "MTC" : "Standart Varsayılan";
                 html += `<br/><span class="text-sky-300/90">EN 1011-2 [${SecurityUtils.escapeHtml(src)}]: CET=${SecurityUtils.escapeHtml(en.cet)} | CE_IIW=${SecurityUtils.escapeHtml(en.ce_iiw)} | Pcm=${SecurityUtils.escapeHtml(en.pcm)} | d=${SecurityUtils.escapeHtml(en.combined_thickness_mm)} mm | t8/5=${SecurityUtils.escapeHtml(t85.t8_5_seconds)} s (${SecurityUtils.escapeHtml(t85.mode)}) | EN ön ısıtma önerisi=${SecurityUtils.escapeHtml(en.recommended_preheat_c)}°C</span>`;
             }
+            if (Array.isArray(en.validity_warnings) && en.validity_warnings.length) {
+                en.validity_warnings.forEach(w => {
+                    html += `<br/><span class="text-amber-300/90">⚠ ${SecurityUtils.escapeHtml(w)}</span>`;
+                });
+            }
         }
         const ph = rec.postheat;
         if (ph && (ph.postheat_recommended || ph.consider_postheat)) {
@@ -3125,19 +3211,25 @@ async function refreshThermalWithChem() {
         is_cellulosic: firstPass ? (firstPass.is_low_hydrogen === false) : true,
         category: cat,
         heat_input_kj_mm: firstPass?.heat_input_kj_mm || null,
-        chemistry: getChemOverrides()
+        chemistry: getChemOverrides(),
+        is_multi_pass: (state.currentPWPS?.passes || []).length > 1
     };
     try {
+        // Önceki istek hâlâ sürüyorsa iptal et (yarış/isteksiz render önlenir).
+        state._thermalAbort?.abort();
+        state._thermalAbort = new AbortController();
         const res = await fetch("/api/pwps/thermal-recommendations", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body)
+            body: JSON.stringify(body),
+            signal: state._thermalAbort.signal
         });
         if (!res.ok) return;
         const data = await res.json();
         state.currentThermalRec = data;
         applyThermalRecommendationsUI(data, false);
     } catch (e) {
+        if (e && e.name === "AbortError") return;
         console.error("Termal yenileme hatası:", e);
     }
 }
@@ -3148,6 +3240,8 @@ function setupChemistryPanel() {
         const chev = document.getElementById("chem-chevron");
         panel?.classList.toggle("hidden");
         if (chev) chev.style.transform = panel?.classList.contains("hidden") ? "" : "rotate(180deg)";
+        const btn = document.getElementById("btn-toggle-chem");
+        if (btn) btn.setAttribute("aria-expanded", panel && !panel.classList.contains("hidden") ? "true" : "false");
     });
     document.getElementById("btn-reset-chem")?.addEventListener("click", () => {
         loadChemDefaultsForMaterial();
@@ -5109,14 +5203,14 @@ function docStatusBadge(status) {
     if (status === "TAM") return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">TAM</span>`;
     if (status === "KISMI") return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono font-bold">RAPOR EKSİK</span>`;
     if (status === "EKSIK") return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono font-bold">RAPOR YOK</span>`;
-    return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-700/40 text-slate-300 font-mono font-bold">${status || "-"}</span>`;
+    return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-700/40 text-slate-300 font-mono font-bold">${SecurityUtils.escapeHtml(status || "-")}</span>`;
 }
 
 function pqrStatusBadge(status) {
     if (status === "REGISTERED") return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">ONAYLI</span>`;
     if (status === "CONDITIONAL") return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono font-bold">ŞARTLI</span>`;
     if (status === "CERTIFIED") return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono font-bold">CERTIFIED</span>`;
-    return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-700/40 text-slate-300 font-mono font-bold">${status || "-"}</span>`;
+    return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-700/40 text-slate-300 font-mono font-bold">${SecurityUtils.escapeHtml(status || "-")}</span>`;
 }
 
 function collectPQRFormPayload(pqrNo, projectId) {
@@ -6305,6 +6399,8 @@ function switchProjectTab(tab) {
         btn.classList.toggle("border-sky-500", active);
         btn.classList.toggle("text-slate-400", !active);
         btn.classList.toggle("border-transparent", !active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+        btn.setAttribute("tabindex", active ? "0" : "-1");
     });
     renderProjectDetail();
 }

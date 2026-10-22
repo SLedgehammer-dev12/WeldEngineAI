@@ -177,3 +177,21 @@ def test_asme_ucs66_api_endpoint():
     assert data["threshold_temp_celsius"] == -35.1
     assert data["requires_impact_test"] is False
     assert "Mühendislik Şerhi" in data["engineering_disclaimer"]
+
+
+def test_qw451_deposited_weld_metal_conservative():
+    """QW-451.1 deposited kolonu tam modellenmedi; aşırı nitelendirmemek için muhafazakâr 2t/1.33t."""
+    r = get_asme_test_specimens_and_range(25.0, welding_process="SMAW", deposit_thickness_t_mm=20.0)
+    assert r["qualified_thickness_range"]["max_weld_metal_mm"] == 40.0
+    r2 = get_asme_test_specimens_and_range(200.0, welding_process="SMAW", deposit_thickness_t_mm=20.0)
+    assert r2["qualified_thickness_range"]["max_weld_metal_mm"] == 26.6
+
+
+def test_ucs68c_pwht_bonus_only_pno1():
+    p1 = check_asme_ucs66_impact_requirement("SA-106 Gr. B", 25.0, -20.0, pwht_applied=True)
+    assert p1["pwht_reduction_celsius"] == 17.0
+    p4 = check_asme_ucs66_impact_requirement("SA-335 P11", 25.0, -20.0, pwht_applied=True)
+    assert p4["pwht_reduction_celsius"] == 0.0
+    # Yaygın P-No 1 ürün spec'i indirim almalı; SA-533 (P-No 11) alt-dizi tuzağına düşmemeli.
+    assert check_asme_ucs66_impact_requirement("SA-105", 25.0, -20.0, pwht_applied=True)["pwht_reduction_celsius"] == 17.0
+    assert check_asme_ucs66_impact_requirement("SA-533 Gr. B", 25.0, -20.0, pwht_applied=True)["pwht_reduction_celsius"] == 0.0

@@ -61,7 +61,7 @@ def test_en1011_uses_net_heat_input_and_combined_thickness():
     assert en["combined_thickness_mm"] == 17.0
     ref = calculate_t8_5(0.8, 17.0, 20.0)
     assert en["t8_5"]["t8_5_seconds"] == ref["t8_5_seconds"]
-    assert pkg["governing_preheat_c"] >= pkg["preheat"]["preheat_temp_c"]
+    assert pkg["governing_preheat_c"] == pkg["en1011_2"]["recommended_preheat_c"]
     assert pkg["preheat_consistency"]["en1011_preheat_c"] is not None
 
 
@@ -151,3 +151,38 @@ def test_thermal_recommendations_endpoint_accepts_chemistry():
     en = res.json()["en1011_2"]
     assert en["chemistry_source"] == "mtc"
     assert en["cet"] > 0.30
+
+
+def test_en1011_c33_validity_conditions():
+    """EN 1011-2 Ek C.3.3(a-d): sağlanan koşullar denetlenir, ihlal validity_warnings üretir."""
+    from backend.engines.thermal_engine import get_en1011_2_preheat, get_material_chemistry
+    base = get_material_chemistry("X52")
+
+    ok = get_en1011_2_preheat(
+        base, 12.0, heat_input_kj_mm=1.0,
+        weld_chemistry={"C": 0.05, "Mn": 0.8},
+        weld_length_mm=60.0, is_multi_pass=True, postheat_applied=True,
+    )
+    assert ok["is_valid"] is True
+    assert ok["c33_conditions"]["a_parent_cet_ge_weld_plus_003"] is True
+    assert ok["c33_conditions"]["b_min_50mm_weld_length"] is True
+
+    bad_a = get_en1011_2_preheat(base, 12.0, heat_input_kj_mm=1.0,
+                                 weld_chemistry={"C": 0.15, "Mn": 1.6})
+    assert bad_a["c33_conditions"]["a_parent_cet_ge_weld_plus_003"] is False
+    assert any("C.3.3(a)" in w for w in bad_a["validity_warnings"])
+
+    bad_b = get_en1011_2_preheat(base, 12.0, heat_input_kj_mm=1.0, weld_length_mm=40.0)
+    assert bad_b["c33_conditions"]["b_min_50mm_weld_length"] is False
+    assert any("C.3.3(b)" in w for w in bad_b["validity_warnings"])
+
+    bad_c = get_en1011_2_preheat(base, 12.0, heat_input_kj_mm=1.0, is_multi_pass=False)
+    assert any("C.3.3(c)" in w for w in bad_c["validity_warnings"])
+
+    bad_d = get_en1011_2_preheat(base, 12.0, heat_input_kj_mm=1.0, postheat_applied=False)
+    assert any("C.3.3(d)" in w for w in bad_d["validity_warnings"])
+
+    # Bilgi verilmezse is_valid düşmez; koşullar None döner
+    missing = get_en1011_2_preheat(base, 12.0, heat_input_kj_mm=1.0)
+    assert missing["c33_conditions"]["a_parent_cet_ge_weld_plus_003"] is None
+    assert missing["is_valid"] is True

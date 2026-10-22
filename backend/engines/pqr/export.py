@@ -31,6 +31,18 @@ PQR_EXPORT_COLUMNS: List[Tuple[str, str]] = [
 ]
 
 
+def _safe_cell(value: Any) -> Any:
+    """CSV/Excel formül enjeksiyonunu (OWASP) önler: = + - @ \\t \\r ile başlayan metinleri kaçırır."""
+    if not isinstance(value, str) or not value:
+        return value
+    first = value[0]
+    if first in ("=", "+", "@", "\t", "\r"):
+        return "'" + value
+    if first == "-" and not value[1:].replace(".", "", 1).isdigit():
+        return "'" + value
+    return value
+
+
 def generate_pqr_xlsx_bytes(rows: List[Dict[str, Any]], columns: List[Tuple[str, str]] = PQR_EXPORT_COLUMNS) -> bytes:
     """Generates formatted Excel workbook bytes for PQR archive."""
     try:
@@ -50,7 +62,7 @@ def generate_pqr_xlsx_bytes(rows: List[Dict[str, Any]], columns: List[Tuple[str,
             value = row.get(key)
             if isinstance(value, list):
                 value = ", ".join(str(v) for v in value)
-            ws.cell(row=row_idx, column=col_idx, value=value)
+            ws.cell(row=row_idx, column=col_idx, value=_safe_cell(value))
     buf_xlsx = io.BytesIO()
     wb.save(buf_xlsx)
     return buf_xlsx.getvalue()
@@ -65,6 +77,8 @@ def generate_pqr_csv_bytes(rows: List[Dict[str, Any]], columns: List[Tuple[str, 
         out = []
         for key, _ in columns:
             value = row.get(key)
-            out.append(", ".join(str(v) for v in value) if isinstance(value, list) else value)
+            if isinstance(value, list):
+                value = ", ".join(str(v) for v in value)
+            out.append(_safe_cell(value))
         writer.writerow(out)
     return ("\ufeff" + buf_csv.getvalue()).encode("utf-8")

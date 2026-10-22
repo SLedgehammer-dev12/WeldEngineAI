@@ -175,3 +175,16 @@ def test_footnote_a_smys_threshold():
     """Verify Table 3 footnote a cites 42.1 ksi SMYS."""
     res = get_api1104_test_specimens(od_mm=50.0, wall_thickness_mm=4.0, smys_ksi=52.2)
     assert any("42.1 ksi" in fn["text"] for fn in res["footnote_legend"].values())
+
+
+def test_table3_medium_od_manual_thin_quantities():
+    """API 1104 Table 3: OD 219.1 mm, t=8.18 (thin), manuel → 2T+2NB+2RB+2FB = 8."""
+    from backend.engines.api1104_engine import get_api1104_test_specimens
+    r = get_api1104_test_specimens(219.1, 8.18, smys_ksi=52.0, application_method="manual")
+    sp = r["specimens"]
+    assert sp["tensile"] == 2
+    assert sp["nick_break"] == 2
+    assert sp["root_bend"] == 2
+    assert sp["face_bend"] == 2
+    assert sp["side_bend"] == 0
+    assert r["total_destructive_count"] == 8

@@ -103,3 +103,180 @@ def test_heat_gauge_limits_come_from_backend():
     app = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
     assert "window.buildHeatGaugeLimits" in app
     assert "max_safe_heat_input_kj_mm" in app
+
+
+# --- CR review: PDF çift XML-kaçışlama ve CSV/Excel formül enjeksiyonu ---
+
+def test_pdf_wrapper_does_not_double_escape(monkeypatch):
+    """pdf_engine sarmalayıcıları _sanitize_tree'yi tekrar uygulamamalı (iç modül bir kez yapar)."""
+    import backend.engines.pdf_engine as pe
+    captured = {}
+
+    def fake(pwps_data):
+        captured.update(pwps_data)
+        return b""
+
+    monkeypatch.setattr(pe, "_generate_api1104_pwps_pdf", fake)
+    pe.generate_api1104_pwps_pdf({"company": "A & B"})
+    # Sarmalayıcı ham değeri geçirir; tek kaçışlama iç generator'da olur.
+    assert captured["company"] == "A & B"
+
+
+def test_pqr_export_neutralizes_formula_injection():
+    import io
+    from backend.engines.pqr.export import (
+        _safe_cell, generate_pqr_csv_bytes, generate_pqr_xlsx_bytes,
+    )
+    assert _safe_cell("=HYPERLINK(1)") == "'=HYPERLINK(1)"
+    assert _safe_cell("+cmd") == "'+cmd"
+    assert _safe_cell("@cmd") == "'@cmd"
+    assert _safe_cell("-5") == "-5"          # sayısal değer korunur
+    assert _safe_cell("-cmd") == "'-cmd"
+
+    csv_text = generate_pqr_csv_bytes([{"pqr_number": "=1+1"}]).decode("utf-8-sig")
+    assert "'=1+1" in csv_text
+
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(generate_pqr_xlsx_bytes([{"pqr_number": "=1+1"}])))
+    assert wb.active["A2"].value == "'=1+1"
+
+
+def test_pwps_ui_wires_c33_and_renders_validity_warnings():
+    src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "is_multi_pass:" in src
+    assert "en.validity_warnings" in src
+    assert "SecurityUtils.escapeHtml(w)" in src
+
+
+def test_docs_and_openapi_disabled_when_api_key_set():
+    """Prod/API-key modunda /docs ve /openapi.json kapatılmalı (keşif yüzeyi)."""
+    import subprocess
+    import sys
+    code = (
+        "import os;os.environ['WPS_API_KEY']='test-key';"
+        "from backend.main import app;"
+        "print(app.openapi_url, app.docs_url, app.redoc_url)"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, cwd=str(BASE)
+    )
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "None None None"
+
+
+def test_scripts_deferred_and_lucide_initialized_after_dom():
+    import re
+    html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
+    tags = re.findall(r'<script src="[^"]*static/(?:js|vendor)/[^"]*"[^>]*>', html)
+    assert tags and all("defer" in t for t in tags), tags
+    assert "DOMContentLoaded" in html and "lucide.createIcons" in html
+
+
+def test_pwps_calculation_is_debounced():
+    src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "async function _runPWPSCalculation" in src
+    assert "setTimeout(_runPWPSCalculation" in src
+
+
+def test_static_assets_cached_immutably_home_not_cached():
+    c = TestClient(app)
+    versioned = c.get("/static/js/app.js?v=1")
+    assert versioned.status_code == 200
+    assert "immutable" in versioned.headers.get("cache-control", "")
+    unversioned = c.get("/static/js/joint_simulator.js")
+    assert "immutable" not in unversioned.headers.get("cache-control", "")
+    home = c.get("/")
+    assert home.status_code == 200
+    assert "no-store" in home.headers.get("cache-control", "")
+
+
+def test_3d_animate_loops_pause_when_hidden_or_collapsed():
+    for name in ("pipe_3d.js", "position_3d.js", "pqr_forecast_3d.js"):
+        src = (BASE / "static" / "js" / name).read_text(encoding="utf-8")
+        assert "if (document.hidden) return;" in src, name
+        assert "clientWidth === 0" in src, name
+
+
+def test_form_labels_and_modal_a11y():
+    html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
+    # Her modal role=dialog taşımalı
+    assert html.count("fixed inset-0") == html.count('role="dialog" aria-modal="true"')
+    src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "associateFormLabels" in src and "label:not([for])" in src
+    assert "label.htmlFor = control.id" in src
+    assert 'e.key !== "Escape"' in src
+
+
+# --- 10 döngü otomatik iyileştirme regresyonları ---
+
+def test_modal_focus_trap_and_aria_live():
+    src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "setupModalFocusTrap" in src
+    assert "MutationObserver" in src
+    assert "e.key !== \"Tab\"" in src
+    html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
+    assert 'id="pwps-thermal-rationale" aria-live="polite"' in html
+
+
+def test_csp_header_and_origin_guard():
+    from fastapi.testclient import TestClient
+    c = TestClient(app)
+    r = c.get("/health")
+    assert "frame-ancestors 'none'" in r.headers.get("content-security-policy", "")
+    # Yabancı Origin → 403; same-origin → engellenmez
+    bad = c.post("/api/audit/run", json={}, headers={"Origin": "http://evil.example"})
+    assert bad.status_code == 403
+    good = c.post("/api/audit/run", json={}, headers={"Origin": "http://testserver"})
+    assert good.status_code != 403
+
+
+def test_rate_limiter_default_off_and_threshold():
+    import backend.main as m
+    old = m._RATE_LIMIT_PER_MIN
+    try:
+        m._RATE_LIMIT_PER_MIN = 0
+        assert m._rate_limited("k") is False
+        m._RATE_LIMIT_PER_MIN = 2
+        m._rate_buckets.clear()
+        assert m._rate_limited("k2") is False
+        assert m._rate_limited("k2") is False
+        assert m._rate_limited("k2") is True
+    finally:
+        m._RATE_LIMIT_PER_MIN = old
+        m._rate_buckets.clear()
+
+
+def test_thermal_fetch_aborts_previous_request():
+    src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "AbortController" in src
+    assert "signal: state._thermalAbort.signal" in src
+    assert 'e.name === "AbortError"' in src
+
+
+def test_project_tabs_have_aria_roles():
+    html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
+    assert 'role="tablist"' in html
+    assert html.count('role="tab"') >= 6
+    src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'btn.setAttribute("aria-selected"' in src
+
+
+def test_xss_sinks_escaped_for_status_and_svg_titles():
+    app_src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "SecurityUtils.escapeHtml(status" in app_src
+    sim = (BASE / "static" / "js" / "joint_simulator.js").read_text(encoding="utf-8")
+    assert "_esc(p.pass_name)" in sim and "_esc(p.filler_metal)" in sim
+
+
+def test_origin_guard_full_scheme_match_and_early_headers():
+    from fastapi.testclient import TestClient
+    c = TestClient(app)
+    # aynı host ama farklı scheme → 403
+    assert c.post("/api/audit/run", json={}, headers={"Origin": "https://testserver"}).status_code == 403
+    assert c.post("/api/audit/run", json={}, headers={"Origin": "null"}).status_code == 403
+    assert c.post("/api/audit/run", json={}, headers={"Origin": "http://testserver"}).status_code != 403
+    # erken dönen 403 yanıtı da güvenlik başlıklarını taşır
+    bad = c.post("/api/audit/run", json={}, headers={"Origin": "http://evil.example"})
+    assert bad.status_code == 403
+    assert bad.headers.get("x-frame-options") == "DENY"
+    assert "frame-ancestors 'none'" in bad.headers.get("content-security-policy", "")

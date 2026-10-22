@@ -1771,6 +1771,8 @@ class PositionVisualizer3D {    constructor(containerId) {
 
     animate() {
         this.animationId = requestAnimationFrame(this.animate);
+        if (document.hidden) return;
+        if (this.container && (this.container.clientWidth === 0 || this.container.clientHeight === 0)) return;
         this.updateTorchAnimation();
         if (this.camera) {
             this.camera.lookAt(this.centerTarget || new THREE.Vector3(0, 0, 0));

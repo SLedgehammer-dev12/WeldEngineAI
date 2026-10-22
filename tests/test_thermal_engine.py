@@ -148,3 +148,38 @@ def test_complete_thermal_package():
     assert "pwht" in pkg
     assert pkg["interpass"]["interpass_temp_max_c"] == 220.0
     assert pkg["preheat"]["preheat_temp_c"] >= 80.0
+
+
+def test_preheat_upper_cap_is_not_discarded():
+    """CR-THERMO-3.6: üst sınır uygulandıktan sonra tekrar base_tp'den hesaplanmamalı."""
+    r = calculate_recommended_preheat(
+        base_metal="X52",
+        wall_thickness_mm=10.0,
+        dissimilar_metal="SA-335 P9",
+        dissimilar_wall_thickness_mm=30.0,
+    )
+    assert r["preheat_exceeded"] is True
+    assert r["dissimilar_metal_preheat_c"] == 220.0
+    assert r["preheat_temp_c"] == r["preheat_max_c"] == 200.0
+
+
+def test_dissimilar_metal_preheat_actually_applied():
+    """Farklı malzeme için daha yüksek ön ısıtma nihai değere yansımalı ve doğrudan hesapla aynı olmalı."""
+    r = calculate_recommended_preheat(
+        base_metal="X52", wall_thickness_mm=10.0,
+        dissimilar_metal="X70", dissimilar_wall_thickness_mm=12.0,
+    )
+    direct = calculate_recommended_preheat("X70", 12.0)
+    assert r["dissimilar_metal_preheat_c"] == direct["preheat_temp_c"]
+    assert r["preheat_temp_c"] >= r["dissimilar_metal_preheat_c"]
+
+
+def test_dissimilar_applied_on_crmo_early_return():
+    """P-No 4 erken dönüşü de farklı malzeme (P9) ön ısıtmasını uygulamalı."""
+    r = calculate_recommended_preheat(
+        base_metal="SA-335 P11", wall_thickness_mm=10.0,
+        dissimilar_metal="SA-335 P9", dissimilar_wall_thickness_mm=30.0,
+    )
+    assert r["dissimilar_metal_preheat_c"] == 220.0
+    assert r["preheat_temp_c"] >= 220.0
+    assert r["preheat_exceeded"] is True

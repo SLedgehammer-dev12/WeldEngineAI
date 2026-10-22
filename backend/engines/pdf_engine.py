@@ -45,58 +45,48 @@ from backend.engines.pdf import (
 
 
 def generate_audit_report_pdf(audit_result: Dict[str, Any], wps_data: Dict[str, Any], pqr_data: Dict[str, Any]) -> bytes:
-    """Produces a professional, high-contrast engineering audit report PDF."""
-    audit_result = _sanitize_tree(audit_result)
-    wps_data = _sanitize_tree(wps_data)
-    pqr_data = _sanitize_tree(pqr_data)
+    """Produces a professional, high-contrast engineering audit report PDF.
+    Not: XML-kaçışlama iç generator'da (pdf/audit.py) bir kez yapılır; burada tekrar edilmez."""
     return _generate_audit_report_pdf(audit_result, wps_data, pqr_data)
 
 
 def generate_api1104_pwps_pdf(pwps_data: Dict[str, Any]) -> bytes:
     """Produces official API Standard 1104 (22nd Edition) Welding Procedure Specification (WPS / pWPS)."""
-    pwps_data = _sanitize_tree(pwps_data)
     return _generate_api1104_pwps_pdf(pwps_data)
 
 
 def generate_asme_qw482_pdf(pwps_data: Dict[str, Any]) -> bytes:
     """Produces official ASME BPVC Section IX Form QW-482."""
-    pwps_data = _sanitize_tree(pwps_data)
     return _generate_asme_qw482_pdf(pwps_data)
 
 
 def generate_iso15609_wps_pdf(pwps_data: Dict[str, Any]) -> bytes:
     """Produces official EN ISO 15609-1:2019 Welding Procedure Specification (WPS / pWPS)."""
-    pwps_data = _sanitize_tree(pwps_data)
     return _generate_iso15609_wps_pdf(pwps_data)
 
 
 def generate_asme_qw483_pqr_pdf(pqr_data: Dict[str, Any]) -> bytes:
     """Generates authentic ASME Section IX Form QW-483 (Procedure Qualification Record - PQR) PDF document."""
-    pqr_data = _sanitize_tree(pqr_data)
     return _generate_asme_qw483_pqr_pdf(pqr_data)
 
 
 def generate_api1104_pqr_pdf(pqr_data: Dict[str, Any]) -> bytes:
     """Generates official API Standard 1104 (22nd Edition) Procedure Qualification Record (PQR)."""
-    pqr_data = _sanitize_tree(pqr_data)
     return _generate_api1104_pqr_pdf(pqr_data)
 
 
 def generate_iso15614_wpqr_pdf(pqr_data: Dict[str, Any]) -> bytes:
-    """Generates authentic EN ISO 15614-1:2017+A1:2019 Welding Procedure Qualification Record (WPQR)."""
-    pqr_data = _sanitize_tree(pqr_data)
+    """Generates authentic EN ISO 15614-1:2017+A1:2019 Procedure Qualification Record (WPQR)."""
     return _generate_iso15614_wpqr_pdf(pqr_data)
 
 
 def generate_pqr_pdf(pqr_data: Dict[str, Any]) -> bytes:
     """Dispatcher: Generates authentic API 1104 22nd Ed. PQR, ASME Sec IX Form QW-483, or EN ISO 15614-1 WPQR based on standard."""
-    pqr_data = _sanitize_tree(pqr_data)
     return _generate_pqr_pdf(pqr_data)
 
 
 def generate_pwps_pdf(pwps_data: Dict[str, Any]) -> bytes:
     """Dispatcher: Generates authentic API 1104 22nd Ed. WPS, ASME Sec IX Form QW-482, or EN ISO 15609-1 WPS based on standard."""
-    pwps_data = _sanitize_tree(pwps_data)
     return _generate_pwps_pdf(pwps_data)
 
 

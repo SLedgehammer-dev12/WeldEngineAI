@@ -65,7 +65,7 @@ graph TD
   - `static/js/position_3d.js`: 3D pipe orientation (1G, 2G, 5G, 6G) and welding progression visualizer.
   - `static/js/pqr_forecast_3d.js`: Mechanical test specimen layout on pipe circumference.
   - `static/js/heat_gauge.js`: Real-time SVG heat input monitor.
-- `tests/`: 42 automated Pytest test files (573 tests passing).
+- `tests/`: 59 automated Pytest test files (597 tests passing).
 - `migrations/`: Alembic database version control scripts.
 
 ---
@@ -86,7 +86,7 @@ graph TD
 ## 4. Operational Commands
 
 - **Start Dev Server**: `python3 run.py` (Runs on `http://127.0.0.1:8055`)
-- **Execute Tests**: `python3 -m pytest tests/ -q` (573 tests pass in ~2.6s)
+- **Execute Tests**: `python3 -m pytest tests/ -q` (597 tests pass in ~4.5s)
 - **Run Security Scan**: `bash .opencode/hooks/security-scan.sh`
 - **Run Code Quality Checks**: `bash .opencode/hooks/code-quality.sh`
 - **Run Thermal Validations**: `bash .opencode/hooks/thermal-validation.sh`

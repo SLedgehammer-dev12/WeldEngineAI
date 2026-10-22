@@ -181,6 +181,7 @@ def generate_pwps_passes_logic(req: GeneratePassesRequest) -> Dict[str, Any]:
             if req.sour_service is not None
             else any(k in str(req.service_condition or "").lower() for k in ("sour", "nace", "eksi"))
         ),
+        is_multi_pass=len(passes) > 1,
     )
 
     return {

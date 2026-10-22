@@ -727,7 +727,7 @@ def _build_api1104_specimen_meta(sp_type: str, wall_thickness_mm: float, is_thic
                 "display_str": f"50 × 25 × {t} mm (Makro Enine Kesit)"
             },
             "test_purpose": "Canlı Hat Kaynağı (Annex B): Ana boru ITAB, manşon ITAB ve kaynak metali sertlik taraması (HV10) ve Temper Bead tavlama kontrolü.",
-            "acceptance_criteria": "Maks. sertlik Tablo B.4 sınırları dahilinde olmalıdır (Standart hatlar için maks. 350 HV10, ekşi gaz / sour servis için maks. 250 HV10).",
+            "acceptance_criteria": "Maks. sertlik API 1104 Tablo B.4'te te ve CE'ye göre belirlenen aralıkta (250-425 HV10) olmalıdır; sour serviste üst sınır 250 HV10 (ASME B31.8 B823.2.4 / NACE MR0175 / ISO 15156).",
             "extraction_location": f"Saat {clock} ({angle_deg}°) - Çevresel Köşe Kaynağı & Temper Bead Bölgesi"
         }
     else:
