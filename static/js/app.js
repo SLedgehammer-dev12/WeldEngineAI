@@ -3474,6 +3474,7 @@ async function saveCurrentPWPS() {
             ? "hot_tap"
             : (prodForm === "pipe" ? "Boru Hattı Çevresel Kaynak (Girth Weld)" : "Basınçlı Kap / Plaka Alın Kaynağı (Plate Butt Weld)"),
         hot_tap_fitting: document.getElementById("pwps-hot-tap-fitting")?.value || "split_tee",
+        hot_tap_view: (typeof jointSim !== "undefined" && jointSim && jointSim.hotTapView) || state.currentPWPS?.hot_tap_view || state.currentHotTapView || "fillet",
         fitting_thickness_mm: parseFloat(document.getElementById("pwps-fitting-thickness")?.value) || 9.5,
         application_method: state.currentPWPS.application_method,
         category: state.currentPWPS.category,
@@ -3712,6 +3713,7 @@ async function downloadPWPSPDF() {
         ...collectRepairParams(),
         category: state.currentPWPS.category || document.getElementById("pwps-category")?.value || "Category I",
         hot_tap_fitting: document.getElementById("pwps-hot-tap-fitting")?.value || "split_tee",
+        hot_tap_view: (typeof jointSim !== "undefined" && jointSim && jointSim.hotTapView) || state.currentPWPS?.hot_tap_view || state.currentHotTapView || "fillet",
         fitting_thickness_mm: parseFloat(document.getElementById("pwps-fitting-thickness")?.value) || 9.5,
         branch_diameter_mm: (typeof window.getBranchOdMm === "function") ? window.getBranchOdMm() : null,
         branch_thickness_mm: parseFloat(document.getElementById("pwps-branch-thickness")?.value) || null,
@@ -5262,7 +5264,10 @@ function collectPQRFormPayload(pqrNo, projectId) {
         pwht_applied: pwht,
         backgouged_root: backgougedRoot,
         backing_used: backingUsed,
-        joint_type: jointType
+        joint_type: jointType,
+        hot_tap_fitting: document.getElementById("pqr-hot-tap-fitting")?.value || "split_tee",
+        hot_tap_view: (typeof jointSim !== "undefined" && jointSim && jointSim.hotTapView) || state.currentHotTapView || "fillet",
+        fitting_thickness_mm: parseLocaleFloat(document.getElementById("pqr-fitting-thickness")?.value, 9.5)
     };
 }
 

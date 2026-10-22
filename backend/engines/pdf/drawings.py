@@ -11,9 +11,9 @@ from reportlab.graphics.shapes import (
 from backend.engines.pdf.base import FONT_REGULAR, FONT_BOLD, _safe_color
 
 
-def create_2d_weld_joint_drawing(pwps_data: Dict[str, Any]) -> Drawing:
+def _create_groove_2d(pwps_data: Dict[str, Any]) -> Drawing:
     """
-    Constructs a parametric, professional 2D vector technical drawing of the weld joint
+    Constructs a parametric, professional 2D vector technical drawing of the groove (butt) joint
     and stacked numbered weld passes for inclusion in official WPS / pWPS reports.
     """
     d = Drawing(535, 120)
@@ -508,3 +508,170 @@ def create_pqr_specimen_layout_drawing(pwps_data: Dict[str, Any]) -> Drawing:
     if kind == "repair":
         return create_repair_specimen_layout_drawing(pwps_data)
     return create_pqr_specimen_clock_drawing(pwps_data)
+
+
+# =============================================================================
+# Hot-Tap (Annex B) 2D cross-sections: fillet vs branch groove vs longitudinal
+# Fillet görünümleri V-alın ağzı olarak ÇİZİLMEMELİDİR.
+# =============================================================================
+
+def _hot_tap_2d_kind(pwps_data: Dict[str, Any]) -> str:
+    """Hot-tap görünümüne göre çizim türünü döndürür (fillet/branch/groove/...)."""
+    mfg = str(pwps_data.get("manufacturing_type") or "").lower()
+    cat = str(pwps_data.get("category") or "").lower()
+    code = str(pwps_data.get("manufacturing_type_code") or "").lower()
+    is_hot = ("hot_tap" in mfg or "hot-tap" in mfg or "canlı" in mfg
+              or "annex b" in cat or code == "hot_tap")
+    if not is_hot:
+        return "groove"
+    view = str(pwps_data.get("hot_tap_view") or "fillet").lower()
+    fit = str(pwps_data.get("hot_tap_fitting") or "split_tee").lower()
+    # Trust boundary: fitting için geçerli olmayan görünümü varsayılana düşür.
+    _allowed = {
+        "split_tee": ("fillet", "longitudinal"),
+        "full_encirclement_sleeve": ("fillet", "longitudinal", "branch", "sb_fillet"),
+        "reinforcement_pad": ("fillet", "longitudinal", "branch"),
+        "saddle": ("fillet", "longitudinal", "branch"),
+        "reinforcing_sleeve": ("longitudinal",),
+    }
+    if view not in _allowed.get(fit, ("fillet",)):
+        view = _allowed.get(fit, ("fillet",))[0]
+    if view == "branch":
+        return "branch_groove"
+    if view == "sb_fillet":
+        return "sleeve_branch_fillet"
+    if fit in ("reinforcement_pad", "saddle"):
+        # UI'da pad/saddle için "longitudinal" = İÇ köşe (boğaz) fillet'i
+        return "pad_inner_fillet" if view == "longitudinal" else "pad_outer_fillet"
+    if view == "longitudinal" or fit == "reinforcing_sleeve":
+        return "groove"
+    return "fillet"
+
+
+def _hot_tap_frame(d: Drawing, title: str, subtitle: str) -> None:
+    d.add(Rect(0, 0, 535, 120, fillColor=colors.HexColor('#f8fafc'),
+               strokeColor=colors.HexColor('#cbd5e1'), rx=4, ry=4, strokeWidth=0.75))
+    d.add(String(10, 107, title, fontSize=8, fontName=FONT_BOLD, fillColor=colors.HexColor('#0f172a')))
+    d.add(String(10, 98, subtitle, fontSize=7, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
+    # Taşıyıcı ana boru cidarı
+    d.add(Rect(40, 18, 455, 16, fillColor=colors.HexColor('#94a3b8'),
+               strokeColor=colors.HexColor('#334155'), strokeWidth=1))
+    d.add(String(50, 24, "ANA BORU (Header)", fontSize=7, fontName=FONT_BOLD,
+                 fillColor=colors.HexColor('#1e293b')))
+
+
+def _draw_fillet_triangle(d: Drawing, x: float, y: float, leg: float, dx: int = 1, dy: int = 1) -> None:
+    """Köşe kaynağı üçgenini paso katmanlarıyla çizer (root→fill→cap)."""
+    for _name, f, col in (("root", 1.0, "#065f46"), ("fill", 0.66, "#0369a1"), ("cap", 0.33, "#0ea5e9")):
+        L = leg * f
+        pts = [x, y, x + dx * L, y, x, y + dy * L]
+        d.add(Polygon(pts, fillColor=colors.HexColor(col),
+                      strokeColor=colors.HexColor('#0f172a'), strokeWidth=0.6))
+
+
+def _create_fillet_2d(pwps_data: Dict[str, Any], mode: str = "circumferential") -> Drawing:
+    d = Drawing(535, 120)
+    t = float(pwps_data.get("wall_thickness_mm", 8.18) or 8.18)
+    tf = float(pwps_data.get("fitting_thickness_mm", 9.5) or 9.5)
+    fit = str(pwps_data.get("hot_tap_fitting") or "split_tee").replace("_", " ").upper()
+    fit_key = str(pwps_data.get("hot_tap_fitting") or "split_tee").lower()
+    if mode in ("outer", "inner"):
+        if fit_key == "saddle":
+            leg_mm = max(6.35, min(tf, t))          # W3 = min(M, H)
+        elif mode == "outer":
+            leg_mm = max(6.35, tf / 2.0)            # W2 = M/2 (min 6.35)
+        else:
+            leg_mm = max(6.35, 0.7 * min(t, tf))    # iç köşe ~0.7·tmin
+    else:
+        leg_mm = max(1.0 * t + 1.6, min(tf, 1.2 * t + 1.6))
+    leg = max(14.0, min(30.0, leg_mm * 2.2))
+    throat = round(0.707 * leg_mm, 2)
+    _hot_tap_frame(d, "2D KESİT: KÖŞE KAYNAĞI (FILLET WELD)",
+                   f"{fit} | leg ≈ {leg_mm:.1f} mm | a = 0.707·leg ≈ {throat:.1f} mm | API 1104 Annex B / ASME B31.8 §831.4")
+
+    if mode == "circumferential":
+        d.add(Rect(250, 34, 22, 54, fillColor=colors.HexColor('#64748b'),
+                   strokeColor=colors.HexColor('#334155'), strokeWidth=1))
+        d.add(String(276, 80, "FITTING / MANŞON", fontSize=6.5, fontName=FONT_BOLD,
+                     fillColor=colors.HexColor('#334155')))
+        _draw_fillet_triangle(d, 272, 34, leg, dx=1, dy=1)
+        d.add(String(272 + leg + 6, 44, "Çevresel Köşe (Fillet)", fontSize=6.5,
+                     fontName=FONT_BOLD, fillColor=colors.HexColor('#0c4a6e')))
+    elif mode == "outer":
+        d.add(Rect(80, 34, 170, 14, fillColor=colors.HexColor('#0f172a'),
+                   strokeColor=colors.HexColor('#38bdf8'), strokeWidth=1))
+        d.add(String(90, 38, "TAKVİYE PEDİ / SEMER", fontSize=6.5, fontName=FONT_BOLD,
+                     fillColor=colors.HexColor('#38bdf8')))
+        # Dış köşe, pedin DIŞ kenarında (x=80) olmalı.
+        _draw_fillet_triangle(d, 80, 34, leg, dx=-1, dy=1)
+        d.add(String(18, 52, "Dış Köşe (Outer Fillet)", fontSize=6.5,
+                     fontName=FONT_BOLD, fillColor=colors.HexColor('#0c4a6e')))
+    else:  # inner
+        d.add(Rect(80, 34, 170, 14, fillColor=colors.HexColor('#0f172a'),
+                   strokeColor=colors.HexColor('#38bdf8'), strokeWidth=1))
+        d.add(Rect(250, 48, 20, 40, fillColor=colors.HexColor('#64748b'),
+                   strokeColor=colors.HexColor('#334155'), strokeWidth=1))
+        _draw_fillet_triangle(d, 250, 48, leg, dx=-1, dy=1)
+        d.add(String(250 - leg - 60, 56, "İç Köşe / Boğaz (Inner Fillet)", fontSize=6.5,
+                     fontName=FONT_BOLD, fillColor=colors.HexColor('#0c4a6e')))
+
+    d.add(String(10, 11, "Paso katmanları: root → fill → cap. Köşe kaynağında boğaz kalınlığı a = 0.707 × leg.",
+                 fontSize=5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
+    return d
+
+
+def _create_sb_fillet_2d(pwps_data: Dict[str, Any]) -> Drawing:
+    d = Drawing(535, 120)
+    tf = float(pwps_data.get("fitting_thickness_mm", 9.5) or 9.5)
+    leg = max(14.0, min(28.0, tf * 2.0))
+    _hot_tap_frame(d, "2D KESİT: MANŞON–BRANŞMAN KÖŞE KAYNAĞI (SLEEVE-TO-BRANCH FILLET)",
+                   f"tf = {tf:.1f} mm | API 1104 Annex B sleeve/branch köşe dikişi | ana boruya temas yok")
+    d.add(Rect(60, 72, 420, 14, fillColor=colors.HexColor('#0f172a'),
+               strokeColor=colors.HexColor('#38bdf8'), strokeWidth=1))
+    d.add(String(70, 76, "MANŞON LEVHASI", fontSize=6.5, fontName=FONT_BOLD,
+                 fillColor=colors.HexColor('#38bdf8')))
+    d.add(Rect(250, 34, 12, 38, fillColor=colors.HexColor('#64748b'),
+               strokeColor=colors.HexColor('#334155'), strokeWidth=1))
+    d.add(Rect(278, 34, 12, 38, fillColor=colors.HexColor('#64748b'),
+               strokeColor=colors.HexColor('#334155'), strokeWidth=1))
+    d.add(String(262, 40, "BRANŞMAN", fontSize=5.5, fontName=FONT_REGULAR,
+                 fillColor=colors.HexColor('#475569')))
+    _draw_fillet_triangle(d, 250, 72, leg, dx=-1, dy=1)
+    _draw_fillet_triangle(d, 290, 72, leg, dx=1, dy=1)
+    d.add(String(180, 90, "Köşe 1", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#0c4a6e')))
+    d.add(String(318, 90, "Köşe 2", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#0c4a6e')))
+    return d
+
+
+def _create_branch_groove_2d(pwps_data: Dict[str, Any]) -> Drawing:
+    d = Drawing(535, 120)
+    b = float(pwps_data.get("branch_thickness_mm") or pwps_data.get("fitting_thickness_mm") or 9.5)
+    w1 = max(3 * b / 8, 6.35)
+    _hot_tap_frame(d, "2D KESİT: BRANŞMAN OLUK KAYNAĞI (BRANCH GROOVE)",
+                   f"Branşman cidarı {b:.1f} mm | W1 = max(3B/8, 6.35) ≈ {w1:.1f} mm | API 1104 Annex B")
+    d.add(Rect(244, 34, 12, 54, fillColor=colors.HexColor('#64748b'),
+               strokeColor=colors.HexColor('#334155'), strokeWidth=1))
+    d.add(Rect(274, 34, 12, 54, fillColor=colors.HexColor('#64748b'),
+               strokeColor=colors.HexColor('#334155'), strokeWidth=1))
+    d.add(String(258, 74, "BRANŞMAN", fontSize=6, fontName=FONT_BOLD, fillColor=colors.HexColor('#334155')))
+    d.add(Polygon([256, 34, 274, 34, 265, 52], fillColor=colors.HexColor('#f59e0b'),
+                  strokeColor=colors.HexColor('#78350f'), strokeWidth=0.8))
+    d.add(String(280, 44, "Oluk (Groove) — alın kaynağı", fontSize=6.5, fontName=FONT_BOLD,
+                 fillColor=colors.HexColor('#78350f')))
+    return d
+
+
+def create_2d_weld_joint_drawing(pwps_data: Dict[str, Any]) -> Drawing:
+    """Hot-tap görünümüne göre doğru 2D kesiti seçer; aksi halde V-alın ağzı."""
+    kind = _hot_tap_2d_kind(pwps_data)
+    if kind == "branch_groove":
+        return _create_branch_groove_2d(pwps_data)
+    if kind == "sleeve_branch_fillet":
+        return _create_sb_fillet_2d(pwps_data)
+    if kind == "pad_inner_fillet":
+        return _create_fillet_2d(pwps_data, mode="inner")
+    if kind == "pad_outer_fillet":
+        return _create_fillet_2d(pwps_data, mode="outer")
+    if kind == "fillet":
+        return _create_fillet_2d(pwps_data, mode="circumferential")
+    return _create_groove_2d(pwps_data)

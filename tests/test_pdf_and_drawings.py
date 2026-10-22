@@ -538,3 +538,47 @@ def test_iso_pqr_pdf_endpoint_via_client():
 
 
 
+
+
+def test_hot_tap_2d_kind_mapping():
+    """Hot-tap görünümü doğru 2D kesit türüne eşlenmeli (fillet ≠ groove)."""
+    from backend.engines.pdf.drawings import _hot_tap_2d_kind
+    base = {"manufacturing_type_code": "hot_tap"}
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "fillet", "hot_tap_fitting": "split_tee"}) == "fillet"
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "fillet", "hot_tap_fitting": "reinforcement_pad"}) == "pad_outer_fillet"
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "longitudinal", "hot_tap_fitting": "reinforcement_pad"}) == "pad_inner_fillet"
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "longitudinal", "hot_tap_fitting": "split_tee"}) == "groove"
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "branch", "hot_tap_fitting": "full_encirclement_sleeve"}) == "branch_groove"
+    # Geçersiz kombinasyon (split_tee + branch UI'da yok) güvenli varsayılana düşer
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "branch", "hot_tap_fitting": "split_tee"}) == "fillet"
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "sb_fillet", "hot_tap_fitting": "full_encirclement_sleeve"}) == "sleeve_branch_fillet"
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "fillet", "hot_tap_fitting": "reinforcing_sleeve"}) == "groove"
+    assert _hot_tap_2d_kind({"manufacturing_type": "mainline"}) == "groove"
+
+
+def test_hot_tap_fillet_dispatches_to_fillet_renderer(monkeypatch):
+    import backend.engines.pdf.drawings as dr
+    called = {}
+
+    def fake(data, mode="circumferential"):
+        called["mode"] = mode
+        return dr.Drawing(1, 1)
+
+    monkeypatch.setattr(dr, "_create_fillet_2d", fake)
+    dr.create_2d_weld_joint_drawing(
+        {"manufacturing_type_code": "hot_tap", "hot_tap_view": "fillet", "hot_tap_fitting": "split_tee"}
+    )
+    assert called["mode"] == "circumferential"
+
+
+def test_hot_tap_2d_drawings_render_without_error():
+    from backend.engines.pdf.drawings import create_2d_weld_joint_drawing
+    for view, fit in (("fillet", "split_tee"), ("sb_fillet", "full_encirclement_sleeve"),
+                      ("branch", "split_tee"), ("longitudinal", "split_tee"),
+                      ("fillet", "reinforcement_pad"), ("longitudinal", "saddle")):
+        d = create_2d_weld_joint_drawing({
+            "manufacturing_type_code": "hot_tap", "hot_tap_view": view,
+            "hot_tap_fitting": fit, "wall_thickness_mm": 8.18,
+            "fitting_thickness_mm": 9.5, "branch_thickness_mm": 8.18,
+        })
+        assert d.width > 0 and d.height > 0

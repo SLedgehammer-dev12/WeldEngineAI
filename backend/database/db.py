@@ -104,6 +104,8 @@ def init_db():
         backgouged_root INTEGER DEFAULT 0,
         backing_used INTEGER DEFAULT 0,
         joint_type TEXT DEFAULT 'Single-V',
+        hot_tap_fitting TEXT DEFAULT 'split_tee',
+        hot_tap_view TEXT DEFAULT 'fillet',
         certified_by TEXT,
         certified_date TEXT,
         status TEXT DEFAULT 'CERTIFIED',
@@ -125,6 +127,10 @@ def init_db():
         cursor.execute("ALTER TABLE pqr_records ADD COLUMN project_id INTEGER")
     if "registration_note" not in pqr_cols:
         cursor.execute("ALTER TABLE pqr_records ADD COLUMN registration_note TEXT")
+    if "hot_tap_fitting" not in pqr_cols:
+        cursor.execute("ALTER TABLE pqr_records ADD COLUMN hot_tap_fitting TEXT DEFAULT 'split_tee'")
+    if "hot_tap_view" not in pqr_cols:
+        cursor.execute("ALTER TABLE pqr_records ADD COLUMN hot_tap_view TEXT DEFAULT 'fillet'")
 
     # Dynamic migrations for pwps_records
     cursor.execute("PRAGMA table_info(pwps_records)")

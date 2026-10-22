@@ -34,6 +34,7 @@ class SavePQRRequest(SizeLimitedModel):
     standard: str
     manufacturing_type: str
     hot_tap_fitting: Optional[str] = "split_tee"
+    hot_tap_view: Optional[str] = "fillet"
     fitting_thickness_mm: Optional[float] = 9.5
     application_method: str
     standard_route: Optional[str] = "section_5"

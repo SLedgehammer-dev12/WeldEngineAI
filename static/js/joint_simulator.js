@@ -130,10 +130,15 @@ class JointSimulator2D {
 
         this.renderButtJoint(config);
         } catch (err) {
-            // Panel asla boş kalmasın: hot-tap çizimi patlarsa standart V-ağzına düş
+            // Hot-tap'te V-alın ağzına DÜŞME: fillet görünümü butt olarak gösterilmemeli.
             console.error("2D kesit çizim hatası (hot-tap dalı):", err, config);
+            const hot = !!(config && (config.manufacturingType === "hot_tap" || String(config.category || "").includes("Annex B")));
             try {
-                this.renderButtJoint({ ...(config || {}), manufacturingType: "girth_weld", category: "Category I" });
+                if (hot) {
+                    this.container.innerHTML = `<div class="p-4 text-xs text-rose-300 font-mono">2D kesit çizilemedi (${_esc(err?.message || err)}). Görünümü değiştirip tekrar deneyin.</div>`;
+                } else {
+                    this.renderButtJoint({ ...(config || {}), manufacturingType: "girth_weld", category: "Category I" });
+                }
             } catch (_) {}
         }
     }

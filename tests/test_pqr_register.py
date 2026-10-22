@@ -313,3 +313,31 @@ def test_register_persists_layer_settings():
         "min_bead_width_mm": 6.0,
     }
     client.delete(f"/api/projects/{pid}")
+
+
+def test_hot_tap_fitting_and_view_persist_for_pdf():
+    """PQR PDF doğru 2D kesiti seçebilmek için fitting/view kalıcı olmalı."""
+    from backend.engines.pdf.drawings import _hot_tap_2d_kind
+    pid, _ = _create_project()
+
+    # Tip A reinforcing sleeve: yalnız boyuna alın (groove) — çevresel fillet yok
+    pqr1 = _pqr_payload(f"PQR-HT-A-{_suffix()}")
+    pqr1.update({"manufacturing_type": "hot_tap", "hot_tap_fitting": "reinforcing_sleeve",
+                 "hot_tap_view": "longitudinal"})
+    r1 = client.post("/api/pqr/register", json={
+        "project_id": pid, "pwps": _pwps_payload(f"pWPS-HT-A-{_suffix()}"), "pqr": pqr1})
+    assert r1.status_code == 200, r1.text
+    got1 = client.get(f"/api/pqr/{r1.json()['pqr_id']}").json()
+    assert got1.get("hot_tap_fitting") == "reinforcing_sleeve"
+    assert got1.get("hot_tap_view") == "longitudinal"
+    assert _hot_tap_2d_kind(got1) == "groove"
+
+    # Saddle + longitudinal = iç köşe (boğaz) fillet
+    pqr2 = _pqr_payload(f"PQR-HT-S-{_suffix()}")
+    pqr2.update({"manufacturing_type": "hot_tap", "hot_tap_fitting": "saddle",
+                 "hot_tap_view": "longitudinal"})
+    r2 = client.post("/api/pqr/register", json={
+        "project_id": pid, "pwps": _pwps_payload(f"pWPS-HT-S-{_suffix()}"), "pqr": pqr2})
+    assert r2.status_code == 200, r2.text
+    got2 = client.get(f"/api/pqr/{r2.json()['pqr_id']}").json()
+    assert _hot_tap_2d_kind(got2) == "pad_inner_fillet"

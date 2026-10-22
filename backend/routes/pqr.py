@@ -245,9 +245,9 @@ def save_pqr(req: SavePQRRequest):
             welding_process, position, progression, filler_metal_data,
             heat_input_min, heat_input_max, max_interpass_c, min_preheat_c,
             pwht_applied, pwht_notes, test_results_data, qualified_range_data,
-            backgouged_root, backing_used, joint_type,
+            backgouged_root, backing_used, joint_type, hot_tap_fitting, hot_tap_view,
             certified_by, certified_date
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(pqr_number) DO UPDATE SET
             standard=excluded.standard,
             pipe_od_mm=excluded.pipe_od_mm,
@@ -257,6 +257,8 @@ def save_pqr(req: SavePQRRequest):
             backgouged_root=excluded.backgouged_root,
             backing_used=excluded.backing_used,
             joint_type=excluded.joint_type,
+            hot_tap_fitting=excluded.hot_tap_fitting,
+            hot_tap_view=excluded.hot_tap_view,
             project_id=COALESCE(excluded.project_id, pqr_records.project_id)
         """, (
             req.pqr_number, req.pwps_id, req.project_id, req.standard, req.manufacturing_type, req.application_method, req.category,
@@ -265,6 +267,7 @@ def save_pqr(req: SavePQRRequest):
             req.heat_input_min, req.heat_input_max, req.max_interpass_c, req.min_preheat_c,
             1 if req.pwht_applied else 0, req.pwht_notes, json.dumps(req.test_results), json.dumps(range_snapshot),
             1 if req.backgouged_root else 0, 1 if req.backing_used else 0, req.joint_type,
+            req.hot_tap_fitting, req.hot_tap_view,
             req.certified_by, req.certified_date
         ))
         conn.commit()
@@ -371,9 +374,9 @@ def register_pqr(req: RegisterPQRRequest):
                         welding_process, position, progression, filler_metal_data,
                         heat_input_min, heat_input_max, max_interpass_c, min_preheat_c,
                         pwht_applied, pwht_notes, test_results_data, qualified_range_data,
-                        backgouged_root, backing_used, joint_type,
+                        backgouged_root, backing_used, joint_type, hot_tap_fitting, hot_tap_view,
                         certified_by, certified_date, status, registration_note
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         pqr_req.pqr_number, pwps_id, req.project_id, pqr_req.standard, pqr_req.manufacturing_type,
@@ -385,6 +388,7 @@ def register_pqr(req: RegisterPQRRequest):
                         1 if pqr_req.pwht_applied else 0, pqr_req.pwht_notes, json.dumps(pqr_req.test_results),
                         json.dumps(range_snapshot),
                         1 if pqr_req.backgouged_root else 0, 1 if pqr_req.backing_used else 0, pqr_req.joint_type,
+                        pqr_req.hot_tap_fitting, pqr_req.hot_tap_view,
                         pqr_req.certified_by, pqr_req.certified_date, status_val, registration_note,
                     ),
                 )
@@ -818,15 +822,16 @@ def download_pqr_pdf(pqr_id: str):
             welding_process=pqr_data.get("welding_process", "SMAW"),
         )
         pqr_data["pqr_forecast"] = get_specimen_plan(_plan_req)
-        _fit = "split_tee"
-        if "pad" in _mfg or "ped" in _mfg:
-            _fit = "reinforcement_pad"
-        elif "saddle" in _mfg or "semer" in _mfg:
-            _fit = "saddle"
-        elif "encirclement" in _mfg or "tip b" in _mfg or "tam saran" in _mfg:
-            _fit = "full_encirclement_sleeve"
-        elif "reinforcing_sleeve" in _mfg or "tip a" in _mfg or "açık uçlu" in _mfg:
-            _fit = "reinforcing_sleeve"
+        _fit = pqr_data.get("hot_tap_fitting") or "split_tee"
+        if _fit == "split_tee":
+            if "pad" in _mfg or "ped" in _mfg:
+                _fit = "reinforcement_pad"
+            elif "saddle" in _mfg or "semer" in _mfg:
+                _fit = "saddle"
+            elif "encirclement" in _mfg or "tip b" in _mfg or "tam saran" in _mfg:
+                _fit = "full_encirclement_sleeve"
+            elif "reinforcing_sleeve" in _mfg or "tip a" in _mfg or "açık uçlu" in _mfg:
+                _fit = "reinforcing_sleeve"
         if _fit != "split_tee" or _is_hot:
             pqr_data["hot_tap_fitting"] = _fit
     except (TypeError, ValueError, KeyError) as _e:

@@ -20,6 +20,8 @@ if _REAL_DB.exists():
 
 import backend.database.db as db  # noqa: E402
 db.DB_PATH = _TEST_DB
+# Kopyalanan DB eski şemada olabilir; dinamik ALTER'ları uygula (idempotent).
+db.init_db()
 
 import backend.database.migrate as migrate  # noqa: E402
 migrate.DB_PATH = _TEST_DB
