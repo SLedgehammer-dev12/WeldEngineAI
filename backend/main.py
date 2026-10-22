@@ -76,7 +76,7 @@ API_KEY = os.environ.get("WPS_API_KEY", "").strip()
 # Opsiyonel rate limit: WPS_RATE_LIMIT_PER_MIN > 0 ise /api/* için istemci başına dakikalık kota.
 # Varsayılan 0 (kapalı) — testler ve yerel geliştirme etkilenmez; üretimde açılmalıdır.
 _RATE_LIMIT_PER_MIN = int(os.environ.get("WPS_RATE_LIMIT_PER_MIN", "0") or 0)
-_rate_buckets = {}
+_rate_buckets: dict[tuple[str, int], int] = {}
 
 
 def _rate_limited(client_key: str) -> bool:
