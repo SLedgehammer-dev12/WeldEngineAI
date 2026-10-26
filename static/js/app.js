@@ -3636,7 +3636,12 @@ async function loadPWPSIntoForm(pwpsId) {
                 String(w.manufacturing_type || "").toLowerCase().includes("hot");
             setV("pwps-manufacturing-type",
                 isHotTap ? "hot_tap" : (prodForm === "plate" ? "plate_butt" : "girth_weld"), "change");
-            if (isHotTap) setV("pwps-hot-tap-fitting", w.hot_tap_fitting || "split_tee", "change");
+            if (isHotTap) {
+                setV("pwps-hot-tap-fitting", w.hot_tap_fitting || "split_tee", "change");
+                if (typeof updateHotTapWeldSelector === "function") {
+                    updateHotTapWeldSelector(w.hot_tap_view || "fillet");
+                }
+            }
             setV("pwps-fitting-thickness", w.fitting_thickness_mm);
             setV("pwps-category", w.category, "change");
             setV("pwps-nps-select", w.pipe_nps, "change");

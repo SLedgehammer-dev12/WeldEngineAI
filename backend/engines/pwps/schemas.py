@@ -156,6 +156,7 @@ class SavePWPSRequest(SizeLimitedModel):
     position: str
     progression: str
     hot_tap_fitting: Optional[str] = "split_tee"
+    hot_tap_view: Optional[str] = "fillet"
     fitting_thickness_mm: Optional[float] = 9.5
     passes: List[PassParam]
     author: Optional[str] = "Kaynak Koordinatörü"

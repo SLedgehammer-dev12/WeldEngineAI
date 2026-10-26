@@ -71,7 +71,10 @@ def init_db():
         passes_data TEXT NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         author TEXT,
-        status TEXT DEFAULT 'DRAFT'
+        status TEXT DEFAULT 'DRAFT',
+        hot_tap_fitting TEXT DEFAULT 'split_tee',
+        hot_tap_view TEXT DEFAULT 'fillet',
+        fitting_thickness_mm REAL DEFAULT 9.5
     )
     """)
 
@@ -137,6 +140,12 @@ def init_db():
     pwps_cols = [c[1] for c in cursor.fetchall()]
     if "layer_settings" not in pwps_cols:
         cursor.execute("ALTER TABLE pwps_records ADD COLUMN layer_settings TEXT")
+    if "hot_tap_fitting" not in pwps_cols:
+        cursor.execute("ALTER TABLE pwps_records ADD COLUMN hot_tap_fitting TEXT DEFAULT 'split_tee'")
+    if "hot_tap_view" not in pwps_cols:
+        cursor.execute("ALTER TABLE pwps_records ADD COLUMN hot_tap_view TEXT DEFAULT 'fillet'")
+    if "fitting_thickness_mm" not in pwps_cols:
+        cursor.execute("ALTER TABLE pwps_records ADD COLUMN fitting_thickness_mm REAL DEFAULT 9.5")
 
     # Project Management Tables
     cursor.execute("""

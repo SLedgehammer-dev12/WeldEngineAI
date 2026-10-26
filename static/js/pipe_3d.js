@@ -918,6 +918,35 @@ class PipeSpecimen3D {
             this.scene.add(seamMesh2);
             this.extraMeshes.push(seamMesh2);
 
+            // Branşman nozulu + branch groove (Tip A ve Tip B): nozul kovan yüzeyine eyer kesimli oturur.
+            const brDims = this.saddleDims3D(sleeveRadius, 0.46);
+            const branchRadius = brDims.branchR;
+            const branchHeight = 3.0;
+            const branchMat = new THREE.MeshStandardMaterial({
+                color: 0x475569, metalness: 0.85, roughness: 0.28, side: THREE.DoubleSide
+            });
+            const branchGeo = this.createSaddleBranchTubeY(sleeveRadius, branchRadius, sleeveRadius + branchHeight, 48);
+            const branchMesh = new THREE.Mesh(branchGeo, branchMat);
+            this.scene.add(branchMesh);
+            this.extraMeshes.push(branchMesh);
+
+            // Branşman oluk dikişi: iki silindirin kesişim (eyer) eğrisi üzerinde.
+            const grooveValid = this.saddleCurveValidX(sleeveRadius, branchRadius);
+            const grooveGeo = grooveValid
+                ? new THREE.TubeGeometry(this.branchSaddleCurveX(sleeveRadius, branchRadius, 0.06), 64, 0.2, 12, true)
+                : new THREE.TorusGeometry(branchRadius + 0.05, 0.2, 12, 36);
+            const grooveMat = new THREE.MeshStandardMaterial({
+                color: 0x0284c7, metalness: 0.90, roughness: 0.20, emissive: 0x0ea5e9, emissiveIntensity: 0.85
+            });
+            const grooveMesh = new THREE.Mesh(grooveGeo, grooveMat);
+            grooveMesh.name = "branchGrooveWeld";
+            if (!grooveValid) {
+                grooveMesh.rotation.x = Math.PI / 2;
+                grooveMesh.position.set(0, sleeveRadius + 0.06, 0);
+            }
+            this.scene.add(grooveMesh);
+            this.extraMeshes.push(grooveMesh);
+
             if (!isTypeA) {
                 // Circumferential Fillet Welds & Temper Beads (Type B)
                 const filletGeo = new THREE.TorusGeometry(sleeveRadius - 0.05, 0.4, 16, 48);

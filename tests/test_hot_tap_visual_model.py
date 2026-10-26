@@ -215,3 +215,11 @@ def test_pipe3d_saddle_branch_uses_saddle_cut_tube():
     src = (STATIC / "js" / "pipe_3d.js").read_text(encoding="utf-8")
     assert "createSaddleBranchTubeY" in src
     assert "createSaddleBranchTubeY(pipeRadius, branchRadius" in src
+
+
+def test_pipe3d_full_sleeve_coupon_has_branch_groove():
+    src = (STATIC / "js" / "pipe_3d.js").read_text(encoding="utf-8")
+    # Full sleeve / Tip A kuponunda branşman nozulu + kesişim eğrisi üzerinde oluk dikişi
+    assert 'createSaddleBranchTubeY(sleeveRadius, branchRadius' in src
+    assert 'branchSaddleCurveX(sleeveRadius, branchRadius' in src
+    assert 'grooveMesh.name = "branchGrooveWeld"' in src

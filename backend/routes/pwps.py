@@ -288,8 +288,8 @@ def save_pwps(req: SavePWPSRequest):
             pipe_nps, pipe_od_mm, pipe_od_in, wall_thickness_mm, wall_thickness_in,
             base_metal_1, base_metal_2, joint_type, bevel_angle, root_face_mm, root_gap_mm,
             welding_process, position, progression, passes_data, author, project_id, status,
-            layer_settings
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            layer_settings, hot_tap_fitting, hot_tap_view, fitting_thickness_mm
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(doc_number) DO UPDATE SET
             standard=excluded.standard,
             manufacturing_type=excluded.manufacturing_type,
@@ -312,13 +312,17 @@ def save_pwps(req: SavePWPSRequest):
             passes_data=excluded.passes_data,
             author=excluded.author,
             project_id=COALESCE(excluded.project_id, pwps_records.project_id),
-            layer_settings=excluded.layer_settings
+            layer_settings=excluded.layer_settings,
+            hot_tap_fitting=excluded.hot_tap_fitting,
+            hot_tap_view=excluded.hot_tap_view,
+            fitting_thickness_mm=excluded.fitting_thickness_mm
         """, (
             req.doc_number, req.standard, req.manufacturing_type, req.application_method, req.category,
             req.pipe_nps, req.pipe_od_mm, req.pipe_od_in, req.wall_thickness_mm, req.wall_thickness_in,
             req.base_metal_1, req.base_metal_2, req.joint_type, req.bevel_angle, req.root_face_mm, req.root_gap_mm,
             req.welding_process, req.position, req.progression, json.dumps([p.model_dump() for p in req.passes]),
-            req.author, req.project_id, (req.status or "DRAFT"), layer_settings_json
+            req.author, req.project_id, (req.status or "DRAFT"), layer_settings_json,
+            req.hot_tap_fitting, req.hot_tap_view, req.fitting_thickness_mm
         ))
         conn.commit()
         return {"success": True, "message": f"{req.doc_number} başarıyla kaydedildi."}
