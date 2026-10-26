@@ -223,3 +223,11 @@ def test_pipe3d_full_sleeve_coupon_has_branch_groove():
     assert 'createSaddleBranchTubeY(sleeveRadius, branchRadius' in src
     assert 'branchSaddleCurveX(sleeveRadius, branchRadius' in src
     assert 'grooveMesh.name = "branchGrooveWeld"' in src
+
+
+def test_dense_pass_legend_and_leader_lines():
+    # Çok paso: isimler yanda liste + leader line; in-shape yalnız P{n}
+    assert "function _densePassLegend" in JOINT
+    assert "const dense = totalPasses > 6" in JOINT
+    assert "PASO LİSTESİ" in JOINT
+    assert "window.jointSim.selectPass(${it.idx})" in JOINT

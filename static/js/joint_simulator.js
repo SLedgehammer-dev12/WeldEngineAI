@@ -12,6 +12,51 @@ function _layerPrefix(p) {
     return (Number.isFinite(n) && n > 0) ? `L${n}·` : "";
 }
 
+// Yoğun paso modunda: kaynak alanının yanında isim listesi + her pasodan leader line/ok.
+function _densePassLegend(items, geo) {
+    const { width, height, centerX } = geo;
+    const panelX = 405;
+    const panelW = width - panelX - 12;
+    const n = items.length;
+    const cols = n > 32 ? 3 : (n > 16 ? 2 : 1);
+    const rowsPerCol = Math.ceil(n / cols);
+    const colW = panelW / cols;
+    const rowsTop = 48;
+    const rowH = Math.min(18, (height - rowsTop - 12) / Math.max(1, rowsPerCol));
+    let out = "";
+    // Leader lines (önce çizilir, panel üstüne gelir)
+    items.forEach((it, i) => {
+        const col = Math.floor(i / rowsPerCol);
+        const row = i % rowsPerCol;
+        const lx = panelX + col * colW;
+        const ly = rowsTop + row * rowH + rowH / 2;
+        const ex = lx - 8;
+        const mx = ex - 22;
+        const sx = centerX + it.wTop + 2;
+        out += `<polyline points="${sx.toFixed(1)},${it.midY.toFixed(1)} ${mx.toFixed(1)},${it.midY.toFixed(1)} ${mx.toFixed(1)},${ly.toFixed(1)} ${ex.toFixed(1)},${ly.toFixed(1)}" fill="none" stroke="${it.color}" stroke-width="0.7" opacity="0.45"/>`;
+        out += `<circle cx="${sx.toFixed(1)}" cy="${it.midY.toFixed(1)}" r="1.5" fill="${it.color}"/>`;
+        out += `<polygon points="${ex.toFixed(1)},${ly.toFixed(1)} ${(ex - 4).toFixed(1)},${(ly - 2).toFixed(1)} ${(ex - 4).toFixed(1)},${(ly + 2).toFixed(1)}" fill="${it.color}"/>`;
+    });
+    out += `<rect x="${panelX}" y="24" width="${panelW}" height="${height - 36}" rx="6" fill="#020617" stroke="#334155" stroke-width="1"/>`;
+    out += `<text x="${panelX + 10}" y="36" fill="#7dd3fc" font-size="9" font-weight="bold" font-family="monospace">PASO LİSTESİ (${n})</text>`;
+    items.forEach((it, i) => {
+        const col = Math.floor(i / rowsPerCol);
+        const row = i % rowsPerCol;
+        const lx = panelX + col * colW;
+        const ly = rowsTop + row * rowH + rowH / 2;
+        const maxChars = Math.max(8, Math.floor((colW - 30) / 3.6));
+        const raw = String(it.label || "");
+        const label = raw.length > maxChars ? raw.slice(0, maxChars - 1) + "…" : raw;
+        const fs = Math.max(6.2, Math.min(8, rowH * 0.62)).toFixed(1);
+        out += `<g style="cursor:pointer" onclick="window.jointSim.selectPass(${it.idx})">`;
+        out += `<rect x="${(lx + 6).toFixed(1)}" y="${(ly - 3.2).toFixed(1)}" width="7" height="7" rx="1" fill="${it.color}"/>`;
+        out += `<text x="${(lx + 17).toFixed(1)}" y="${(ly + 2.4).toFixed(1)}" fill="#e2e8f0" font-size="${fs}" font-family="monospace">${_esc(label)}</text>`;
+        out += `<text x="${(lx + colW - 8).toFixed(1)}" y="${(ly + 2.4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="6.5" font-family="monospace">${_esc(it.thick)}</text>`;
+        out += `</g>`;
+    });
+    return out;
+}
+
 class JointSimulator2D {
     constructor(containerId) {
         this.container = document.getElementById(containerId);
@@ -205,11 +250,13 @@ class JointSimulator2D {
         if (isNaN(bVal) || bVal <= 0) bVal = 30.0;
 
         // Viewbox dimensions - 100% positive coordinate space to prevent browser/container boundary clipping
-        const width = 540;
+        const totalPasses = passes.length;
+        const dense = totalPasses > 6;   // çok paso: isimler yanda liste + leader line
+        const width = dense ? 760 : 540;
         const height = 280;
         const scale = Math.min(200 / (tVal * 2.2), 15); // px per mm
         
-        const centerX = 295; // Shifted right to leave ample positive left margin for thickness
+        const centerX = dense ? 250 : 295; // yoğun modda sağda paso listesine yer aç
         const baselineY = 220; // Bottom surface of pipe (ID)
         const topY = baselineY - (tVal * scale); // Top surface of pipe (OD)
         
@@ -226,8 +273,8 @@ class JointSimulator2D {
         const rightTopX = rightRootX + bevelWidth;
 
         // Base Metal Plates
-        const leftPlateWidth = 140;
-        const rightPlateWidth = 140;
+        const leftPlateWidth = dense ? 90 : 140;
+        const rightPlateWidth = dense ? 90 : 140;
 
         // SVG Path definition with 100% positive coordinates (0 to 540)
         let svg = `
@@ -282,7 +329,6 @@ class JointSimulator2D {
         `;
 
         // Render stacked passes inside the groove
-        const totalPasses = passes.length;
         if (totalPasses > 0) {
             // Check if passes have layer_thickness_mm
             const rawThicknesses = passes.map(p => {
@@ -302,6 +348,8 @@ class JointSimulator2D {
             }
 
             let currentY = baselineY;
+            const legendItems = [];
+            const denseColor = { root: "#10b981", hot: "#14b8a6", fill: "#0369a1", cap: "#0ea5e9", temper_bead: "#f59e0b" };
 
             passes.forEach((p, idx) => {
                 const hPx = passHeightsPx[idx];
@@ -314,7 +362,7 @@ class JointSimulator2D {
                 const wTop = Math.min(Math.max(0, baselineY - passYTop) * Math.tan(rad), bevelWidth) + (gapPx / 2);
 
                 const isSelected = this.selectedPassIndex === idx;
-                const fillGrad = isSelected ? "url(#weldActiveGradient)" : "url(#weldBeadGradient)";
+                const fillGrad = isSelected ? "url(#weldActiveGradient)" : (dense ? typeColor : "url(#weldBeadGradient)");
                 const strokeColor = isSelected ? "#ffffff" : "#0369a1";
 
                 const isCap = idx === totalPasses - 1;
@@ -330,6 +378,10 @@ class JointSimulator2D {
                     : ((tVal / totalPasses).toFixed(1) + "mm");
                 const layerNum = Number(p.layer_index);
                 const layerPrefix = (Number.isFinite(layerNum) && layerNum > 0) ? `L${layerNum}·` : "";
+                const pType = p.pass_type || (idx === 0 ? "root" : (idx === totalPasses - 1 ? "cap" : "fill"));
+                const typeColor = denseColor[pType] || "#0369a1";
+                legendItems.push({ idx, midY: passYBottom - (hPx / 2), wTop, color: typeColor,
+                    label: `${layerPrefix}P${idx + 1} ${p.pass_name || pType}`, thick: layerThicknessText });
 
                 svg += `
                 <path id="pass-path-${idx}"
@@ -358,16 +410,15 @@ class JointSimulator2D {
                     }
                     return bl;
                 })()}
-                <text x="${centerX}" y="${passYBottom - (hPx / 2) + 3}" 
-                      text-anchor="middle" 
-                      fill="${isSelected ? '#ffffff' : '#f8fafc'}" 
-                      font-size="${totalPasses > 6 ? 9 : 10}" 
-                      font-weight="bold" 
-                      class="pointer-events-none select-none">
-                    ${layerPrefix}P${idx + 1} <tspan font-size="${totalPasses > 6 ? 7 : 8}" fill="${isSelected ? '#fef3c7' : '#bae6fd'}">(${layerThicknessText})</tspan>
-                </text>
+                ${dense
+                    ? (hPx >= 7 ? `<text x="${centerX}" y="${passYBottom - (hPx / 2) + 2.5}" text-anchor="middle" fill="#ffffff" font-size="7" font-weight="bold" class="pointer-events-none select-none">P${idx + 1}</text>` : "")
+                    : `<text x="${centerX}" y="${passYBottom - (hPx / 2) + 3}" text-anchor="middle" fill="${isSelected ? '#ffffff' : '#f8fafc'}" font-size="10" font-weight="bold" class="pointer-events-none select-none">${layerPrefix}P${idx + 1} <tspan font-size="8" fill="${isSelected ? '#fef3c7' : '#bae6fd'}">(${layerThicknessText})</tspan></text>`}
                 `;
             });
+
+            if (dense && legendItems.length) {
+                svg += _densePassLegend(legendItems, { width, height, centerX });
+            }
         }
 
         // Dimension annotations
