@@ -442,6 +442,31 @@ class PipeSpecimen3D {
         return new THREE.CatmullRomCurve3(pts, true);
     }
 
+    // Eyer kesimli branşman borusu (+Y ekseni): taban halkası header yüzeyini
+    // (y = sqrt(R² − z²)) takip eder; üst halka düz (y = topY).
+    createSaddleBranchTubeY(R, r, topY, segs = 48) {
+        const geo = new THREE.BufferGeometry();
+        const verts = [];
+        const idx = [];
+        for (let j = 0; j <= segs; j++) {
+            const phi = (j / segs) * Math.PI * 2;
+            const x = r * Math.cos(phi);
+            const z = r * Math.sin(phi);
+            const yBase = Math.sqrt(Math.max(R * R - z * z, 0.0001));
+            verts.push(x, yBase, z);
+            verts.push(x, topY, z);
+        }
+        for (let j = 0; j < segs; j++) {
+            const a = j * 2, b = a + 1, c = a + 2, d = a + 3;
+            idx.push(a, c, b);
+            idx.push(b, c, d);
+        }
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+
     saddleCurveValidX(R, r) {
         return r > 0 && r < R * 0.98;
     }
@@ -986,9 +1011,9 @@ class PipeSpecimen3D {
                 roughness: 0.28,
                 side: THREE.DoubleSide
             });
-            const branchGeo = new THREE.CylinderGeometry(branchRadius, branchRadius, branchHeight, 32);
+            // Saddle-cut: branşman ağzı header yüzey eğrisine oturur (düz kesim değil).
+            const branchGeo = this.createSaddleBranchTubeY(pipeRadius, branchRadius, pipeRadius + branchHeight, 48);
             const branchMesh = new THREE.Mesh(branchGeo, branchMat);
-            branchMesh.position.set(0, pipeRadius + branchHeight / 2, 0);
             this.scene.add(branchMesh);
             this.extraMeshes.push(branchMesh);
 

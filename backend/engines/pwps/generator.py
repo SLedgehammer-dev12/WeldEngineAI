@@ -91,7 +91,7 @@ def generate_pwps_passes_logic(req: GeneratePassesRequest) -> Dict[str, Any]:
         "full_encirclement_sleeve": ["fillet", "longitudinal", "branch", "sb_fillet"],
         "reinforcement_pad": ["fillet", "longitudinal", "branch"],
         "saddle": ["fillet", "longitudinal", "branch"],
-        "reinforcing_sleeve": ["fillet", "longitudinal"],
+        "reinforcing_sleeve": ["longitudinal", "branch", "fillet"],
     }
     _raw_view = (req.hot_tap_view or "fillet").lower()
     hot_tap_view = _raw_view if _raw_view in _allowed_views.get(hot_tap_fitting, ["fillet", "longitudinal"]) else "fillet"

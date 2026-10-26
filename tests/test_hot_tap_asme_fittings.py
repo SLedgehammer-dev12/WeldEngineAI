@@ -52,15 +52,17 @@ def test_hot_tap_all_5_fittings_specimen_counts():
     assert sad["specimens"]["root_bend"] == 8
     assert sad["specimens"]["macro_hardness"] == 8
 
-    # 5. reinforcing_sleeve (ASME B31.8 Type A, §851.4): boyuna satır 8, makro YOK
+    # 5. reinforcing_sleeve (branşmanlı takviye kovanı): boyuna 8 + branch groove 12 + fillet 12 = 32
     slv = get_api1104_test_specimens(323.9, 9.5, is_annex_b=True, hot_tap_fitting="reinforcing_sleeve")
-    assert slv["total_destructive_count"] == 8
+    assert slv["total_destructive_count"] == 32
     assert slv["specimens"]["tensile"] == 2
-    assert slv["specimens"]["nick_break"] == 2
-    assert slv["specimens"]["root_bend"] == 2
+    assert slv["specimens"]["nick_break"] == 10
+    assert slv["specimens"]["root_bend"] == 10
     assert slv["specimens"]["face_bend"] == 2
-    assert slv["specimens"]["macro_hardness"] == 0
-    assert any("Açık uçlu takviye kovanı" in n for n in slv["notes"])
+    assert slv["specimens"]["macro_hardness"] == 8
+    assert set(slv["seam_breakdown"]) == {"longitudinal_seam", "branch_groove", "branch_fillet"}
+    assert any("Branşman Oluk" in n for n in slv["notes"])
+    assert any("Branşman Köşe" in n for n in slv["notes"])
 
 def test_hot_tap_all_5_fittings_specimen_locations():
     # Reinforcement pad: 12 branch_perimeter + 12 fillet_ring = 24, çekme yok
@@ -78,11 +80,12 @@ def test_hot_tap_all_5_fittings_specimen_locations():
     assert any(l["id"] == "SAD-NB1" for l in sad_locs)
     assert any(l["id"] == "SAD-F-NB1" for l in sad_locs)
 
-    # Type A reinforcing sleeve (only longitudinal seams, no macro)
-    slv_locs = generate_api1104_specimen_locations(od_mm=323.9, is_thick=False, tensile_count=2, nick_break_count=2, bend_count=4, is_category_2=False, is_annex_b=True, hot_tap_fitting="reinforcing_sleeve")
-    assert len(slv_locs) == 8
-    assert all(l["id"].startswith("SLV-LG-") for l in slv_locs)
-    assert all(l.get("weld_seam") == "longitudinal_seam" for l in slv_locs)
+    # Reinforcing sleeve: boyuna 8 + branch groove 12 + branch fillet 12 = 32
+    slv_locs = generate_api1104_specimen_locations(od_mm=323.9, is_thick=False, tensile_count=2, nick_break_count=10, bend_count=12, is_category_2=False, is_annex_b=True, hot_tap_fitting="reinforcing_sleeve")
+    assert len(slv_locs) == 32
+    assert sum(1 for l in slv_locs if l.get("weld_seam") == "longitudinal_seam") == 8
+    assert sum(1 for l in slv_locs if l.get("weld_seam") == "branch_groove") == 12
+    assert sum(1 for l in slv_locs if l.get("weld_seam") == "branch_fillet") == 12
 
     # Full encirclement sleeve Type B: 12 fillet_ring + 8 longitudinal_seam + 12 branch_groove + 12 sleeve_branch_fillet = 44
     fes_locs = generate_api1104_specimen_locations(od_mm=323.9, is_thick=False, tensile_count=2, nick_break_count=6, bend_count=8, is_category_2=False, is_annex_b=True, hot_tap_fitting="full_encirclement_sleeve")
@@ -151,7 +154,7 @@ def test_pwps_taper_check_and_notices():
     assert resp3.status_code == 200
     data3 = resp3.json()
     notices3 = data3["notices"]
-    assert any("Tip A Açık Uçlu Takviye Kovanında" in n for n in notices3)
+    assert any("Branşman Köşe Kaynağı W1" in n for n in notices3)
 
 def test_sleeve_taper_threshold_uses_t_req():
     # Fig I-1.1-4: eşik 1.4 × kovan hesap cidarı; th=8, tf=12:
@@ -334,8 +337,8 @@ def test_hot_tap_dynamic_weld_seam_passes():
     })
     assert resp_type_a_fillet.status_code == 200
     type_a_fillet = resp_type_a_fillet.json()
-    assert len(type_a_fillet["passes"]) == 0
-    assert any("YAPILMAZ" in n for n in type_a_fillet["notices"])
+    assert len(type_a_fillet["passes"]) >= 3
+    assert any("Branşman Köşe" in n for n in type_a_fillet["notices"])
     assert type_a_fillet["burn_through_risk"]["risk_level"] == "SAFE"
 
     resp_type_a_long = client.post("/api/pwps/generate-passes", json={

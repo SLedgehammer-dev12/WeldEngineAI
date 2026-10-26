@@ -300,9 +300,9 @@ def _append_construction_notices(
             )
             if req.hot_tap_fitting == "reinforcing_sleeve":
                 notices.append(
-                    "Canlı Hat / Hot-Tap Kaynağı (Annex B & ASME B31.8 §851.4): Tip A Açık Uçlu Takviye Kovanında "
-                    "ana boruya çevresel köşe kaynağı YAPILMAZ (çentik gerilmesi ve delinme riskini önlemek için). "
-                    "Bu kaynak türünde paso dizilimi sıfırdır. Yalnızca boyuna dikişler çelik altlık laması ile kaynatılır."
+                    "Branşman Köşe Kaynağı W1 (Reinforcing Sleeve - Tip A): Branşman çıkış borusu ile manşon boğazı "
+                    "arasındaki köşe kaynağıdır. Açık uç yalnızca çevresel uç filletini kaldırır; branşman köşe kaynağı "
+                    "zorunludur (ASME B31.8 §831.4.2(j))." + temper_suffix
                 )
             elif req.hot_tap_fitting == "saddle":
                 _w3 = round(min(tf, th), 2)

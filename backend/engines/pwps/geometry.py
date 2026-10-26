@@ -127,10 +127,6 @@ def _resolve_pass_types_and_thicknesses(
 
     if is_hot_tap:
         if hot_tap_view == "fillet":
-            if hot_tap_fitting == "reinforcing_sleeve":
-                pass_types = []
-                thicknesses = []
-            else:
                 if req.enable_temper_bead is False:
                     want_temper = False
                 elif req.enable_temper_bead is True:

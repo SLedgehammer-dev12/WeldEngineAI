@@ -7,6 +7,11 @@ function _esc(v) {
     return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+function _layerPrefix(p) {
+    const n = Number(p && p.layer_index);
+    return (Number.isFinite(n) && n > 0) ? `L${n}·` : "";
+}
+
 class JointSimulator2D {
     constructor(containerId) {
         this.container = document.getElementById(containerId);
@@ -48,7 +53,9 @@ class JointSimulator2D {
         }
         if (fit === "reinforcing_sleeve") {
             return [
-                { value: "longitudinal", label: "Longitudinal Groove Seam (Boyuna Alın)" }
+                { value: "longitudinal", label: "Longitudinal Groove Seam (Boyuna Alın)" },
+                { value: "branch", label: "Branch Groove (Branşman Oluk)" },
+                { value: "fillet", label: "Branch Fillet W1 (Branşman Köşe)" }
             ];
         }
         return [
@@ -110,7 +117,7 @@ class JointSimulator2D {
             const isPadOrSaddle = (fit === "reinforcement_pad" || fit === "saddle");
             if (this.hotTapView === "branch") {
                 this.renderHotTapBranchGroove(config);
-            } else if (this.hotTapView === "sb_fillet") {
+            } else if (this.hotTapView === "sb_fillet" || (fit === "reinforcing_sleeve" && this.hotTapView === "fillet")) {
                 this.renderHotTapSleeveBranchFillet(config);
             } else if (this.hotTapView === "longitudinal") {
                 if (isPadOrSaddle) {
@@ -477,7 +484,7 @@ class JointSimulator2D {
                 const ftHi = p.heat_input_kj_mm;
                 const ftHiTxt = (ftHi !== null && ftHi !== undefined && ftHi !== "") ? ` – ${ftHi} kJ/mm` : "";
                 const ftBeadTxt = (Number(p.bead_count) > 1) ? ` – yan yana ${p.bead_count} paso` : "";
-                s += `<polygon points="${ftF(b1)} ${ftF(b2)} ${ftF(c2)} ${ftF(c1)}" fill="${ftFillOf(ftPtOf(p, i))}" stroke="${sel ? "#ffffff" : "#e2e8f0"}" stroke-width="${sel ? 1.6 : 0.7}" opacity="0.92" onclick="window.jointSim.selectPass(${i})" style="cursor:pointer"><title>${ftLayerPrefix}P${i + 1} ${ftPtOf(p, i)}${ftHiTxt}${ftBeadTxt}</title></polygon>`;
+                s += `<polygon points="${ftF(b1)} ${ftF(b2)} ${ftF(c2)} ${ftF(c1)}" fill="${ftFillOf(ftPtOf(p, i))}" stroke="${sel ? "#ffffff" : "#e2e8f0"}" stroke-width="${sel ? 1.6 : 0.7}" opacity="0.92" onclick="window.jointSim.selectPass(${i})" style="cursor:pointer"><title>${_layerPrefix(p)}P${i + 1} ${ftPtOf(p, i)}${ftHiTxt}${ftBeadTxt}</title></polygon>`;
                 // P1.2 Split-pass: yan yana bead sınırları
                 if (Number(p.bead_count) > 1) {
                     for (let k = 1; k < Number(p.bead_count); k++) {
@@ -489,7 +496,7 @@ class JointSimulator2D {
                 }
                 if (ftN <= 4) {
                     const fm = f0 + (f1 - f0) / 2, my = A[1] + (B[1] - A[1]) * fm;
-                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${ftLayerPrefix}P${i + 1}</text>`;
+                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${_layerPrefix(p)}P${i + 1}</text>`;
                 }
             });
             if (ftN > 4) {
@@ -1487,7 +1494,7 @@ class JointSimulator2D {
                 s += `<polygon points="${F(b1)} ${F(b2)} ${F(c2)} ${F(c1)}" fill="${fillOf(ptOf(p, i))}" stroke="${sel ? "#ffffff" : "#e2e8f0"}" stroke-width="${sel ? 1.6 : 0.7}" opacity="0.92" onclick="window.jointSim.selectPass(${i})" style="cursor:pointer"><title>P${i + 1} ${ptOf(p, i)}</title></polygon>`;
                 if (showAll) {
                     const fm = f0 + (f1 - f0) / 2, my = A[1] + (B[1] - A[1]) * fm;
-                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${ftLayerPrefix}P${i + 1}</text>`;
+                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${_layerPrefix(p)}P${i + 1}</text>`;
                 }
             });
             if (!showAll) {
@@ -1740,7 +1747,7 @@ class JointSimulator2D {
         <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto select-none">
             <g>
                 <rect x="12" y="10" width="300" height="22" rx="4" fill="#1e1b4b" stroke="#6366f1" stroke-width="1" />
-                <text x="162" y="24" text-anchor="middle" fill="#a5b4fc" font-size="9.5" font-family="monospace" font-weight="bold">Sleeve-to-Branch Fillet (Table B.3 ayrı satır)</text>
+                <text x="162" y="24" text-anchor="middle" fill="#a5b4fc" font-size="9.5" font-family="monospace" font-weight="bold">Branşman Köşe W1 (sleeve-to-branch fillet)</text>
                 <rect x="320" y="10" width="120" height="22" rx="4" fill="#022c22" stroke="#10b981" stroke-width="1" />
                 <text x="380" y="24" text-anchor="middle" fill="#34d399" font-size="9.5" font-family="monospace" font-weight="bold">tf = ${tfVal.toFixed(1)} mm</text>
             </g>
@@ -1825,7 +1832,7 @@ class JointSimulator2D {
                 s += `<polygon points="${padF(b1)} ${padF(b2)} ${padF(c2)} ${padF(c1)}" fill="${padFillOf(padPtOf(p, i))}" stroke="${sel ? "#ffffff" : "#e2e8f0"}" stroke-width="${sel ? 1.6 : 0.7}" opacity="0.92" onclick="window.jointSim.selectPass(${i})" style="cursor:pointer"><title>P${i + 1} ${padPtOf(p, i)}</title></polygon>`;
                 if (padN <= 4) {
                     const fm = f0 + (f1 - f0) / 2, my = A[1] + (B[1] - A[1]) * fm;
-                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${ftLayerPrefix}P${i + 1}</text>`;
+                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${_layerPrefix(p)}P${i + 1}</text>`;
                 }
             });
             if (padN > 4) {
@@ -1949,7 +1956,7 @@ class JointSimulator2D {
                 s += `<polygon points="${F(b1)} ${F(b2)} ${F(c2)} ${F(c1)}" fill="${fillOf(ptOf(p, i))}" stroke="${sel ? "#ffffff" : "#e2e8f0"}" stroke-width="${sel ? 1.6 : 0.7}" opacity="0.92" onclick="window.jointSim.selectPass(${i})" style="cursor:pointer"><title>P${i + 1} ${ptOf(p, i)}</title></polygon>`;
                 if (nPass <= 4) {
                     const fm = f0 + (f1 - f0) / 2, my = A[1] + (B[1] - A[1]) * fm;
-                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${ftLayerPrefix}P${i + 1}</text>`;
+                    s += `<text x="${labX}" y="${(my + 2.5).toFixed(1)}" text-anchor="${anchor}" fill="#e2e8f0" font-size="7" font-family="monospace" font-weight="bold">${_layerPrefix(p)}P${i + 1}</text>`;
                 }
             });
             if (nPass > 4) {

@@ -532,7 +532,7 @@ def _hot_tap_2d_kind(pwps_data: Dict[str, Any]) -> str:
         "full_encirclement_sleeve": ("fillet", "longitudinal", "branch", "sb_fillet"),
         "reinforcement_pad": ("fillet", "longitudinal", "branch"),
         "saddle": ("fillet", "longitudinal", "branch"),
-        "reinforcing_sleeve": ("longitudinal",),
+        "reinforcing_sleeve": ("longitudinal", "branch", "fillet"),
     }
     if view not in _allowed.get(fit, ("fillet",)):
         view = _allowed.get(fit, ("fillet",))[0]
@@ -543,7 +543,9 @@ def _hot_tap_2d_kind(pwps_data: Dict[str, Any]) -> str:
     if fit in ("reinforcement_pad", "saddle"):
         # UI'da pad/saddle için "longitudinal" = İÇ köşe (boğaz) fillet'i
         return "pad_inner_fillet" if view == "longitudinal" else "pad_outer_fillet"
-    if view == "longitudinal" or fit == "reinforcing_sleeve":
+    if fit == "reinforcing_sleeve" and view == "fillet":
+        return "sleeve_branch_fillet"
+    if view == "longitudinal":
         return "groove"
     return "fillet"
 

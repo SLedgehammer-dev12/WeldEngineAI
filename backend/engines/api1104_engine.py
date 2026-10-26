@@ -198,20 +198,31 @@ def get_api1104_test_specimens(
             notes.append(f"API 1104 Tablo B.3 ({fit_name} - Çevresel Köşe Kaynağı): 4 Nick-Break + 4 Kök Eğme + 4 Makro = 12 numune (B.2.5.4: makro ≥ 13 mm genişlik; B.2.5.4.3: 4 makrodan 2'sinde HV10 sertlik taraması + Tablo B.4).")
             notes.append("API 1104 Annex B: Ana boru köşe dikiş ayağında (toe) HICC çatlak riskini önlemek için kontrollü Temper Bead (Tavlama Pasosu) uygulanmalıdır.")
         elif hot_tap_fitting == "reinforcing_sleeve":
-            # Type A Reinforcing Sleeve: Open ends, no circumferential fillet weld per ASME B31.8 §851.4
-            # Only the Table B.3 Longitudinal groove seam row applies: 2T + 2NB + (2RB + 2FB | 4SB) = 8
-            tensile = 2  # Longitudinal seam
-            nick_break = 2  # Longitudinal seam
-            root_bend = 2 if not is_thick else 0
-            side_bend = 4 if is_thick else 0  # Longitudinal guided bend (t > 0.500 in.)
-            face_bend = 2 if not is_thick else 0
-            macro_hardness = 0  # Table B.3 longitudinal row has no macro column
-            _long = {"tensile": tensile, "nick_break": nick_break, "root_bend": root_bend,
-                     "face_bend": face_bend, "side_bend": side_bend, "macro_hardness": 0}
+            # Branşmanlı takviye kovanı (ASME B31.8 §831.4, Fig I-1.1-3(b)/I-1.1-4):
+            # boyuna alın (8) + branch groove (12) + branşman fillet W1 (12) = 32.
+            # Açık uç yalnızca çevresel uç filletini kaldırır; branşman kaynakları zorunludur.
+            _long = {"tensile": 2, "nick_break": 2,
+                     "root_bend": 2 if not is_thick else 0,
+                     "face_bend": 2 if not is_thick else 0,
+                     "side_bend": 4 if is_thick else 0, "macro_hardness": 0}
             _long["total"] = sum(_long.values())
-            seams = {"longitudinal_seam": _long}
-            notes.append("API 1104 Tablo B.3 (Type A Reinforcing Sleeve - Boyuna Alın Dikişi): 2 Çekme + 2 Nick-Break + 2 Eğme (ince) / 4 Yan Eğme (kalın) = 8 numune.")
-            notes.append("ASME B31.8 §851.4 (Type A): Açık uçlu takviye kovanı basınç tutmaz; ana boruya çevresel köşe kaynağı YAPILMAZ, dolayısıyla köşe/makro numunesi gerekmez.")
+            _branch = {"tensile": 0, "nick_break": 4, "root_bend": 4, "face_bend": 0,
+                       "side_bend": 0, "macro_hardness": 4}
+            _branch["total"] = sum(_branch.values())
+            _bfillet = {"tensile": 0, "nick_break": 4, "root_bend": 4, "face_bend": 0,
+                        "side_bend": 0, "macro_hardness": 4}
+            _bfillet["total"] = sum(_bfillet.values())
+            tensile = 2
+            nick_break = 2 + 4 + 4
+            root_bend = (2 if not is_thick else 0) + 4 + 4
+            face_bend = 2 if not is_thick else 0
+            side_bend = 4 if is_thick else 0
+            macro_hardness = 8
+            seams = {"longitudinal_seam": _long, "branch_groove": _branch, "branch_fillet": _bfillet}
+            notes.append("API 1104 Tablo B.3 (Reinforcing Sleeve - Boyuna Alın): 2 Çekme + 2 Nick-Break + 2 Eğme (ince) / 4 Yan Eğme (kalın) = 8 numune.")
+            notes.append("API 1104 Tablo B.3 (Reinforcing Sleeve - Branşman Oluk): 4 Nick-Break + 4 Kök Eğme + 4 Makro = 12 numune.")
+            notes.append("API 1104 Tablo B.3 (Reinforcing Sleeve - Branşman Köşe/Fillet W1): 4 Nick-Break + 4 Kök Eğme + 4 Makro = 12 numune; makroların 2'sinde HV10 (B.2.5.4.3 / Tablo B.4).")
+            notes.append("ASME B31.8 §831.4.2(j): Açık uç yalnızca çevresel uç filletini kaldırır; branşman oluk ve branşman köşe kaynakları zorunludur. Toplam 32 numune.")
         else:
             # Reinforcement Pad (Dairesel Takviye Pedi) or Welding Saddle (Takviye Semeri)
             # Table B.3 satırları (ASME B31.8 Fig I-1.1-2: 1 branch groove + 2 fillet):
@@ -243,8 +254,8 @@ def get_api1104_test_specimens(
         elif hot_tap_fitting in ["reinforcement_pad", "saddle"]:
             # İç boğaz köşesi de fillet türündendir
             _view_map = {"fillet": "fillet", "longitudinal": "fillet", "branch": "branch"}
-        else:  # reinforcing_sleeve
-            _view_map = {"longitudinal": "longitudinal_seam", "fillet": "longitudinal_seam"}
+        else:  # reinforcing_sleeve (branşmanlı takviye kovanı)
+            _view_map = {"longitudinal": "longitudinal_seam", "branch": "branch_groove", "fillet": "branch_fillet"}
         active_seam = _view_map.get(_view)
         if active_seam not in seams:
             active_seam = None
@@ -855,6 +866,25 @@ def generate_api1104_specimen_locations(
                 {"id": "SLV-LG-B3", "type": f"Boyuna Alın {lg_bends[0][0]} (Saat 09:00)", "angle_deg": 255, "clock": "08:30", "color": lg_bends[0][1], "weld_seam": "longitudinal_seam"},
                 {"id": "SLV-LG-B4", "type": f"Boyuna Alın {lg_bends[1][0]} (Saat 09:00)", "angle_deg": 300, "clock": "10:00", "color": lg_bends[1][1], "weld_seam": "longitudinal_seam"},
             ]
+            # Branşman oluk (12) + branşman köşe/fillet W1 (12) — Fig B.3 sağ panel (12/3/6/9)
+            for _i, (_clk, _ang) in enumerate((("12:00", 0), ("03:00", 90), ("06:00", 180), ("09:00", 270))):
+                for _kind, _color, _suffix, _off in (("NB", "#ef4444", "Nick-Break", 0),
+                                                      ("RB", "#3b82f6", "Kök Eğme", 12),
+                                                      ("MAC", "#f59e0b", "Makro + HV10", 24)):
+                    _a = _ang + _off
+                    raw_locations.append({
+                        "id": f"SLV-BG-{_kind}{_i+1}",
+                        "type": f"Branşman Oluk {_suffix} ({_clk})",
+                        "angle_deg": _a, "clock": _format_clock_pos(_a),
+                        "color": _color, "weld_seam": "branch_groove",
+                    })
+                    _b = _a + 6
+                    raw_locations.append({
+                        "id": f"SLV-BF-{_kind}{_i+1}",
+                        "type": f"Branşman Köşe {_suffix} ({_clk})",
+                        "angle_deg": _b, "clock": _format_clock_pos(_b),
+                        "color": _color, "weld_seam": "branch_fillet",
+                    })
         else:
             # Split-Tee & Full-Encirclement Sleeve (Type B): Fig. B.3 left panel.
             # Fillet rings: 4 NB + 4 RB + 4 Macro at 12/3/6/9 stations = 12.

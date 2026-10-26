@@ -2814,6 +2814,7 @@ function recomputePassLayersAndSync(redistributeThickness = true) {
             fitting: hotTapFitting,
             fittingThicknessMm: tf,
             branchThicknessMm: parseFloat(document.getElementById("pwps-branch-thickness")?.value) || tf,
+            branchDiameterMm: (typeof window.getBranchOdMm === "function") ? window.getBranchOdMm() : null,
             category: state.currentPWPS.category,
             passes: passes
         });

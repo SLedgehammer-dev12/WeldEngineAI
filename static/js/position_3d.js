@@ -1303,12 +1303,13 @@ class PositionVisualizer3D {    constructor(containerId) {
         const tfScale = Math.max(0.4, Math.min(2.2, tfVal / 9.5));
         const sleeveThickness = 0.55 * tfScale;
         const sleeveRadius = radius + sleeveThickness;
-        const isFilletActive = (hotTapView === 'fillet');
         const isTypeA = (hotTapFitting === 'reinforcing_sleeve');
-        // 3D kuralı: branch groove görünümünde fitting gizlenir, yalnızca oluk dikişi gösterilir
-        const showFitting = (hotTapView !== 'branch');
-        const isBranchActive = (hotTapView === 'branch') && !isTypeA;
-        const isSbFilletActive = (hotTapView === 'sb_fillet') && !isTypeA;
+        const isTypeAFillet = isTypeA && hotTapView === 'fillet';   // Tip A fillet = branşman köşe W1
+        const isFilletActive = (hotTapView === 'fillet') && !isTypeAFillet;
+        // Branch groove görünümünde fitting gizlenir; Tip A'da fitting görünür kalır (branşman nozulu).
+        const showFitting = (hotTapView !== 'branch') || isTypeA;
+        const isBranchActive = (hotTapView === 'branch');
+        const isSbFilletActive = (hotTapView === 'sb_fillet') || isTypeAFillet;
 
         // Steel Materials
         const pipeMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.70, roughness: 0.32, side: THREE.DoubleSide });
@@ -1408,10 +1409,9 @@ class PositionVisualizer3D {    constructor(containerId) {
         const brRadius = radius * this.hotTapBranchRatio(0.50);
         if ((isBranchActive || isSbFilletActive) || (showFitting && !isTypeA)) {
             const brHeight = 3.0;
-            const brGeo = new THREE.CylinderGeometry(brRadius, brRadius, brHeight, 28, 1, true);
+            // Saddle-cut: branşman ağzı header yüzey eğrisine oturur (düz kesim değil).
+            const brGeo = this.createSaddleBranchTube(radius, brRadius, radius + brHeight, 48);
             const brMesh = new THREE.Mesh(brGeo, sleeveMat);
-            brMesh.rotation.z = -Math.PI / 2;
-            brMesh.position.set(radius + brHeight / 2, 0, 0);
             this.jointGroup.add(brMesh);
             // Nozul taban bileziği (collar)
             const colGeo = new THREE.TorusGeometry(brRadius + 0.10, 0.16, 12, 32);
@@ -1591,7 +1591,8 @@ class PositionVisualizer3D {    constructor(containerId) {
                     const phi = this.torchProgress * Math.PI * 2;
                     if (this.saddleCurveValid(this.pipeRadius, branchRadius)) {
                         const P = this.branchSaddlePoint(this.pipeRadius, branchRadius, phi, 0.05);
-                        const T = P.clone().addScaledVector(this.headerSurfaceNormal(P), 0.85);
+                        const N = this.headerSurfaceNormal(P).add(new THREE.Vector3(0, Math.cos(phi), Math.sin(phi))).normalize();
+                        const T = P.clone().addScaledVector(N, 0.85);
                         this.torchGroup.position.copy(T);
                         const dir = P.clone().sub(T).normalize();
                         this.torchGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
@@ -1661,12 +1662,13 @@ class PositionVisualizer3D {    constructor(containerId) {
                 const sleeveRadius = this.pipeRadius + sleeveThickness;
                 const brR = this.pipeRadius * this.hotTapBranchRatio(0.50);
 
-                if (hotTapView === 'branch' && !isTypeA) {
+                if (hotTapView === 'branch') {
                     // Branşman oluk kökü: eyer eğrisi yörünge + yüzey normali ofset
                     const phi = this.torchProgress * Math.PI * 2;
                     if (this.saddleCurveValid(this.pipeRadius, brR)) {
                         const P = this.branchSaddlePoint(this.pipeRadius, brR, phi, 0.05);
-                        const T = P.clone().addScaledVector(this.headerSurfaceNormal(P), 0.85);
+                        const N = this.headerSurfaceNormal(P).add(new THREE.Vector3(0, Math.cos(phi), Math.sin(phi))).normalize();
+                        const T = P.clone().addScaledVector(N, 0.85);
                         this.torchGroup.position.copy(T);
                         const dir = P.clone().sub(T).normalize();
                         this.torchGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
@@ -1679,7 +1681,7 @@ class PositionVisualizer3D {    constructor(containerId) {
                         const dir = new THREE.Vector3(this.pipeRadius - bx, brR * Math.cos(phi) - by, brR * Math.sin(phi) - bz).normalize();
                         this.torchGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
                     }
-                } else if (hotTapView === 'sb_fillet' && !isTypeA) {
+                } else if (hotTapView === 'sb_fillet' || (isTypeA && hotTapView === 'fillet')) {
                     // Manşon-branşman birleşimi: kovan yüzeyinde dairesel yörünge
                     const phi = this.torchProgress * Math.PI * 2;
                     const rOrb = brR + 0.80;
@@ -1692,10 +1694,8 @@ class PositionVisualizer3D {    constructor(containerId) {
                 } else if (isFillet) {
                     // Çevresel Köşe & Temper Bead: torç kaynak halkasının ÜZERİNDE
                     const theta = this.torchProgress * Math.PI * 2;
-                    const brA = this.pipeRadius * this.hotTapBranchRatio(0.52);
-                    const sleeveLenA = Math.max(8.4, brA * 2 * 3.0);
                     const weldR = this.pipeRadius + 0.30;   // köşe kaynağı halka yarıçapı
-                    const weldY = sleeveLenA / 2;           // üst çevresel köşe kaynağı
+                    const weldY = sleeveLength / 2;         // builder'daki fillet halkası ile aynı (boru ucu değil)
                     const x = weldR * Math.cos(theta);
                     const z = weldR * Math.sin(theta);
 

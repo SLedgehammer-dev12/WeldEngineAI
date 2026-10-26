@@ -185,3 +185,33 @@ def test_2d_split_tee_longitudinal_weld_cross_section_and_passes():
     assert "Ağız Açısı:" in joint_code
     assert "Kök Boşluğu:" in joint_code
 
+
+
+def test_saddle_2d_uses_defined_layer_prefix():
+    # Tanımsız ${ftLayerPrefix} interpolasyonu ReferenceError üretiyordu (saddle dış köşe butt'a düşüyordu).
+    assert "${ftLayerPrefix}" not in JOINT
+    assert "function _layerPrefix(p)" in JOINT
+    assert "${_layerPrefix(p)}" in JOINT
+
+
+def test_torch_fillet_uses_sleeve_end_not_recomputed_length():
+    assert "const weldY = sleeveLength / 2;" in POS3D
+    assert "const sleeveLenA" not in POS3D
+
+
+def test_branch_nozzle_uses_saddle_cut_tube_and_combined_normal():
+    assert "createSaddleBranchTube(radius, brRadius, radius + brHeight" in POS3D
+    assert "headerSurfaceNormal(P).add(new THREE.Vector3(0, Math.cos(phi), Math.sin(phi))).normalize()" in POS3D
+
+
+def test_reinforcing_sleeve_offers_branch_views():
+    assert 'value: "branch", label: "Branch Groove (Branşman Oluk)"' in JOINT
+    assert 'value: "fillet", label: "Branch Fillet W1 (Branşman Köşe)"' in JOINT
+    assert "isTypeAFillet" in POS3D
+
+
+def test_pipe3d_saddle_branch_uses_saddle_cut_tube():
+    # pipe_3d parity: saddle/pad branşman nozulu düz kesim değil, eyer kesimli olmalı.
+    src = (STATIC / "js" / "pipe_3d.js").read_text(encoding="utf-8")
+    assert "createSaddleBranchTubeY" in src
+    assert "createSaddleBranchTubeY(pipeRadius, branchRadius" in src

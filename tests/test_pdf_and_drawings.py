@@ -552,7 +552,9 @@ def test_hot_tap_2d_kind_mapping():
     # Geçersiz kombinasyon (split_tee + branch UI'da yok) güvenli varsayılana düşer
     assert _hot_tap_2d_kind({**base, "hot_tap_view": "branch", "hot_tap_fitting": "split_tee"}) == "fillet"
     assert _hot_tap_2d_kind({**base, "hot_tap_view": "sb_fillet", "hot_tap_fitting": "full_encirclement_sleeve"}) == "sleeve_branch_fillet"
-    assert _hot_tap_2d_kind({**base, "hot_tap_view": "fillet", "hot_tap_fitting": "reinforcing_sleeve"}) == "groove"
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "fillet", "hot_tap_fitting": "reinforcing_sleeve"}) == "sleeve_branch_fillet"
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "branch", "hot_tap_fitting": "reinforcing_sleeve"}) == "branch_groove"
+    assert _hot_tap_2d_kind({**base, "hot_tap_view": "longitudinal", "hot_tap_fitting": "reinforcing_sleeve"}) == "groove"
     assert _hot_tap_2d_kind({"manufacturing_type": "mainline"}) == "groove"
 
 
