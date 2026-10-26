@@ -236,3 +236,11 @@ def test_dense_pass_legend_and_leader_lines():
 def test_dense_pass_type_color_declared_before_use():
     # TDZ regresyonu: typeColor, fillGrad'dan önce tanımlanmalı (yoksa tüm paso gösterimi kaybolur).
     assert JOINT.index("const typeColor = denseColor") < JOINT.index("const fillGrad = isSelected")
+
+
+def test_same_layer_passes_split_side_by_side():
+    # Aynı layer_index'e sahip pasolar (split-pass bead'leri) katman içinde yan yana çizilmeli.
+    assert "const layerMap = new Map()" in JOINT
+    assert "layer.items.forEach((item, j) =>" in JOINT
+    assert "const u0 = j / m" in JOINT
+    assert "sx: xb1 + 2" in JOINT

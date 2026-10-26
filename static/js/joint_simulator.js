@@ -32,7 +32,7 @@ function _densePassLegend(items, geo) {
         const ly = rowsTop + row * rowH + rowH / 2;
         const ex = lx - 8;
         const mx = ex - 22;
-        const sx = centerX + it.wTop + 2;
+        const sx = (it.sx != null) ? it.sx : (centerX + it.wTop + 2);
         out += `<polyline points="${sx.toFixed(1)},${it.midY.toFixed(1)} ${mx.toFixed(1)},${it.midY.toFixed(1)} ${mx.toFixed(1)},${ly.toFixed(1)} ${ex.toFixed(1)},${ly.toFixed(1)}" fill="none" stroke="${it.color}" stroke-width="0.7" opacity="0.45"/>`;
         out += `<circle cx="${sx.toFixed(1)}" cy="${it.midY.toFixed(1)}" r="1.5" fill="${it.color}"/>`;
         out += `<polygon points="${ex.toFixed(1)},${ly.toFixed(1)} ${(ex - 4).toFixed(1)},${(ly - 2).toFixed(1)} ${(ex - 4).toFixed(1)},${(ly + 2).toFixed(1)}" fill="${it.color}"/>`;
@@ -330,94 +330,111 @@ class JointSimulator2D {
             <g id="weld-passes-group">
         `;
 
-        // Render stacked passes inside the groove
+        // Render passes inside the groove. Aynı layer_index'e sahip pasolar (split-pass bead'leri)
+        // dikeyde üst üste değil, katman içinde YAN YANA gösterilir.
         if (totalPasses > 0) {
-            // Check if passes have layer_thickness_mm
-            const rawThicknesses = passes.map(p => {
-                const val = typeof p.layer_thickness_mm === "number" ? p.layer_thickness_mm : parseFloat(p.layer_thickness_mm);
-                return (!isNaN(val) && val > 0) ? val : null;
-            });
-            const allHaveThickness = rawThicknesses.every(t => t !== null);
-
-            let passHeightsPx = [];
-            if (allHaveThickness) {
-                const sumT = rawThicknesses.reduce((a, b) => a + b, 0);
-                const ratio = (tVal * scale) / (sumT > 0 ? sumT : tVal);
-                passHeightsPx = rawThicknesses.map(t => t * ratio);
-            } else {
-                const avgHeightPx = (tVal * scale) / totalPasses;
-                passHeightsPx = passes.map(() => avgHeightPx);
-            }
-
-            let currentY = baselineY;
             const legendItems = [];
             const denseColor = { root: "#10b981", hot: "#14b8a6", fill: "#0369a1", cap: "#0ea5e9", temper_bead: "#f59e0b" };
+            const widthAtY = (y) => Math.min(Math.max(0, baselineY - y) * Math.tan(rad), bevelWidth) + (gapPx / 2);
 
+            // Layer grupları: expanded bead'ler aynı layer_index'i paylaşır.
+            const layerMap = new Map();
             passes.forEach((p, idx) => {
-                const hPx = passHeightsPx[idx];
-                const passYBottom = currentY;
-                const passYTop = currentY - hPx;
-                currentY = passYTop;
+                const li = Number(p.layer_index);
+                const key = (Number.isFinite(li) && li > 0) ? li : (idx + 1);
+                if (!layerMap.has(key)) layerMap.set(key, []);
+                layerMap.get(key).push({ p, idx });
+            });
+            const layers = Array.from(layerMap.entries())
+                .sort((a, b) => a[0] - b[0])
+                .map(([key, items]) => ({ key, items }));
 
-                // Bevel width at current heights
-                const wBot = Math.min(Math.max(0, baselineY - passYBottom) * Math.tan(rad), bevelWidth) + (gapPx / 2);
-                const wTop = Math.min(Math.max(0, baselineY - passYTop) * Math.tan(rad), bevelWidth) + (gapPx / 2);
+            const layerThickness = (items) => {
+                const v = items.map(it => Number(it.p.layer_thickness_mm)).find(v => !isNaN(v) && v > 0);
+                return v || (tVal / Math.max(1, layers.length));
+            };
+            const rawLayerTh = layers.map(l => layerThickness(l.items));
+            const sumLayerTh = rawLayerTh.reduce((a, b) => a + b, 0) || tVal;
+            const layerHeights = rawLayerTh.map(th => (th / sumLayerTh) * weldH);
 
-                const isSelected = this.selectedPassIndex === idx;
-                const pType = p.pass_type || (idx === 0 ? "root" : (idx === totalPasses - 1 ? "cap" : "fill"));
-                const typeColor = denseColor[pType] || "#0369a1";
-                const fillGrad = isSelected ? "url(#weldActiveGradient)" : (dense ? typeColor : "url(#weldBeadGradient)");
-                const strokeColor = isSelected ? "#ffffff" : "#0369a1";
+            let currentY = baselineY;
+            layers.forEach((layer, li) => {
+                const hPx = layerHeights[li];
+                const yBottom = currentY;
+                const yTop = currentY - hPx;
+                currentY = yTop;
+                const wBot = widthAtY(yBottom);
+                const wTop = widthAtY(yTop);
+                const m = layer.items.length;
+                const isTopLayer = li === layers.length - 1;
 
-                const isCap = idx === totalPasses - 1;
-                // Cap reinforcement curvature
-                let capCurve = "";
-                if (isCap) {
-                    const crownPeak = topY - (2.0 * scale); // 2mm cap height
-                    capCurve = `Q ${centerX} ${crownPeak} ${leftTopX - 4} ${topY}`;
-                }
+                layer.items.forEach((item, j) => {
+                    const { p, idx } = item;
+                    const isSelected = this.selectedPassIndex === idx;
+                    const pType = p.pass_type || (idx === 0 ? "root" : (idx === totalPasses - 1 ? "cap" : "fill"));
+                    const typeColor = denseColor[pType] || "#0369a1";
+                    const fillGrad = isSelected ? "url(#weldActiveGradient)" : (dense ? typeColor : "url(#weldBeadGradient)");
+                    const strokeColor = isSelected ? "#ffffff" : "#0369a1";
 
-                const layerThicknessText = (typeof p.layer_thickness_mm === "number" && p.layer_thickness_mm > 0)
-                    ? p.layer_thickness_mm.toFixed(1) + "mm"
-                    : ((tVal / totalPasses).toFixed(1) + "mm");
-                const layerNum = Number(p.layer_index);
-                const layerPrefix = (Number.isFinite(layerNum) && layerNum > 0) ? `L${layerNum}·` : "";
-                legendItems.push({ idx, midY: passYBottom - (hPx / 2), wTop, color: typeColor,
-                    label: `${layerPrefix}P${idx + 1} ${p.pass_name || pType}`, thick: layerThicknessText });
+                    const u0 = j / m, u1 = (j + 1) / m;
+                    const xb0 = centerX - wBot + 2 * wBot * u0;
+                    const xb1 = centerX - wBot + 2 * wBot * u1;
+                    const xt0 = centerX - wTop + 2 * wTop * u0;
+                    const xt1 = centerX - wTop + 2 * wTop * u1;
+                    const isSingleCap = isTopLayer && m === 1;
+                    const crownPeak = topY - (2.0 * scale);
 
-                svg += `
-                <path id="pass-path-${idx}"
-                      d="M ${centerX - wBot} ${passYBottom}
-                         L ${centerX + wBot} ${passYBottom}
-                         L ${centerX + wTop + (isCap ? 4 : 0)} ${passYTop}
-                         ${isCap ? capCurve : `L ${centerX - wTop} ${passYTop}`}
-                         Z"
-                      fill="${fillGrad}"
-                      stroke="${strokeColor}"
-                      stroke-width="1.5"
-                      class="cursor-pointer transition-all duration-200 hover:opacity-90"
-                      onclick="window.jointSim.selectPass(${idx})"
-                >
-                    <title>${_esc(p.pass_name)} - ${_esc(p.filler_metal)} (Katman: ${layerThicknessText}, ${p.amperage}A, ${p.voltage}V, ${p.heat_input_kj_mm} kJ/mm${(Number(p.bead_count) > 1 ? `, yan yana ${p.bead_count} paso` : "")})</title>
-                </path>
-                ${(() => {
-                    const beadCount = Number(p.bead_count) || 1;
-                    if (beadCount <= 1) return "";
-                    let bl = "";
-                    for (let k = 1; k < beadCount; k++) {
-                        const u = k / beadCount;
-                        const xb = centerX - wBot + 2 * wBot * u;
-                        const xt = centerX - wTop + 2 * wTop * u;
-                        bl += `<line x1="${xb.toFixed(1)}" y1="${passYBottom.toFixed(1)}" x2="${xt.toFixed(1)}" y2="${passYTop.toFixed(1)}" stroke="#fbbf24" stroke-width="0.9" stroke-dasharray="3,2" />`;
-                    }
-                    return bl;
-                })()}
-                ${dense
-                    ? (hPx >= 4
-                        ? `<text x="${centerX}" y="${passYBottom - (hPx / 2) + Math.max(2, hPx * 0.35)}" text-anchor="middle" fill="#ffffff" font-size="${Math.max(6, Math.min(9, hPx * 0.6)).toFixed(1)}" font-weight="bold" class="pointer-events-none select-none">${layerPrefix}P${idx + 1}${hPx >= 12 ? `<tspan font-size="${Math.max(5.5, Math.min(7.5, hPx * 0.45)).toFixed(1)}" fill="${isSelected ? '#fef3c7' : '#bae6fd'}"> (${layerPrefix}${layerThicknessText})</tspan>` : ""}</text>`
-                        : "")
-                    : `<text x="${centerX}" y="${passYBottom - (hPx / 2) + 3}" text-anchor="middle" fill="${isSelected ? '#ffffff' : '#f8fafc'}" font-size="10" font-weight="bold" class="pointer-events-none select-none">${layerPrefix}P${idx + 1} <tspan font-size="8" fill="${isSelected ? '#fef3c7' : '#bae6fd'}">(${layerThicknessText})</tspan></text>`}
-                `;
+                    const d = isSingleCap
+                        ? `M ${xb0} ${yBottom} L ${xb1} ${yBottom} Q ${centerX} ${crownPeak} ${xb0} ${yTop} Z`
+                        : `M ${xb0} ${yBottom} L ${xb1} ${yBottom} L ${xt1} ${yTop} L ${xt0} ${yTop} Z`;
+
+                    const layerNum = Number(p.layer_index);
+                    const layerPrefix = (Number.isFinite(layerNum) && layerNum > 0) ? `L${layerNum}·` : `L${layer.key}·`;
+                    const passNo = Number(p.pass_number) || (idx + 1);
+                    const thickVal = Number(p.layer_thickness_mm);
+                    const layerThicknessText = (!isNaN(thickVal) && thickVal > 0)
+                        ? thickVal.toFixed(1) + "mm"
+                        : layerThickness(layer.items).toFixed(1) + "mm";
+                    const cx = (xb0 + xb1) / 2;
+                    const sliceW = Math.abs(xb1 - xb0);
+                    legendItems.push({
+                        idx, midY: yBottom - hPx / 2, wTop: sliceW / 2, sx: xb1 + 2, color: typeColor,
+                        label: `${layerPrefix}P${passNo}${m > 1 ? ` B${j + 1}/${m}` : ""} ${p.pass_name || pType}`,
+                        thick: layerThicknessText,
+                    });
+
+                    svg += `
+                    <path id="pass-path-${idx}"
+                          d="${d}"
+                          fill="${fillGrad}"
+                          stroke="${strokeColor}"
+                          stroke-width="1.5"
+                          class="cursor-pointer transition-all duration-200 hover:opacity-90"
+                          onclick="window.jointSim.selectPass(${idx})"
+                    >
+                        <title>${_esc(p.pass_name)} - ${_esc(p.filler_metal)} (Katman: ${layerThicknessText}, ${p.amperage}A, ${p.voltage}V, ${p.heat_input_kj_mm} kJ/mm${(Number(p.bead_count) > 1 ? `, yan yana ${p.bead_count} paso` : "")})</title>
+                    </path>
+                    ${(() => {
+                        const beadCount = Number(p.bead_count) || 1;
+                        if (beadCount <= 1 || m > 1) return "";
+                        let bl = "";
+                        for (let k = 1; k < beadCount; k++) {
+                            const u = k / beadCount;
+                            const xb = centerX - wBot + 2 * wBot * u;
+                            const xt = centerX - wTop + 2 * wTop * u;
+                            bl += `<line x1="${xb.toFixed(1)}" y1="${yBottom.toFixed(1)}" x2="${xt.toFixed(1)}" y2="${yTop.toFixed(1)}" stroke="#fbbf24" stroke-width="0.9" stroke-dasharray="3,2" />`;
+                        }
+                        return bl;
+                    })()}
+                    ${(() => {
+                        const label = `${layerPrefix}P${passNo}`;
+                        const fs = Math.max(5.5, Math.min(dense ? 8.5 : 10, sliceW * 0.30, hPx * 0.62));
+                        const showThick = !dense && hPx >= 10;
+                        if (hPx < 4 || sliceW < 10) return "";
+                        return `<text x="${cx.toFixed(1)}" y="${(yBottom - hPx / 2 + Math.max(2, hPx * 0.32)).toFixed(1)}" text-anchor="middle" fill="${isSelected ? '#ffffff' : '#f8fafc'}" font-size="${fs.toFixed(1)}" font-weight="bold" class="pointer-events-none select-none">${label}${showThick ? `<tspan font-size="${Math.max(5.5, fs - 1.5).toFixed(1)}" fill="${isSelected ? '#fef3c7' : '#bae6fd'}"> (${layerThicknessText})</tspan>` : ""}</text>`;
+                    })()}
+                    `;
+                });
             });
 
             if (dense && legendItems.length) {
