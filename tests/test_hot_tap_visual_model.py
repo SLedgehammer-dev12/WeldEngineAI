@@ -231,3 +231,8 @@ def test_dense_pass_legend_and_leader_lines():
     assert "const dense = totalPasses > 6" in JOINT
     assert "PASO LİSTESİ" in JOINT
     assert "window.jointSim.selectPass(${it.idx})" in JOINT
+
+
+def test_dense_pass_type_color_declared_before_use():
+    # TDZ regresyonu: typeColor, fillGrad'dan önce tanımlanmalı (yoksa tüm paso gösterimi kaybolur).
+    assert JOINT.index("const typeColor = denseColor") < JOINT.index("const fillGrad = isSelected")

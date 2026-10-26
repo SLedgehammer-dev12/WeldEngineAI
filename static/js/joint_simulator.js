@@ -253,12 +253,12 @@ class JointSimulator2D {
         const totalPasses = passes.length;
         const dense = totalPasses > 6;   // çok paso: isimler yanda liste + leader line
         const width = dense ? 760 : 540;
-        const height = 280;
-        const scale = Math.min(200 / (tVal * 2.2), 15); // px per mm
-        
-        const centerX = dense ? 250 : 295; // yoğun modda sağda paso listesine yer aç
-        const baselineY = 220; // Bottom surface of pipe (ID)
-        const topY = baselineY - (tVal * scale); // Top surface of pipe (OD)
+        // Yoğun modda kaynağı dikeyde büyüt: çok pasoda her paso yeterli yükseklik alsın.
+        const scale = dense ? Math.min(220 / tVal, 15) : Math.min(200 / (tVal * 2.2), 15);
+        const weldH = tVal * scale;
+        const height = dense ? Math.max(300, weldH + 120) : 280;
+        const baselineY = dense ? height - 60 : 220; // Bottom surface of pipe (ID)
+        const topY = baselineY - weldH; // Top surface of pipe (OD)
         
         const gapPx = gVal * scale;
         const facePx = fVal * scale;
@@ -266,6 +266,8 @@ class JointSimulator2D {
         
         // Calculate groove top opening
         const bevelWidth = Math.max(0, (tVal - fVal)) * Math.tan(rad) * scale;
+        // Yoğun mod: geniş ağız + sağdaki liste paneli çakışmasın diye merkezi dinamik seç.
+        const centerX = dense ? Math.min(250, Math.max(140, bevelWidth + 80)) : 295;
         const leftRootX = centerX - (gapPx / 2);
         const rightRootX = centerX + (gapPx / 2);
         
@@ -273,8 +275,8 @@ class JointSimulator2D {
         const rightTopX = rightRootX + bevelWidth;
 
         // Base Metal Plates
-        const leftPlateWidth = dense ? 90 : 140;
-        const rightPlateWidth = dense ? 90 : 140;
+        const leftPlateWidth = dense ? 60 : 140;
+        const rightPlateWidth = dense ? 60 : 140;
 
         // SVG Path definition with 100% positive coordinates (0 to 540)
         let svg = `
@@ -362,6 +364,8 @@ class JointSimulator2D {
                 const wTop = Math.min(Math.max(0, baselineY - passYTop) * Math.tan(rad), bevelWidth) + (gapPx / 2);
 
                 const isSelected = this.selectedPassIndex === idx;
+                const pType = p.pass_type || (idx === 0 ? "root" : (idx === totalPasses - 1 ? "cap" : "fill"));
+                const typeColor = denseColor[pType] || "#0369a1";
                 const fillGrad = isSelected ? "url(#weldActiveGradient)" : (dense ? typeColor : "url(#weldBeadGradient)");
                 const strokeColor = isSelected ? "#ffffff" : "#0369a1";
 
@@ -378,8 +382,6 @@ class JointSimulator2D {
                     : ((tVal / totalPasses).toFixed(1) + "mm");
                 const layerNum = Number(p.layer_index);
                 const layerPrefix = (Number.isFinite(layerNum) && layerNum > 0) ? `L${layerNum}·` : "";
-                const pType = p.pass_type || (idx === 0 ? "root" : (idx === totalPasses - 1 ? "cap" : "fill"));
-                const typeColor = denseColor[pType] || "#0369a1";
                 legendItems.push({ idx, midY: passYBottom - (hPx / 2), wTop, color: typeColor,
                     label: `${layerPrefix}P${idx + 1} ${p.pass_name || pType}`, thick: layerThicknessText });
 
@@ -411,7 +413,9 @@ class JointSimulator2D {
                     return bl;
                 })()}
                 ${dense
-                    ? (hPx >= 7 ? `<text x="${centerX}" y="${passYBottom - (hPx / 2) + 2.5}" text-anchor="middle" fill="#ffffff" font-size="7" font-weight="bold" class="pointer-events-none select-none">P${idx + 1}</text>` : "")
+                    ? (hPx >= 4
+                        ? `<text x="${centerX}" y="${passYBottom - (hPx / 2) + Math.max(2, hPx * 0.35)}" text-anchor="middle" fill="#ffffff" font-size="${Math.max(6, Math.min(9, hPx * 0.6)).toFixed(1)}" font-weight="bold" class="pointer-events-none select-none">${layerPrefix}P${idx + 1}${hPx >= 12 ? `<tspan font-size="${Math.max(5.5, Math.min(7.5, hPx * 0.45)).toFixed(1)}" fill="${isSelected ? '#fef3c7' : '#bae6fd'}"> (${layerPrefix}${layerThicknessText})</tspan>` : ""}</text>`
+                        : "")
                     : `<text x="${centerX}" y="${passYBottom - (hPx / 2) + 3}" text-anchor="middle" fill="${isSelected ? '#ffffff' : '#f8fafc'}" font-size="10" font-weight="bold" class="pointer-events-none select-none">${layerPrefix}P${idx + 1} <tspan font-size="8" fill="${isSelected ? '#fef3c7' : '#bae6fd'}">(${layerThicknessText})</tspan></text>`}
                 `;
             });
