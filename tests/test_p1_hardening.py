@@ -280,3 +280,27 @@ def test_origin_guard_full_scheme_match_and_early_headers():
     assert bad.status_code == 403
     assert bad.headers.get("x-frame-options") == "DENY"
     assert "frame-ancestors 'none'" in bad.headers.get("content-security-policy", "")
+
+
+def test_trusted_host_rejects_unknown_host():
+    from fastapi.testclient import TestClient
+    c = TestClient(app)
+    assert c.get("/health", headers={"Host": "evil.example"}).status_code == 400
+    assert c.get("/health", headers={"Host": "testserver"}).status_code == 200
+
+
+def test_rate_limit_returns_retry_after():
+    import backend.main as m
+    from fastapi.testclient import TestClient
+    old = m._RATE_LIMIT_PER_MIN
+    try:
+        m._RATE_LIMIT_PER_MIN = 1
+        m._rate_buckets.clear()
+        c = TestClient(app)
+        assert c.get("/api/projects").status_code == 200
+        limited = c.get("/api/projects")
+        assert limited.status_code == 429
+        assert limited.headers.get("retry-after") == "60"
+    finally:
+        m._RATE_LIMIT_PER_MIN = old
+        m._rate_buckets.clear()

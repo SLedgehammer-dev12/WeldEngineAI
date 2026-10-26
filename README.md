@@ -102,6 +102,7 @@ Dinamik üretilen sınıflar (ör. `text-${color}-300`) `tailwind.config.js`
 | `WPS_SEED_DEMO` | `1` | `0` ise demo kayıtlar eklenmez |
 | `WPS_UPLOAD_DIR` | `<repo>/uploads` | Belge depolama dizini |
 | `WPS_RATE_LIMIT_PER_MIN` | `0` (kapalı) | `/api/*` için istemci başına dakikalık istek kotası; üretimde açılmalıdır |
+| `WPS_ALLOWED_HOSTS` | `127.0.0.1,localhost,testserver` | TrustedHost allowlist (DNS rebinding koruması); üretimde public host adlarını yazın |
 
 > `WPS_ENV=prod*` veya `WPS_API_KEY` set edildiğinde `/docs`, `/redoc` ve
 > `/openapi.json` otomatik kapatılır.

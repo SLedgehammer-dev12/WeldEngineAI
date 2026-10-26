@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend.database.db import init_db, get_db_connection
 from backend.database.migrate import run_migrations
@@ -69,6 +70,12 @@ app.add_middleware(
 # JSON/HTML/JS yanıtlarını sıkıştır (1 KB üstü); transfer boyutunu belirgin azaltır.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
+# DNS rebinding koruması: Host başlığı allowlist dışındaysa 400. Üretimde WPS_ALLOWED_HOSTS set edin.
+_ALLOWED_HOSTS = [h.strip() for h in os.environ.get(
+    "WPS_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver"
+).split(",") if h.strip()]
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
+
 # Opsiyonel API anahtari: WPS_API_KEY set edilirse tum /api/* istekleri X-API-Key ister.
 # Varsayilan olarak kapali (geriye donuk uyumluluk); uretimde mutlaka set edilmelidir.
 API_KEY = os.environ.get("WPS_API_KEY", "").strip()
@@ -82,9 +89,12 @@ _rate_buckets: dict[tuple[str, int], int] = {}
 def _rate_limited(client_key: str) -> bool:
     if _RATE_LIMIT_PER_MIN <= 0:
         return False
-    key = (client_key, int(time.time() // 60))
+    window = int(time.time() // 60)
+    key = (client_key, window)
     if len(_rate_buckets) > 10000:
-        _rate_buckets.clear()
+        # Yalnızca süresi geçmiş pencereleri sil; aktif kotaları sıfırlama.
+        for stale in [k for k in _rate_buckets if k[1] < window]:
+            _rate_buckets.pop(stale, None)
     count = _rate_buckets.get(key, 0) + 1
     _rate_buckets[key] = count
     return count > _RATE_LIMIT_PER_MIN
@@ -125,6 +135,13 @@ def _json_error(status_code: int, detail: str, path: str, query: str = "") -> JS
 async def _api_key_guard(request: Request, call_next):
     path = request.url.path
     query = request.url.query
+    # Kota kontrolü auth'tan ÖNCE: 401/403 denemeleri de sayılır.
+    if path.startswith("/api/"):
+        client_key = request.client.host if request.client else "unknown"
+        if _rate_limited(client_key):
+            resp = _json_error(429, "İstek kotası aşıldı.", path, query)
+            resp.headers["Retry-After"] = "60"
+            return resp
     if API_KEY and path.startswith("/api/"):
         provided = request.headers.get("X-API-Key") or ""
         try:
@@ -147,10 +164,6 @@ async def _api_key_guard(request: Request, call_next):
             expected = f"{scheme}://{host}"
             if origin != expected and origin not in _cors_origins():
                 return _json_error(403, "Geçersiz istek kaynağı (Origin).", path, query)
-    if path.startswith("/api/"):
-        client_key = request.client.host if request.client else "unknown"
-        if _rate_limited(client_key):
-            return _json_error(429, "İstek kotası aşıldı.", path, query)
     # Global gövde boyutu DoS koruması (Content-Length varsa)
     if request.method in ("POST", "PUT", "PATCH"):
         cl = request.headers.get("content-length")
