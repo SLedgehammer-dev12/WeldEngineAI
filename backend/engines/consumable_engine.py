@@ -15,8 +15,8 @@ Temel ilkeler:
   en yüksek enerji = max V · max A · min hız.
 """
 
-from typing import Dict, Any, List, Optional
-from backend.engines.heat_input import calculate_arc_energy, PROCESS_EFFICIENCY
+from typing import Dict, Any, List
+from backend.engines.heat_input import PROCESS_EFFICIENCY
 from backend.database.seed_data import FILLER_METALS
 
 # API 1104 Table 1 / §5.4.2.8: Isı girdisi essential variable toleransı

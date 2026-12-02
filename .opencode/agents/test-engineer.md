@@ -1,15 +1,13 @@
 ---
-description: Test stratejisi, oracle testleri, sınır matrisleri ve regresyon; 455+ testi korur
+name: test-engineer
+description: Test stratejisi, oracle testleri, sınır matrisleri ve regresyon test mimarı
 mode: all
 temperature: 0.1
 permission:
   edit: allow
   bash: allow
   skill:
-    "test-oracle": allow
-    "thermal-validation": allow
-    "code-quality": allow
-    "*": deny
+    "*": allow
 ---
 
 # Test Engineer Agent

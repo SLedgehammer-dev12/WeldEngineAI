@@ -4202,6 +4202,67 @@ _EXTRA_FILLERS = [
         "sizes": _mk_sizes([(3.2, '1/8"', 95, 130, 170, 21, 23, 27, 150), (4.0, '5/32"', 135, 180, 230, 22, 24, 28, 160)]),
         "mechanical_properties": {"sy_mpa": 460, "su_mpa": 550, "elongation_pct": 22},
     },
+    # -------- API 1104 Addendum 1 (Tablo 21 Grup 5): Metal-Özlü Teller (MCAW) --------
+    {
+        "classification": "E70C-3M", "aws_spec": "AWS A5.18", "type": "Metal-Cored Wire GMAW/MCAW (API 1104 Tablo 21 Grup 5)",
+        "process": "GMAW", "polarity": "DCEP", "a_no": 1, "f_no": 6, "api_group": 5,
+        "is_low_hydrogen": True, "positions": ["1G", "2G", "3G", "4G", "5G", "6G"], "progression": "all",
+        "commercial_brands": _brands("AS MC 703", "BÖHLER HL 46 MC", "OK Tubrod 14.11", "GeKa MC-70", "Lincoln Metalshield MC-70", "Magmaweld FCW 70MC"),
+        "detailed_brands": {
+            "AS Kaynak": {"model_name": "AS MC 703", "recommended_by_dia": _mk_brand_dias([
+                (1.2, 160, 220, 280, 22, 26, 30, 360), (1.6, 210, 285, 360, 24, 28, 32, 390)])},
+            "Lincoln Electric": {"model_name": "Lincoln Metalshield MC-70", "recommended_by_dia": _mk_brand_dias([
+                (1.2, 160, 220, 280, 22, 26, 30, 360), (1.6, 210, 285, 360, 24, 28, 32, 390)])},
+            "ESAB": {"model_name": "OK Tubrod 14.11", "recommended_by_dia": _mk_brand_dias([
+                (1.2, 155, 215, 275, 22, 26, 30, 350), (1.6, 205, 280, 355, 24, 28, 32, 380)])},
+        },
+        "sizes": _mk_sizes([(1.2, '0.045"', 155, 220, 280, 22, 26, 30, 360), (1.6, '1/16"', 205, 285, 360, 24, 28, 32, 390)]),
+        "mechanical_properties": {"sy_mpa": 415, "su_mpa": 495, "elongation_pct": 24},
+    },
+    {
+        "classification": "E70C-6M", "aws_spec": "AWS A5.18", "type": "Metal-Cored Wire GMAW/MCAW (API 1104 Tablo 21 Grup 5)",
+        "process": "GMAW", "polarity": "DCEP", "a_no": 1, "f_no": 6, "api_group": 5,
+        "is_low_hydrogen": True, "positions": ["1G", "2G", "3G", "4G", "5G", "6G"], "progression": "all",
+        "commercial_brands": _brands("AS MC 706", "BÖHLER HL 51-FD", "OK Tubrod 14.12", "GeKa MC-76", "Lincoln Metalshield MC-6", "Magmaweld FCW 76MC"),
+        "detailed_brands": {
+            "AS Kaynak": {"model_name": "AS MC 706", "recommended_by_dia": _mk_brand_dias([
+                (1.2, 160, 225, 290, 23, 27, 31, 360), (1.6, 220, 300, 380, 25, 29, 33, 400)])},
+            "Lincoln Electric": {"model_name": "Lincoln Metalshield MC-6", "recommended_by_dia": _mk_brand_dias([
+                (1.2, 160, 225, 290, 23, 27, 31, 360), (1.6, 220, 300, 380, 25, 29, 33, 400)])},
+            "Böhler Welding": {"model_name": "BÖHLER HL 51-FD", "recommended_by_dia": _mk_brand_dias([
+                (1.2, 155, 220, 285, 23, 27, 31, 350), (1.6, 215, 295, 370, 25, 29, 33, 390)])},
+        },
+        "sizes": _mk_sizes([(1.2, '0.045"', 155, 225, 290, 23, 27, 31, 360), (1.6, '1/16"', 215, 300, 380, 25, 29, 33, 400)]),
+        "mechanical_properties": {"sy_mpa": 430, "su_mpa": 520, "elongation_pct": 25},
+    },
+    {
+        "classification": "E80C-Ni1", "aws_spec": "AWS A5.28", "type": "Metal-Cored Wire 1%Ni GMAW/MCAW (API 1104 Tablo 21 Grup 5)",
+        "process": "GMAW", "polarity": "DCEP", "a_no": 10, "f_no": 6, "api_group": 5,
+        "is_low_hydrogen": True, "positions": ["1G", "2G", "3G", "4G", "5G", "6G"], "progression": "all",
+        "commercial_brands": _brands("AS MC 80Ni1", "BÖHLER Ti 60-FD", "OK Tubrod 14.03", "GeKa MC-80Ni1", "Lincoln Metalshield MC-80Ni1", "Magmaweld FCW 80Ni1"),
+        "detailed_brands": {
+            "AS Kaynak": {"model_name": "AS MC 80Ni1", "recommended_by_dia": _mk_brand_dias([
+                (1.2, 155, 215, 275, 22, 26, 30, 340), (1.6, 205, 280, 355, 24, 28, 32, 370)])},
+            "Lincoln Electric": {"model_name": "Lincoln Metalshield MC-80Ni1", "recommended_by_dia": _mk_brand_dias([
+                (1.2, 155, 215, 275, 22, 26, 30, 340), (1.6, 205, 280, 355, 24, 28, 32, 370)])},
+        },
+        "sizes": _mk_sizes([(1.2, '0.045"', 155, 215, 275, 22, 26, 30, 340), (1.6, '1/16"', 205, 280, 355, 24, 28, 32, 370)]),
+        "mechanical_properties": {"sy_mpa": 470, "su_mpa": 560, "elongation_pct": 24},
+    },
+    {
+        "classification": "E80C-Ni2", "aws_spec": "AWS A5.28", "type": "Metal-Cored Wire 2.2%Ni GMAW/MCAW (API 1104 Tablo 21 Grup 5)",
+        "process": "GMAW", "polarity": "DCEP", "a_no": 10, "f_no": 6, "api_group": 5,
+        "is_low_hydrogen": True, "positions": ["1G", "2G", "3G", "4G", "5G", "6G"], "progression": "all",
+        "commercial_brands": _brands("AS MC 80Ni2", "BÖHLER Ti 70-FD", "OK Tubrod 14.04", "GeKa MC-80Ni2", "Lincoln Metalshield MC-80Ni2", "Magmaweld FCW 80Ni2"),
+        "detailed_brands": {
+            "AS Kaynak": {"model_name": "AS MC 80Ni2", "recommended_by_dia": _mk_brand_dias([
+                (1.2, 150, 210, 270, 22, 26, 30, 330), (1.6, 200, 275, 350, 24, 28, 32, 360)])},
+            "Lincoln Electric": {"model_name": "Lincoln Metalshield MC-80Ni2", "recommended_by_dia": _mk_brand_dias([
+                (1.2, 150, 210, 270, 22, 26, 30, 330), (1.6, 200, 275, 350, 24, 28, 32, 360)])},
+        },
+        "sizes": _mk_sizes([(1.2, '0.045"', 150, 210, 270, 22, 26, 30, 330), (1.6, '1/16"', 200, 275, 350, 24, 28, 32, 360)]),
+        "mechanical_properties": {"sy_mpa": 480, "su_mpa": 570, "elongation_pct": 24},
+    },
 ]
 
 FILLER_METALS.extend(_EXTRA_FILLERS)
@@ -4260,6 +4321,10 @@ for _f in FILLER_METALS:
         FILLER_SAFETY_META[_c] = {"nickel_pct": 10.0, "hydrogen_designation": "H8", "austenitic": True}
     elif _c in _CELLULOSIC:
         FILLER_SAFETY_META[_c] = {"nickel_pct": 0.0, "hydrogen_designation": "H16", "austenitic": False}
+    elif _c == "E80C-Ni2":
+        FILLER_SAFETY_META[_c] = {"nickel_pct": 2.25, "hydrogen_designation": "H4", "austenitic": False}
+    elif _c == "E80C-Ni1":
+        FILLER_SAFETY_META[_c] = {"nickel_pct": 0.95, "hydrogen_designation": "H4", "austenitic": False}
     elif _c.endswith("-B2") or _c.endswith("-B3"):
         FILLER_SAFETY_META[_c] = {"nickel_pct": 0.20, "hydrogen_designation": "H8", "austenitic": False}
     else:

@@ -5,45 +5,28 @@ dynamic heat input, and PQR destructive specimen forecast.
 """
 
 from fastapi import APIRouter, HTTPException
-from typing import List, Optional, Dict, Any, Tuple
+from typing import List, Optional, Any
 import json
 import sqlite3
-from backend.validation import SizeLimitedModel
+from backend.validation import SizeLimitedModel  # noqa: F401
 
 # Import domain schemas, models, and pass generation engine from backend.engines.pwps
 from backend.engines.pwps import (
-    PassParam,
     GeneratePassesRequest,
     RecalculatePassRequest,
     SavePWPSRequest,
     ThermalRecommendationRequest,
-    get_filler_by_classification,
-    find_strategy_by_id_or_alias,
-    is_strategy_compatible,
-    resolve_consumable_strategy,
     resolve_electrode_for_pass,
     build_pass_param,
+    _groove_width_at_height,  # noqa: F401
     LAYER_TARGET_BY_PROCESS,
     LAYER_MAX_BY_PROCESS,
-    _layer_target_mm,
-    _groove_width_at_height,
-    _max_bead_width_mm,
-    compute_pass_layer_thicknesses,
-    _resolve_pass_types_and_thicknesses,
-    _apply_hot_tap_split_model,
-    _apply_split_pass_model,
-    _apply_repair_weld_model,
-    _pass_display_name,
-    _append_construction_notices,
-    _expand_beads,
-    _forecast_pqr_specimens,
-    _evaluate_inservice_burn_through,
     generate_pwps_passes_logic
 )
 from backend.engines.thermal_engine import get_complete_thermal_package
 from backend.engines.heat_input import calculate_arc_energy, PROCESS_EFFICIENCY
 from backend.database.seed_data import FILLER_METALS
-from backend.database.db import get_db_connection, raise_db_http_error
+from backend.database.db import db_connection, get_db_connection, raise_db_http_error
 
 router = APIRouter(prefix="/api/pwps", tags=["pWPS"])
 
@@ -335,8 +318,6 @@ def save_pwps(req: SavePWPSRequest):
 
 @router.get("/list")
 def list_pwps(project_id: Optional[int] = None, status: Optional[str] = None):
-    conn = get_db_connection()
-    cursor = conn.cursor()
     sql = """
         SELECT w.id, w.doc_number, w.standard, w.application_method, w.pipe_od_mm, w.wall_thickness_mm,
                w.base_metal_1, w.welding_process, w.created_at, w.status, w.project_id,
@@ -353,27 +334,26 @@ def list_pwps(project_id: Optional[int] = None, status: Optional[str] = None):
         sql += " AND w.status = ?"
         params.append(status.upper())
     sql += " ORDER BY w.id DESC"
-    cursor.execute(sql, params)
-    rows = [dict(row) for row in cursor.fetchall()]
-    conn.close()
-    return rows
+    with db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(sql, params)
+        return [dict(row) for row in cursor.fetchall()]
 
 
 @router.get("/{pwps_id}")
 def get_pwps(pwps_id: int):
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        SELECT w.*, p.project_code AS project_code, p.project_name AS project_name
-        FROM pwps_records w
-        LEFT JOIN projects p ON p.id = w.project_id
-        WHERE w.id = ?
-        """,
-        (pwps_id,),
-    )
-    row = cursor.fetchone()
-    conn.close()
+    with db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT w.*, p.project_code AS project_code, p.project_name AS project_name
+            FROM pwps_records w
+            LEFT JOIN projects p ON p.id = w.project_id
+            WHERE w.id = ?
+            """,
+            (pwps_id,),
+        )
+        row = cursor.fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="pWPS kaydı bulunamadı.")
     d = dict(row)

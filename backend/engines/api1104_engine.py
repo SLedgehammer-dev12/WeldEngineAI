@@ -1,10 +1,13 @@
 """
-API 1104 (22nd Edition, July 2021) Rule and Calculation Engine
+API 1104 (22nd Edition, July 2021 w/ Errata 1 & Addendum 1, September 2026) Rule and Calculation Engine
 Handles:
 - Section 5: Manual and Semiautomatic Procedure Qualification
-- Section 12: Mechanized Welding with Filler Metal Additions
+- Section 10: Repair and Removal of Weld Defects (Table 9/10/11, §10.3.6.4.3 -> §9.6.2.1, §10.6)
+- Section 12: Mechanized Welding with Filler Metal Additions (Table 21 incl. metal-cored wires)
 - Annex A: Alternative Acceptance Standards for Girth Welds
 - Annex B: In-Service Welding
+- Annex C: Engineering Critical Assessment of Offshore Pipelines Installed by Reeling
+- Annex D: Requests for Interpretation and Requests for Revision (Addendum 1'de C->D taşındı)
 - Table 3 / Table 22 Destructive Specimen Quantities and Types
 - Figure 3 / Figure 12 Clock Quadrant Locations
 - Table 1 / Table 20 Essential Variables & Qualified Ranges
@@ -99,6 +102,7 @@ def get_api1104_test_specimens(
     is_thick = wall_thickness_mm > 12.7  # 0.500 in.
     is_mechanized = application_method in ["mechanized", "automatic"]
     is_annex_b = is_annex_b or (standard_route == "annex_b" or manufacturing_type == "hot_tap")
+    is_repair = is_repair or (standard_route == "repair" or manufacturing_type == "repair")
     
     # SMYS threshold for tensile test requirement in small diameters
     # Table 3 Footnote (a): "nominal SMYS greater than Grade X42" -> X42 (42.1 ksi) haric,
@@ -156,6 +160,15 @@ def get_api1104_test_specimens(
         notes.append(
             "Section 10.2.6.2: Her tamir alanı en az 50 mm (2 in.) uzunluğunda olmalıdır. "
             "Section 10.3.5: Tamir prosedürleri tam çevresel alın kaynağı ile kalifiye edilir."
+        )
+        notes.append(
+            "Section 10.3.6.4.3 (Addendum 1): Tamir makro kesiti çatlaksız olmalı ve diğer süreksizlikler "
+            "doğrudan Section 9.6.2.1 (UT düzlemsel/çizgisel) kabul sınırları içinde kalmalıdır; tamir bölgesi "
+            "dışındaki ana kaynak kusurları tamir prosedürü testini geçersiz kılmaz."
+        )
+        notes.append(
+            "Section 10.6 (Addendum 1): Tamir kaynağı NDT muayenesi en az toplam tamir alanı uzunluğu + "
+            "her iki tarafında 50 mm (2 in.) [toplam L_tamir + 100 mm] kapsamalıdır."
         )
     elif is_annex_b:
         # API 1104 Annex B (In-Service Welding) Table B.3 & Figure B.3 (counts) + Table B.4 (hardness) & ASME B31.8 §851.4 (fitting types)
@@ -352,12 +365,10 @@ def get_api1104_test_specimens(
         )
 
     # Category II Charpy Toughness Impact Sets
-    charpy_sets = 0
     charpy_specimens = 0
     cat2_details = None
     if is_category_2:
-        # Minimum 3 positions around pipe (12:00, 6:00, 3:00/9:00), 3 weld metal + 3 HAZ per position = 18 Charpy specimens
-        charpy_sets = 6  # 3 weld metal sets + 3 HAZ sets
+        # Minimum 3 positions around pipe (12:00, 6:00, 3:00/9:00), 6 sets (3 weld metal + 3 HAZ) = 18 Charpy specimens
         charpy_specimens = 18
         
         t = wall_thickness_mm
@@ -404,8 +415,7 @@ def get_api1104_test_specimens(
             ]
         }
     elif is_annex_a:
-        # Clause A.3.2.4: 6 Charpy specimens (3 weld metal + 3 HAZ)
-        charpy_sets = 2
+        # Clause A.3.2.4: 6 Charpy specimens (2 sets: 3 weld metal + 3 HAZ)
         charpy_specimens = 6
 
     total_specimens = tensile + nick_break + root_bend + face_bend + side_bend + charpy_specimens + ctod + (macro_hardness if is_annex_b else 0)
@@ -1178,6 +1188,26 @@ def get_api1104_qualified_thickness_range(
         "display_range": f"{t_min} mm - {t_max} mm" if not is_unlimited else f"{t_min} mm - Sınırsız (Unlimited)",
         "rule_basis": rule_text
     }
+
+def calculate_repair_ndt_min_length_mm(repair_length_mm: float) -> Dict[str, Any]:
+    """API 1104 §10.6 (Addendum 1) & §10.2.6.2 uyarınca tamir NDT asgari muayene uzunluğu.
+
+    Tamir alanı en az 50 mm (2 in.) olmalı ve NDT muayenesi toplam tamir uzunluğu + her iki
+    tarafına 50 mm (toplam +100 mm) boyunca uygulanmalıdır.
+    """
+    raw_len = _require_positive(repair_length_mm, "repair_length_mm")
+    effective_repair_mm = max(raw_len, 50.0)
+    margin_each_side_mm = 50.0
+    total_ndt_mm = round(effective_repair_mm + 2.0 * margin_each_side_mm, 2)
+    return {
+        "requested_repair_length_mm": round(raw_len, 2),
+        "effective_repair_length_mm": round(effective_repair_mm, 2),
+        "margin_each_side_mm": margin_each_side_mm,
+        "min_ndt_length_mm": total_ndt_mm,
+        "clamped_to_min_repair": raw_len < 50.0,
+        "rule": "API 1104 §10.6 (Addendum 1) & §10.2.6.2",
+    }
+
 
 def get_api1104_qualified_diameter_range(
     tested_d_mm: float, 

@@ -1,0 +1,382 @@
+name: Release WeldEngineAI
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      pre_release:
+        description: "Pre-release olarak işaretle"
+        required: false
+        default: false
+        type: boolean
+      publish_release:
+        description: "GitHub Release yayınla (false iken yalnızca build/artifact üretir)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  version_gate:
+    name: Sürüm ve Tag Doğrulaması
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      app_version: ${{ steps.metadata.outputs.app_version }}
+      release_tag: ${{ steps.metadata.outputs.release_tag }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Read APP_VERSION from backend/version.py
+        id: metadata
+        run: |
+          APP_VER=$(python3 -c "import pathlib, re; text = pathlib.Path('backend/version.py').read_text(encoding='utf-8'); print(re.search(r'^APP_VERSION\s*=\s*\"([^\"]+)\"', text, re.M).group(1))")
+          echo "app_version=${APP_VER}" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "release_tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "release_tag=v${APP_VER}" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Detected APP_VERSION=${APP_VER}"
+
+      - name: Verify version parity across backend/version.py, pyproject.toml, and package.json
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re
+          app_ver = "${{ steps.metadata.outputs.app_version }}"
+          pyproj = pathlib.Path("pyproject.toml").read_text(encoding="utf-8")
+          m = re.search(r'^version\s*=\s*"([^"]+)"', pyproj, re.M)
+          py_ver = m.group(1) if m else ""
+          pkg_ver = json.loads(pathlib.Path("package.json").read_text(encoding="utf-8")).get("version", "")
+          print(f"version.py={app_ver}, pyproject.toml={py_ver}, package.json={pkg_ver}")
+          assert app_ver == py_ver == pkg_ver, "Sürüm dosyaları birbiriyle eşleşmiyor!"
+          PY
+
+      - name: Verify git tag matches APP_VERSION
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          APP_VER="${{ steps.metadata.outputs.app_version }}"
+          SHORT_VER="$(echo "${APP_VER}" | awk -F. '{if ($3=="0") print $1"."$2; else print $0}')"
+          ACTUAL="${GITHUB_REF_NAME}"
+          echo "Beklenen tag: v${APP_VER} (veya v${SHORT_VER})"
+          echo "Gerçek tag  : ${ACTUAL}"
+          if [ "${ACTUAL}" != "v${APP_VER}" ] && [ "${ACTUAL}" != "v${SHORT_VER}" ]; then
+            echo "::error::Tag (${ACTUAL}) ile backend/version.py APP_VERSION (${APP_VER}) uyuşmuyor."
+            exit 1
+          fi
+
+  test:
+    name: Backend & Frontend Testleri
+    needs: version_gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: "pip"
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Python dependencies & DejaVu fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-dejavu-core
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest ruff mypy
+
+      - name: Check JS syntax & Backend lint/types
+        run: |
+          for f in static/js/*.js static/js/modules/*.js; do
+            node --check "$f"
+          done
+          ruff check backend/
+          mypy backend/
+
+      - name: Run pytest suite
+        run: python -m pytest tests/ -q
+
+  build-windows:
+    name: Windows (Setup EXE + Portable ZIP x64)
+    needs: [version_gate, test]
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: "pip"
+
+      - name: Install Python dependencies & PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt "pyinstaller>=6.10,<7"
+
+      - name: Build PyInstaller bundle and smoke test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          pyinstaller --clean --noconfirm WeldEngineAI.spec
+          $exePath = ".\dist\WeldEngineAI\WeldEngineAI.exe"
+          if (-not (Test-Path -LiteralPath $exePath)) {
+            throw "Eksik PyInstaller executable: $exePath"
+          }
+
+          $proc = Start-Process -FilePath $exePath -ArgumentList "--no-browser","--port","18055" -PassThru
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 40; $i++) {
+              Start-Sleep -Milliseconds 500
+              try {
+                $r = Invoke-WebRequest -Uri "http://127.0.0.1:18055/health" -UseBasicParsing -TimeoutSec 2
+                if ($r.StatusCode -eq 200 -and $r.Content -match '"status":"healthy"') {
+                  $ui = Invoke-WebRequest -Uri "http://127.0.0.1:18055/" -UseBasicParsing -TimeoutSec 2
+                  if ($ui.StatusCode -eq 200 -and $ui.Content -match 'WeldEngine') {
+                    $ok = $true
+                    break
+                  }
+                }
+              } catch { }
+            }
+            if (-not $ok) {
+              throw "Windows smoke testi http://127.0.0.1:18055/health veya / yaniti vermedi!"
+            }
+            Write-Host "Windows smoke testi basarili."
+          } finally {
+            if ($proc -and -not $proc.HasExited) {
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            }
+          }
+
+      - name: Build Inno Setup installer & Portable ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ver = "${{ needs.version_gate.outputs.app_version }}"
+          $distDir = ".\dist\WeldEngineAI"
+
+          $iscc = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1
+          if (-not $iscc) {
+            $candidates = @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+              "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe"
+            )
+            foreach ($cand in $candidates) {
+              if (Test-Path -LiteralPath $cand) { $iscc = $cand; break }
+            }
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path -LiteralPath $iscc)) { throw "ISCC.exe bulunamadi." }
+
+          New-Item -ItemType Directory -Path ".\release" -Force | Out-Null
+          & $iscc "/DMyAppVersion=$ver" ".\installer\weldengineai.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup derlemesi basarisiz (kod $LASTEXITCODE)." }
+
+          $setupName = "WeldEngineAI-v$ver-Windows-x64-Setup.exe"
+          $setupPath = Join-Path ".\release" $setupName
+          if (-not (Test-Path -LiteralPath $setupPath)) { throw "Eksik Windows Setup EXE: $setupPath" }
+
+          $portableName = "WeldEngineAI-v$ver-Windows-x64-Portable.zip"
+          $portablePath = Join-Path ".\release" $portableName
+          Compress-Archive -Path "$distDir\*" -DestinationPath $portablePath -Force
+          if (-not (Test-Path -LiteralPath $portablePath)) { throw "Eksik Windows Portable ZIP: $portablePath" }
+
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          foreach ($item in @($setupPath, $portablePath)) {
+            $name = [System.IO.Path]::GetFileName($item)
+            $hash = (Get-FileHash -LiteralPath $item -Algorithm SHA256).Hash.ToLower()
+            $shaPath = Join-Path ".\release" "$name.sha256.txt"
+            [System.IO.File]::WriteAllText($shaPath, "$hash  $name`n", $utf8NoBom)
+            Write-Host "Hazir: $name ($([math]::Round((Get-Item -LiteralPath $item).Length / 1MB, 1)) MB), SHA256: $hash"
+          }
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: release/*
+          retention-days: 7
+
+  build-macos:
+    name: macOS Apple Silicon M1+ (.dmg arm64)
+    needs: [version_gate, test]
+    runs-on: macos-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: "pip"
+
+      - name: Install Python dependencies & PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt "pyinstaller>=6.10,<7"
+
+      - name: Build .app bundle (arm64) and .dmg installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ needs.version_gate.outputs.app_version }}"
+          APP_NAME="WeldEngineAI v${VER}.app"
+          DMG_NAME="WeldEngineAI-v${VER}-macOS-arm64.dmg"
+
+          pyinstaller --clean --noconfirm WeldEngineAI.spec
+          if [ ! -d "dist/${APP_NAME}" ]; then
+            echo "HATA: dist/${APP_NAME} oluşmadı"
+            exit 1
+          fi
+
+          lipo -info "dist/${APP_NAME}/Contents/MacOS/WeldEngineAI-v${VER}" || file "dist/${APP_NAME}/Contents/MacOS/WeldEngineAI-v${VER}"
+
+          # Ad-hoc signature for Apple Silicon execution
+          codesign --force --deep --sign - "dist/${APP_NAME}"
+          codesign --verify --deep --strict --verbose=2 "dist/${APP_NAME}"
+
+          # Smoke test packaged macOS .app
+          "dist/${APP_NAME}/Contents/MacOS/WeldEngineAI-v${VER}" --no-browser --port 18055 &
+          APP_PID=$!
+          cleanup_app() {
+            if kill -0 "$APP_PID" 2>/dev/null; then
+              kill "$APP_PID" || true
+              wait "$APP_PID" 2>/dev/null || true
+            fi
+          }
+          trap cleanup_app EXIT
+          OK=0
+          for _ in $(seq 1 40); do
+            if curl -sf "http://127.0.0.1:18055/health" | grep -q '"status":"healthy"' && curl -sf "http://127.0.0.1:18055/" | grep -q 'WeldEngine'; then
+              OK=1
+              break
+            fi
+            sleep 0.5
+          done
+          cleanup_app
+          trap - EXIT
+          if [ "$OK" -ne 1 ]; then
+            echo "HATA: macOS .app smoke testi /health veya / yanıtı vermedi"
+            exit 1
+          fi
+
+          rm -rf dmg_stage release
+          mkdir -p dmg_stage release
+          cp -R "dist/${APP_NAME}" "dmg_stage/${APP_NAME}"
+          ln -s /Applications "dmg_stage/Applications"
+
+          hdiutil create \
+            -volname "WeldEngineAI v${VER}" \
+            -srcfolder dmg_stage \
+            -ov -format UDZO \
+            "release/${DMG_NAME}"
+
+          hdiutil verify "release/${DMG_NAME}"
+          (cd release && shasum -a 256 "${DMG_NAME}" > "${DMG_NAME}.sha256.txt")
+          ls -lh release/
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: release/*
+          retention-days: 7
+
+  publish-release:
+    name: GitHub Release Yayınla
+    needs: [version_gate, build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.publish_release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Verify SHA256 checksums
+        run: |
+          set -euo pipefail
+          (cd release-artifacts/windows-release && sha256sum -c *.sha256.txt)
+          (cd release-artifacts/macos-release && sha256sum -c *.sha256.txt)
+
+      - name: Prepare release notes
+        env:
+          APP_VER: ${{ needs.version_gate.outputs.app_version }}
+          REL_TAG: ${{ needs.version_gate.outputs.release_tag }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          ver = os.environ["APP_VER"]
+          tag = os.environ["REL_TAG"]
+          whats_new = pathlib.Path("WHATS_NEW.md").read_text(encoding="utf-8").strip() if pathlib.Path("WHATS_NEW.md").is_file() else ""
+          header = f"""# WeldEngineAI {tag} (v{ver})
+
+          **API 1104 (22. Baskı + Addendum 1 / 2026)**, **ASME BPVC Section IX (2023) & Section VIII Div. 1**, **EN ISO 15614-1:2017** ve **EN 1011-2** standartlarına tam uyumlu, çevrimdışı (offline) web tarayıcı arayüzünde çalışan akıllı pWPS / PQR / WPQ / NDT ve WPS Denetim Platformu.
+
+          ## Kurulum Dosyaları
+          - **Windows (64-bit Kurulum Sihirbazı - Önerilen):** `WeldEngineAI-v{ver}-Windows-x64-Setup.exe` (Masaüstü/Başlat kısayolu oluşturur, yönetici izni gerektirmez)
+          - **Windows (64-bit Taşınabilir ZIP):** `WeldEngineAI-v{ver}-Windows-x64-Portable.zip` (kurulumsuz doğrudan açıp çalıştırma)
+          - **macOS (Apple Silicon M1 / M1 Pro / M2 / M3 / M4+):** `WeldEngineAI-v{ver}-macOS-arm64.dmg`
+
+          ## Çalıştırma Notları
+          - Uygulama tüm veriyi yalnızca yerel `127.0.0.1` portunda işler; varsayılan tarayıcınızı otomatik açar ve internete veri göndermez.
+          - **macOS İlk Açılış:** Paket ad-hoc imzalıdır. İlk açılışta Gatekeeper uyarısı görürseniz uygulamaya **Sağ Tık → Aç** diyerek çalıştırabilir veya terminalde `xattr -cr "/Applications/WeldEngineAI v{ver}.app"` komutunu kullanabilirsiniz.
+          - **Kalıcı Veriler:** Veritabanı ve yüklenen belgeler Windows'ta `%LOCALAPPDATA%\\WeldEngineAI\\`, macOS'ta `~/Library/Application Support/WeldEngineAI/` altında saklanır.
+
+          ---
+
+          """
+          cleaned = "\n".join(line[10:] if line.startswith("          ") else line for line in header.splitlines())
+          pathlib.Path("release-notes.md").write_text(cleaned + "\n" + whats_new + "\n", encoding="utf-8")
+          PY
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version_gate.outputs.release_tag }}
+          name: WeldEngineAI ${{ needs.version_gate.outputs.release_tag }}
+          body_path: release-notes.md
+          prerelease: ${{ github.event.inputs.pre_release == 'true' }}
+          files: |
+            release-artifacts/windows-release/*
+            release-artifacts/macos-release/*

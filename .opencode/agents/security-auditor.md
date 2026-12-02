@@ -1,4 +1,5 @@
 ---
+name: security-auditor
 description: Backend ve frontend için P0–P2 güvenlik açıklarını inceleyen, salt-okunur güvenlik denetçisi
 mode: all
 temperature: 0.1
@@ -6,9 +7,7 @@ permission:
   edit: deny
   bash: allow
   skill:
-    "security-scan": allow
-    "api-contract": allow
-    "*": deny
+    "*": allow
 ---
 
 # Security Auditor Agent

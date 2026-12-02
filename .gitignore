@@ -1,34 +1,62 @@
-# Lisanslı standart dokümanları (~40 MB) — GitHub'a yüklenmez, yerel tutulur
+# Lisanslı standart dokümanları (~46 MB) — GitHub'a yüklenmez, yerel tutulur
+/*.pdf
 /API_1104_22nd-2021.pdf
+/API 1104 addendum.pdf
 /ASME B31.8 2025.pdf
 /ASME BPVC 2023 Section II part D (metric).pdf
 /ASME BPVC 2023 Section IX .pdf
 
-# Canlı/üretilen veriler
+# Canlı/üretilen veriler ve kullanıcı yüklemeleri
 backend/wps_platform.db
 backend/wps_platform.db-*
 uploads/
 *.db
+*.sqlite
 *.sqlite3
+*.log
+
+# Paketleme & kurulum çıktıları (PyInstaller / Inno Setup / macOS DMG)
+build/
+dist/
+release/
+dmg_stage/
+bundled_bin/
+*.app/
+*.dmg
+*.exe
+*.msi
+*.zip
+*.sha256.txt
+*.spec.bak
 
 # Python
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*$py.class
 .venv/
 venv/
+env/
 *.egg-info/
+.installed.cfg
+*.egg
 
 # Test ve araç artıkları
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.hypothesis/
 test-results.xml
 coverage*.xml
+htmlcov/
+.coverage
+.coverage.*
+teardown-out/
 
 # Ortam sırları ve yerel ayarlar
 .env
 .env.*
+*.pem
+*.key
 
 # IDE / Editor
 .idea/
@@ -44,6 +72,14 @@ Thumbs.db
 # Node build tooling
 node_modules/
 
-# Test artifacts
-.coverage
-.coverage.*
+# Makineye özgü mutlak symlink'li yerel ajan skill'leri
+.agents/skills/design-taste-frontend
+.agents/skills/frontend-design
+.agents/skills/hallmark
+.agents/skills/impeccable
+.agents/skills/ui-ux-pro-max
+.opencode/skills/design-taste-frontend
+.opencode/skills/frontend-design
+.opencode/skills/hallmark
+.opencode/skills/impeccable
+.opencode/skills/ui-ux-pro-max

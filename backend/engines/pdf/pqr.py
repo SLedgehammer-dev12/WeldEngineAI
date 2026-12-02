@@ -2,19 +2,16 @@
 PQR PDF Generators - ASME Section IX Form QW-483 and API 1104 PQR.
 """
 
-import io
-import math
 import json
 import datetime
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any
 from reportlab.lib.pagesizes import letter, A4
 from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, KeepTogether, HRFlowable
+    Paragraph, Spacer, Table, KeepTogether, HRFlowable
 )
-from backend.database.seed_data import ASME_MATERIALS, API5L_MATERIALS
-from backend.engines.asme_engine import get_asme_test_specimens_and_range
+from backend.database.seed_data import ASME_MATERIALS
 from backend.engines.api1104_engine import (
     get_api1104_qualified_thickness_range,
     get_api1104_qualified_diameter_range
@@ -22,17 +19,14 @@ from backend.engines.api1104_engine import (
 from backend.engines.audit.base import get_ano_from_catalog, get_fno_from_catalog
 from backend.engines.iso15614_engine import (
     evaluate_iso15608_group,
-    get_iso15614_thickness_range,
-    get_iso15614_diameter_range,
-    get_iso15614_test_specimens_and_range,
-    generate_iso15614_specimen_locations
+    get_iso15614_test_specimens_and_range
 )
 from backend.engines.pdf.base import (
     _iso4063_label,
     _iso6947_label,
-    FONT_REGULAR, FONT_BOLD, _sanitize_tree, _doc_title,
-    _table_style_header_panel, _table_style_card_panel, _table_style_bordered_box,
-    _layer_bead_annotation, _layer_settings_note
+    _sanitize_tree, _doc_title,
+    _table_style_header_panel, _table_style_card_panel,
+    _create_pdf_doc, _create_doc_styles,
 )
 from backend.engines.pdf.drawings import (
     create_2d_weld_joint_drawing,
@@ -46,69 +40,22 @@ def generate_asme_qw483_pqr_pdf(pqr_data: Dict[str, Any]) -> bytes:
     and official ASME Section IX certification clause.
     """
     pqr_data = _sanitize_tree(pqr_data)
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer,
-        pagesize=letter,
-        rightMargin=36,
-        leftMargin=36,
-        topMargin=36,
-        bottomMargin=36
-    )
+    buffer, doc = _create_pdf_doc(pagesize=letter, margins=(36, 36, 36, 36))
 
-    styles = getSampleStyleSheet()
-    title_style = ParagraphStyle(
-        'QW483Title',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=12,
-        leading=15,
-        textColor=colors.HexColor('#1e1b4b'),
-        alignment=1
+    st = _create_doc_styles(
+        "QW483",
+        title_color="#1e1b4b", title_size=12.0,
+        subtitle_color="#475569", subtitle_size=8.0,
+        sec_color="#1e1b4b", sec_size=8.0, sec_bg="#e0e7ff",
+        cell_color="#0f172a", cell_bold_color="#0f172a", cell_header_color="#1e1b4b",
+        cell_size=7.0,
     )
-    sub_title_style = ParagraphStyle(
-        'QW483SubTitle',
-        parent=styles['Normal'],
-        fontName=FONT_REGULAR,
-        fontSize=8,
-        leading=10,
-        textColor=colors.HexColor('#475569'),
-        alignment=1
-    )
-    sec_hdr_style = ParagraphStyle(
-        'QW483SecHdr',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=8,
-        leading=10,
-        textColor=colors.HexColor('#1e1b4b'),
-        backColor=colors.HexColor('#e0e7ff')
-    )
-    cell_style = ParagraphStyle(
-        'QW483Cell',
-        parent=styles['Normal'],
-        fontName=FONT_REGULAR,
-        fontSize=7,
-        leading=9,
-        textColor=colors.HexColor('#0f172a')
-    )
-    cell_bold = ParagraphStyle(
-        'QW483CellB',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=7,
-        leading=9,
-        textColor=colors.HexColor('#0f172a')
-    )
-    cell_header = ParagraphStyle(
-        'QW483CellH',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=7,
-        leading=9,
-        textColor=colors.HexColor('#1e1b4b'),
-        alignment=1
-    )
+    title_style = st["title"]
+    sub_title_style = st["subtitle"]
+    sec_hdr_style = st["sec_hdr"]
+    cell_style = st["cell"]
+    cell_bold = st["cell_bold"]
+    cell_header = st["cell_header"]
 
     story = []
 
@@ -237,8 +184,6 @@ def generate_asme_qw483_pqr_pdf(pqr_data: Dict[str, Any]) -> bytes:
             raw_results = {}
     if not isinstance(raw_results, dict):
         raw_results = {}
-
-    side_bend_sub = bool(pqr_data.get("side_bend_substitution", False))
 
     # TENSILE TEST RESULTS TABLE (QW-150)
     tensile_data = raw_results.get("tensile")
@@ -390,61 +335,19 @@ def generate_api1104_pqr_pdf(pqr_data: Dict[str, Any]) -> bytes:
     (Tensile, Nick-Break, Guided-Bend, Hardness), qualified production ranges, and API 1104 certification clause.
     """
     pqr_data = _sanitize_tree(pqr_data)
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer,
-        pagesize=letter,
-        rightMargin=36,
-        leftMargin=36,
-        topMargin=36,
-        bottomMargin=36
-    )
+    buffer, doc = _create_pdf_doc(pagesize=letter, margins=(36, 36, 36, 36))
 
-    styles = getSampleStyleSheet()
-    title_style = ParagraphStyle(
-        'API1104PQRTitle',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=12,
-        leading=15,
-        textColor=colors.HexColor('#0f172a'),
-        alignment=1
+    st = _create_doc_styles(
+        "API1104PQR",
+        title_color="#0f172a", title_size=12.0,
+        sec_color="#0f172a", sec_size=8.0, sec_bg="#e2e8f0",
+        cell_color="#0f172a", cell_bold_color="#0f172a", cell_header_color="#0f172a",
+        cell_size=7.0,
     )
-    sub_title_style = ParagraphStyle(
-        'API1104PQRSubTitle',
-        parent=styles['Normal'],
-        fontName=FONT_REGULAR,
-        fontSize=8,
-        leading=10,
-        textColor=colors.HexColor('#334155'),
-        alignment=1
-    )
-    sec_hdr_style = ParagraphStyle(
-        'API1104PQRSecHdr',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=8,
-        leading=10,
-        textColor=colors.HexColor('#0f172a'),
-        backColor=colors.HexColor('#e2e8f0')
-    )
-    cell_style = ParagraphStyle(
-        'API1104PQRCell',
-        parent=styles['Normal'],
-        fontName=FONT_REGULAR,
-        fontSize=7,
-        leading=9,
-        textColor=colors.HexColor('#0f172a')
-    )
-    cell_header = ParagraphStyle(
-        'API1104PQRCellH',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=7,
-        leading=9,
-        textColor=colors.HexColor('#0f172a'),
-        alignment=1
-    )
+    title_style = st["title"]
+    sec_hdr_style = st["sec_hdr"]
+    cell_style = st["cell"]
+    cell_header = st["cell_header"]
 
     story = []
 
@@ -697,69 +600,22 @@ def generate_iso15614_wpqr_pdf(pqr_data: Dict[str, Any]) -> bytes:
     NDT compliance, 2D technical drawings, and official examiner/IWE certification block.
     """
     pqr_data = _sanitize_tree(pqr_data)
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer,
-        pagesize=A4,
-        rightMargin=30,
-        leftMargin=30,
-        topMargin=26,
-        bottomMargin=26
-    )
+    buffer, doc = _create_pdf_doc(pagesize=A4, margins=(30, 30, 26, 26))
 
-    styles = getSampleStyleSheet()
-    title_style = ParagraphStyle(
-        'ISO15614Title',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=11.5,
-        leading=14.5,
-        textColor=colors.HexColor('#0f766e'),
-        alignment=1
+    st = _create_doc_styles(
+        "ISO15614",
+        title_color="#0f766e", title_size=11.5,
+        subtitle_color="#475569", subtitle_size=7.5,
+        sec_color="#0f766e", sec_size=7.5, sec_bg="#ccfbf1",
+        cell_color="#0f172a", cell_bold_color="#0f172a", cell_header_color="#0f766e",
+        cell_size=6.5,
     )
-    sub_title_style = ParagraphStyle(
-        'ISO15614Sub',
-        parent=styles['Normal'],
-        fontName=FONT_REGULAR,
-        fontSize=7.5,
-        leading=9.5,
-        textColor=colors.HexColor('#475569'),
-        alignment=1
-    )
-    sec_hdr_style = ParagraphStyle(
-        'ISO15614SecHdr',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=7.5,
-        leading=9.5,
-        textColor=colors.HexColor('#0f766e'),
-        backColor=colors.HexColor('#ccfbf1')
-    )
-    cell_style = ParagraphStyle(
-        'ISO15614Cell',
-        parent=styles['Normal'],
-        fontName=FONT_REGULAR,
-        fontSize=6.5,
-        leading=8.5,
-        textColor=colors.HexColor('#0f172a')
-    )
-    cell_bold = ParagraphStyle(
-        'ISO15614CellB',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=6.5,
-        leading=8.5,
-        textColor=colors.HexColor('#0f172a')
-    )
-    cell_header = ParagraphStyle(
-        'ISO15614CellH',
-        parent=styles['Normal'],
-        fontName=FONT_BOLD,
-        fontSize=6.5,
-        leading=8.5,
-        textColor=colors.HexColor('#0f766e'),
-        alignment=1
-    )
+    title_style = st["title"]
+    sub_title_style = st["subtitle"]
+    sec_hdr_style = st["sec_hdr"]
+    cell_style = st["cell"]
+    cell_bold = st["cell_bold"]
+    cell_header = st["cell_header"]
 
     story = []
 

@@ -2,8 +2,8 @@
 pWPS Data Schemas - Domain request and response models
 """
 
-from typing import List, Optional, Dict, Any, Tuple
-from pydantic import BaseModel, Field
+from typing import List, Optional, Dict, Any
+from pydantic import BaseModel
 from backend.validation import SizeLimitedModel
 
 

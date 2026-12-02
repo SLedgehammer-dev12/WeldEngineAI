@@ -11,7 +11,7 @@ import json
 import sqlite3
 from backend.engines.audit_engine import perform_wps_audit
 from backend.engines.pdf_engine import generate_audit_report_pdf, generate_pwps_pdf
-from backend.database.db import get_db_connection, raise_db_http_error
+from backend.database.db import get_db_connection
 from backend.documents import document_summary_for_pqr
 from backend.storage import content_disposition
 from backend.validation import SizeLimitedModel, payload_too_large as _payload_too_large

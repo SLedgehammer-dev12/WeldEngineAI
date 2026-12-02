@@ -10,7 +10,7 @@ Covers:
 - Specimen Cutting Quadrant & Geometry Layouts (Figure 1 & Figure 2)
 """
 
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Optional
 import math
 
 
@@ -405,7 +405,7 @@ def get_iso15614_diameter_range(
         d_min = max(25.0, 0.5 * d)
         d_max = None
         display = f"≥ {round(d_min, 1)} mm ve Plakalar"
-        rule_text = f"EN ISO 15614-1 Tablo 7 (Seviye 2, D > 25 mm): >= 0.5D (min. 25 mm) ve tüm plakalar kapsanır."
+        rule_text = "EN ISO 15614-1 Tablo 7 (Seviye 2, D > 25 mm): >= 0.5D (min. 25 mm) ve tüm plakalar kapsanır."
 
     return {
         "level": 2,
@@ -514,12 +514,12 @@ def get_iso15614_test_specimens_and_range(
 
     notes = [
         f"EN ISO 15614-1:2017+A1:2019 Seviye {level} Kalifikasyon Kapsamı.",
-        f"Çekme Testi: ISO 4136 uyarınca 2 adet enine çekme numunesi gereklidir (Rm >= Rm,min).",
+        "Çekme Testi: ISO 4136 uyarınca 2 adet enine çekme numunesi gereklidir (Rm >= Rm,min).",
         f"Eğme Testi: ISO 5173 uyarınca {'4 adet yan eğme (t >= 12 mm)' if use_side_bends else '2 kök + 2 yüz eğme (t < 12 mm)'} gereklidir. Mandrel çapı d = 4t.",
     ]
     if needs_impact:
         notes.append(
-            f"Darbe Testi: ISO 9016 / ISO 148-1 uyarınca 3 adet kaynak metali + 3 adet ITAB olmak üzere 6 adet Charpy V-çentik numunesi zorunludur (Ortalama min. 27 J)."
+            "Darbe Testi: ISO 9016 / ISO 148-1 uyarınca 3 adet kaynak metali + 3 adet ITAB olmak üzere 6 adet Charpy V-çentik numunesi zorunludur (Ortalama min. 27 J)."
         )
     if level == 2:
         notes.append(

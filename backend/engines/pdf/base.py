@@ -2,14 +2,18 @@
 ReportLab PDF Base Configuration - Styles, Fonts, Sanitizers and TableStyle Factories.
 """
 
+import io
 import os
 import re
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from xml.sax.saxutils import escape as _xml_escape
 from reportlab.lib import colors
-from reportlab.platypus import TableStyle
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.platypus import SimpleDocTemplate, TableStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
+from backend.version import get_resource_root
 
 _ALLOWED_HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
@@ -33,8 +37,7 @@ def _safe_color(value, default: str = "#10b981") -> str:
 
 
 # Unicode Font Registration for Turkish Character Support
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FONTS_DIR = os.path.join(BASE_DIR, "fonts")
+FONTS_DIR = str(get_resource_root() / "backend" / "fonts")
 
 FONT_REGULAR = "Helvetica"
 FONT_BOLD = "Helvetica-Bold"
@@ -283,3 +286,88 @@ def _iso6947_label(pos: str, prog: str = "") -> str:
             return "J-L045 (Eğimli Boru 45° Aşağı)"
         return "H-L045 (Eğimli Boru 45° Yukarı)"
     return f"{pos or 'PA'} (EN ISO 6947)"
+
+
+def _create_pdf_doc(
+    pagesize: Any = A4,
+    margins: Tuple[int, int, int, int] = (30, 30, 26, 26),
+) -> Tuple[io.BytesIO, SimpleDocTemplate]:
+    """Ortak BytesIO + SimpleDocTemplate kurucusu (right, left, top, bottom)."""
+    buffer = io.BytesIO()
+    rm, lm, tm, bm = margins
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=pagesize,
+        rightMargin=rm,
+        leftMargin=lm,
+        topMargin=tm,
+        bottomMargin=bm,
+    )
+    return buffer, doc
+
+
+def _create_doc_styles(
+    prefix: str,
+    title_color: str = "#0f172a",
+    title_size: float = 12.0,
+    subtitle_color: str = "#475569",
+    subtitle_size: float = 8.0,
+    sec_color: str = "#0f172a",
+    sec_size: float = 8.0,
+    sec_bg: Optional[str] = None,
+    cell_color: str = "#0f172a",
+    cell_bold_color: str = "#0f172a",
+    cell_header_color: str = "#0f172a",
+    cell_size: float = 7.0,
+) -> Dict[str, ParagraphStyle]:
+    """Standart WPS/PQR belge stilleri paketi üretir."""
+    sec_kwargs: Dict[str, Any] = {
+        "fontName": FONT_BOLD,
+        "fontSize": sec_size,
+        "leading": sec_size + 2.0,
+        "textColor": colors.HexColor(sec_color),
+    }
+    if sec_bg:
+        sec_kwargs["backColor"] = colors.HexColor(sec_bg)
+    cell_leading = cell_size + 2.0
+    return {
+        "title": ParagraphStyle(
+            f"{prefix}Title",
+            fontName=FONT_BOLD,
+            fontSize=title_size,
+            leading=title_size + 3.0,
+            alignment=1,
+            textColor=colors.HexColor(title_color),
+        ),
+        "subtitle": ParagraphStyle(
+            f"{prefix}Sub",
+            fontName=FONT_REGULAR,
+            fontSize=subtitle_size,
+            leading=subtitle_size + 2.0,
+            alignment=1,
+            textColor=colors.HexColor(subtitle_color),
+        ),
+        "sec_hdr": ParagraphStyle(f"{prefix}SecHdr", **sec_kwargs),
+        "cell": ParagraphStyle(
+            f"{prefix}Cell",
+            fontName=FONT_REGULAR,
+            fontSize=cell_size,
+            leading=cell_leading,
+            textColor=colors.HexColor(cell_color),
+        ),
+        "cell_bold": ParagraphStyle(
+            f"{prefix}CellB",
+            fontName=FONT_BOLD,
+            fontSize=cell_size,
+            leading=cell_leading,
+            textColor=colors.HexColor(cell_bold_color),
+        ),
+        "cell_header": ParagraphStyle(
+            f"{prefix}CellH",
+            fontName=FONT_BOLD,
+            fontSize=cell_size,
+            leading=cell_leading,
+            textColor=colors.HexColor(cell_header_color),
+            alignment=1,
+        ),
+    }

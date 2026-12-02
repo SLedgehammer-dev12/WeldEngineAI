@@ -2,18 +2,14 @@
 WPS PDF Generators - API 1104 WPS and ASME Section IX Form QW-482.
 """
 
-import io
-import math
-import json
 import datetime
 from typing import Dict, Any, List, Optional
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, KeepTogether, HRFlowable
+    Paragraph, Spacer, Table, KeepTogether, HRFlowable
 )
-from backend.database.seed_data import ASME_MATERIALS, API5L_MATERIALS
+from backend.database.seed_data import ASME_MATERIALS
 from backend.engines.api1104_engine import (
     get_api1104_qualified_thickness_range,
     get_api1104_qualified_diameter_range
@@ -28,9 +24,10 @@ from backend.engines.iso15614_engine import (
 from backend.engines.pdf.base import (
     _iso4063_label,
     _iso6947_label,
-    FONT_REGULAR, FONT_BOLD, _sanitize_tree, _doc_title,
+    _sanitize_tree, _doc_title,
     _table_style_header_panel, _table_style_card_panel, _table_style_bordered_box,
-    _layer_bead_annotation, _layer_settings_note
+    _layer_bead_annotation, _layer_settings_note,
+    _create_pdf_doc, _create_doc_styles,
 )
 from backend.engines.pdf.drawings import (
     create_2d_weld_joint_drawing,
@@ -43,25 +40,23 @@ def generate_api1104_pwps_pdf(pwps_data: Dict[str, Any]) -> bytes:
     Strictly follows Section 5.2 (Items 5.2.1 through 5.2.17) & Section 12 requirements.
     """
     pwps_data = _sanitize_tree(pwps_data)
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer, 
-        pagesize=A4, 
-        rightMargin=30, 
-
-        leftMargin=30, 
-        topMargin=26, 
-        bottomMargin=26
-    )
+    buffer, doc = _create_pdf_doc(pagesize=A4, margins=(30, 30, 26, 26))
     story = []
-    styles = getSampleStyleSheet()
 
-    title_style = ParagraphStyle('ApiTitle', fontName=FONT_BOLD, fontSize=13, leading=16, alignment=1, textColor=colors.HexColor('#0f172a'))
-    subtitle_style = ParagraphStyle('ApiSub', fontName=FONT_REGULAR, fontSize=8.5, leading=11, alignment=1, textColor=colors.HexColor('#475569'))
-    sec_hdr_style = ParagraphStyle('ApiSecHdr', fontName=FONT_BOLD, fontSize=8.5, leading=11, textColor=colors.HexColor('#0284c7'))
-    cell_style = ParagraphStyle('ApiCell', fontName=FONT_REGULAR, fontSize=7.5, leading=9.5, textColor=colors.HexColor('#1e293b'))
-    cell_bold = ParagraphStyle('ApiCellB', fontName=FONT_BOLD, fontSize=7.5, leading=9.5, textColor=colors.HexColor('#0f172a'))
-    cell_header = ParagraphStyle('ApiCellH', fontName=FONT_BOLD, fontSize=7.5, leading=9.5, textColor=colors.HexColor('#0f172a'), alignment=1)
+    st = _create_doc_styles(
+        "Api",
+        title_color="#0f172a", title_size=13.0,
+        subtitle_color="#475569", subtitle_size=8.5,
+        sec_color="#0284c7", sec_size=8.5,
+        cell_color="#1e293b", cell_bold_color="#0f172a", cell_header_color="#0f172a",
+        cell_size=7.5,
+    )
+    title_style = st["title"]
+    subtitle_style = st["subtitle"]
+    sec_hdr_style = st["sec_hdr"]
+    cell_style = st["cell"]
+    cell_bold = st["cell_bold"]
+    cell_header = st["cell_header"]
 
     # Document Header
     story.append(Paragraph(_doc_title("KAYNAK PROSEDÜR ŞARTNAMESİ (WPS / pWPS)", "WELDING PROCEDURE SPECIFICATION (WPS / pWPS)", pwps_data.get("lang", "bilingual")), title_style))
@@ -331,12 +326,18 @@ def generate_api1104_pwps_pdf(pwps_data: Dict[str, Any]) -> bytes:
 
         spec_summary = f"<b>Toplam {pqr_forecast.get('total_destructive_count', 0)} Adet Tahribatlı Numune:</b> "
         parts = []
-        if specs.get("tensile", 0) > 0: parts.append(f"{specs['tensile']}x Çekme (Tensile){_marks('tensile')}")
-        if specs.get("nick_break", 0) > 0: parts.append(f"{specs['nick_break']}x Kırılma (Nick-Break){_marks('nick_break')}")
-        if specs.get("root_bend", 0) > 0: parts.append(f"{specs['root_bend']}x Kök Eğme (Root Bend){_marks('root_bend')}")
-        if specs.get("face_bend", 0) > 0: parts.append(f"{specs['face_bend']}x Yüz Eğme (Face Bend){_marks('face_bend')}")
-        if specs.get("side_bend", 0) > 0: parts.append(f"{specs['side_bend']}x Yan Eğme (Side Bend){_marks('side_bend')}")
-        if specs.get("charpy_cvn", 0) > 0: parts.append(f"{specs['charpy_cvn']}x Çentik Darbe (Charpy CVN){_marks('charpy_cvn')}")
+        if specs.get("tensile", 0) > 0:
+            parts.append(f"{specs['tensile']}x Çekme (Tensile){_marks('tensile')}")
+        if specs.get("nick_break", 0) > 0:
+            parts.append(f"{specs['nick_break']}x Kırılma (Nick-Break){_marks('nick_break')}")
+        if specs.get("root_bend", 0) > 0:
+            parts.append(f"{specs['root_bend']}x Kök Eğme (Root Bend){_marks('root_bend')}")
+        if specs.get("face_bend", 0) > 0:
+            parts.append(f"{specs['face_bend']}x Yüz Eğme (Face Bend){_marks('face_bend')}")
+        if specs.get("side_bend", 0) > 0:
+            parts.append(f"{specs['side_bend']}x Yan Eğme (Side Bend){_marks('side_bend')}")
+        if specs.get("charpy_cvn", 0) > 0:
+            parts.append(f"{specs['charpy_cvn']}x Çentik Darbe (Charpy CVN){_marks('charpy_cvn')}")
         spec_summary += ", ".join(parts)
 
         notes_txt = " | ".join(pqr_forecast.get("notes", []))
@@ -398,24 +399,23 @@ def generate_asme_qw482_pdf(pwps_data: Dict[str, Any]) -> bytes:
     QW-406 Preheat, QW-407 PWHT, QW-408 Gas, QW-409 Electrical, QW-410 Technique.
     """
     pwps_data = _sanitize_tree(pwps_data)
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer, 
-        pagesize=A4, 
-        rightMargin=30, 
-        leftMargin=30, 
-        topMargin=26, 
-        bottomMargin=26
-    )
+    buffer, doc = _create_pdf_doc(pagesize=A4, margins=(30, 30, 26, 26))
     story = []
-    styles = getSampleStyleSheet()
 
-    title_style = ParagraphStyle('AsmeTitle', fontName=FONT_BOLD, fontSize=12, leading=15, alignment=1, textColor=colors.HexColor('#0f172a'))
-    subtitle_style = ParagraphStyle('AsmeSub', fontName=FONT_REGULAR, fontSize=8, leading=10, alignment=1, textColor=colors.HexColor('#475569'))
-    sec_hdr_style = ParagraphStyle('AsmeSecHdr', fontName=FONT_BOLD, fontSize=8, leading=10, textColor=colors.HexColor('#4338ca'))
-    cell_style = ParagraphStyle('AsmeCell', fontName=FONT_REGULAR, fontSize=7, leading=9, textColor=colors.HexColor('#1e293b'))
-    cell_bold = ParagraphStyle('AsmeCellB', fontName=FONT_BOLD, fontSize=7, leading=9, textColor=colors.HexColor('#0f172a'))
-    cell_header = ParagraphStyle('AsmeCellH', fontName=FONT_BOLD, fontSize=7, leading=9, textColor=colors.HexColor('#0f172a'), alignment=1)
+    st = _create_doc_styles(
+        "Asme",
+        title_color="#0f172a", title_size=12.0,
+        subtitle_color="#475569", subtitle_size=8.0,
+        sec_color="#4338ca", sec_size=8.0,
+        cell_color="#1e293b", cell_bold_color="#0f172a", cell_header_color="#0f172a",
+        cell_size=7.0,
+    )
+    title_style = st["title"]
+    subtitle_style = st["subtitle"]
+    sec_hdr_style = st["sec_hdr"]
+    cell_style = st["cell"]
+    cell_bold = st["cell_bold"]
+    cell_header = st["cell_header"]
 
     # Header Title
     story.append(Paragraph(_doc_title("KAYNAK PROSEDÜR ŞARTNAMESİ — FORM QW-482 (WPS)", "FORM QW-482 SUGGESTED FORMAT FOR WELDING PROCEDURE SPECIFICATIONS (WPS)", pwps_data.get("lang", "bilingual")), title_style))
@@ -462,7 +462,6 @@ def generate_asme_qw482_pdf(pwps_data: Dict[str, Any]) -> bytes:
 
     # QW-402 JOINTS & QW-403 BASE METALS
     t_val = float(pwps_data.get("wall_thickness_mm", 8.18))
-    od_val = float(pwps_data.get("pipe_od_mm", 219.1)) if pwps_data.get("pipe_od_mm") else 219.1
     mat = str(pwps_data.get("base_metal_1", "SA-516 Gr. 70"))
     
     # QW-451.1 range dynamically computed via asme_engine
@@ -766,24 +765,23 @@ def generate_iso15609_wps_pdf(pwps_data: Dict[str, Any]) -> bytes:
     - EN ISO 14731 / IWE welding coordination authorization block
     """
     pwps_data = _sanitize_tree(pwps_data)
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer,
-        pagesize=A4,
-        rightMargin=30,
-        leftMargin=30,
-        topMargin=26,
-        bottomMargin=26
-    )
+    buffer, doc = _create_pdf_doc(pagesize=A4, margins=(30, 30, 26, 26))
     story = []
-    styles = getSampleStyleSheet()
 
-    title_style = ParagraphStyle('ISO15609Title', fontName=FONT_BOLD, fontSize=12, leading=15, alignment=1, textColor=colors.HexColor('#0f766e'))
-    subtitle_style = ParagraphStyle('ISO15609Sub', fontName=FONT_REGULAR, fontSize=7.5, leading=9.5, alignment=1, textColor=colors.HexColor('#475569'))
-    sec_hdr_style = ParagraphStyle('ISO15609SecHdr', fontName=FONT_BOLD, fontSize=7.5, leading=9.5, textColor=colors.HexColor('#0f766e'), backColor=colors.HexColor('#ccfbf1'))
-    cell_style = ParagraphStyle('ISO15609Cell', fontName=FONT_REGULAR, fontSize=6.5, leading=8.5, textColor=colors.HexColor('#0f172a'))
-    cell_bold = ParagraphStyle('ISO15609CellB', fontName=FONT_BOLD, fontSize=6.5, leading=8.5, textColor=colors.HexColor('#0f172a'))
-    cell_header = ParagraphStyle('ISO15609CellH', fontName=FONT_BOLD, fontSize=6.5, leading=8.5, textColor=colors.HexColor('#0f766e'), alignment=1)
+    st = _create_doc_styles(
+        "ISO15609",
+        title_color="#0f766e", title_size=12.0,
+        subtitle_color="#475569", subtitle_size=7.5,
+        sec_color="#0f766e", sec_size=7.5, sec_bg="#ccfbf1",
+        cell_color="#0f172a", cell_bold_color="#0f172a", cell_header_color="#0f766e",
+        cell_size=6.5,
+    )
+    title_style = st["title"]
+    subtitle_style = st["subtitle"]
+    sec_hdr_style = st["sec_hdr"]
+    cell_style = st["cell"]
+    cell_bold = st["cell_bold"]
+    cell_header = st["cell_header"]
 
     # Document Header
     story.append(Paragraph(_doc_title("KAYNAK PROSEDÜRÜ ŞARTNAMESİ (WPS / pWPS)", "WELDING PROCEDURE SPECIFICATION (WPS / pWPS)", pwps_data.get("lang", "bilingual")), title_style))

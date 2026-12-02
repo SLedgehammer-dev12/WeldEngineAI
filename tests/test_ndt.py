@@ -1,5 +1,6 @@
 """NDT kabul kriteri motoru testleri (API 1104 Kısım 9 / ASME VIII App.12)."""
 
+import pytest
 from fastapi.testclient import TestClient
 from backend.main import app
 from backend.engines.ndt_engine import evaluate_ndt, evaluate_ndt_batch
@@ -36,6 +37,35 @@ def test_incomplete_penetration_limited_by_thickness():
 def test_undercut_limit():
     assert evaluate_ndt("undercut", depth_mm=0.5, thickness_mm=8.18)["status"] == "PASS"
     assert evaluate_ndt("undercut", depth_mm=2.0, thickness_mm=8.18)["status"] == "FAIL"
+
+
+@pytest.mark.parametrize(
+    "depth_mm,length_mm,thickness_mm,weld_length_mm,expected",
+    [
+        # Tier 3: depth <= min(0.4, 0.06*t=0.4908) -> PASS regardless of length
+        (0.35, 250.0, 8.18, 300.0, "PASS"),
+        # Tier 2: 0.4 < depth <= 0.8 -> PASS if length <= min(50, weld_length/6)
+        (0.7, 40.0, 8.18, 300.0, "PASS"),
+        # Tier 2: length > 50 mm in 300 mm -> FAIL
+        (0.7, 200.0, 8.18, 300.0, "FAIL"),
+        # Tier 2: short weld (180 mm -> 180/6 = 30 mm limit), length 40 mm -> FAIL
+        (0.7, 40.0, 8.18, 180.0, "FAIL"),
+        # Tier 1: depth > min(0.8, 0.125*t) -> FAIL regardless of length
+        (0.9, 5.0, 8.18, 300.0, "FAIL"),
+        # Thin pipe: t=4.0 mm -> depth_max = 0.5 mm, depth_mid = 0.24 mm; 0.30 mm is Tier 2
+        (0.30, 60.0, 4.0, 300.0, "FAIL"),
+    ],
+)
+def test_undercut_table8_tiered_oracle(depth_mm, length_mm, thickness_mm, weld_length_mm, expected):
+    r = evaluate_ndt(
+        "undercut",
+        length_mm=length_mm,
+        depth_mm=depth_mm,
+        thickness_mm=thickness_mm,
+        method="VT",
+        weld_length_mm=weld_length_mm,
+    )
+    assert r["status"] == expected
 
 
 def test_batch_and_endpoint():

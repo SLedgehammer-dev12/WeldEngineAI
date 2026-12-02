@@ -1,4 +1,5 @@
 ---
+name: ux-engineer
 description: Frontend/UX; vanilla JS, Tailwind, Three.js 3D görselleştirme, erişilebilirlik ve form deneyimi
 mode: all
 temperature: 0.2
@@ -6,9 +7,7 @@ permission:
   edit: allow
   bash: allow
   skill:
-    "code-quality": allow
-    "api-contract": allow
-    "*": deny
+    "*": allow
 ---
 
 # UX Engineer Agent

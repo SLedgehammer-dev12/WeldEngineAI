@@ -1,4 +1,5 @@
 ---
+name: refactoring-engineer
 description: Kod kalitesi ve mimari; god function dekompozisyonu, teknik borç ve karmaşıklık azaltma
 mode: all
 temperature: 0.1
@@ -6,9 +7,7 @@ permission:
   edit: allow
   bash: allow
   skill:
-    "code-quality": allow
-    "test-oracle": allow
-    "*": deny
+    "*": allow
 ---
 
 # Refactoring Engineer Agent

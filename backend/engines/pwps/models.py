@@ -3,7 +3,7 @@ pWPS Advanced Models - Split-pass, repair welding, bead expansion, and specimen 
 """
 
 import math
-from typing import List, Optional, Dict, Any, Tuple
+from typing import List, Dict, Any, Tuple
 from backend.engines.pwps.schemas import PassParam, GeneratePassesRequest
 from backend.engines.pwps.geometry import _groove_width_at_height, _max_bead_width_mm
 from backend.database.seed_data import API5L_MATERIALS

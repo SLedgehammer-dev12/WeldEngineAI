@@ -4,15 +4,19 @@ Stores pWPS, PQR records, and Audit reports.
 """
 
 import sqlite3
-import json
 import logging
-import os
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Dict, List, NoReturn, Optional, Any
+from typing import Dict, Iterator, List, NoReturn, Optional, Any
 from fastapi import HTTPException
+from backend.version import get_user_data_dir, is_frozen
 from .seed_data import PIPE_DIMENSIONS, API5L_MATERIALS, ASME_MATERIALS, FILLER_METALS, CONSUMABLE_STRATEGIES
 
-DB_PATH = Path(__file__).resolve().parent.parent / "wps_platform.db"
+DB_PATH = (
+    (get_user_data_dir() / "wps_platform.db")
+    if is_frozen()
+    else (Path(__file__).resolve().parent.parent / "wps_platform.db")
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +37,8 @@ def raise_db_http_error(exc: Exception, context: str = "Kayıt işlemi") -> NoRe
     raise HTTPException(status_code=400, detail=f"{context} başarısız oldu.")
 
 def get_db_connection():
+    if is_frozen():
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=5.0)
     conn.row_factory = sqlite3.Row
     # FK kısıtları SQLite'ta varsayılan kapalıdır; WAL + busy_timeout eşzamanlı yazımı güvenli kılar.
@@ -41,8 +47,26 @@ def get_db_connection():
     conn.execute("PRAGMA journal_mode = WAL")
     return conn
 
+
+@contextmanager
+def db_connection() -> Iterator[sqlite3.Connection]:
+    """SQLite bağlantısını hata durumunda dahi kesin kapatan context manager."""
+    conn = get_db_connection()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
 def init_db():
     conn = get_db_connection()
+    try:
+        _init_db_schema(conn)
+    finally:
+        conn.close()
+
+
+def _init_db_schema(conn: sqlite3.Connection) -> None:
     cursor = conn.cursor()
     
     # pWPS Table
@@ -265,7 +289,6 @@ def init_db():
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_project_docs_project ON project_documents(project_id)")
 
     conn.commit()
-    conn.close()
 
 def get_strategies_filtered(standard: Optional[str] = None, process: Optional[str] = None) -> List[Dict[str, Any]]:
     result = list(CONSUMABLE_STRATEGIES)
@@ -308,7 +331,7 @@ def get_materials_catalog() -> Dict[str, Any]:
         "api5l": _enrich(API5L_MATERIALS),
         "asme": _enrich(ASME_MATERIALS),
         "fillers": FILLER_METALS,
-        "standards": ["API 1104", "ASME Section IX"],
+        "standards": ["API 1104", "ASME Section IX", "EN ISO 15614-1"],
         "application_methods": [
             {"id": "manual", "name": "Manuel (Manual)", "rule_set": "API 1104 Sec. 5 / ASME Sec. IX"},
             {"id": "semiautomatic", "name": "Yarı-Otomatik (Semiautomatic)", "rule_set": "API 1104 Sec. 5 / ASME Sec. IX"},

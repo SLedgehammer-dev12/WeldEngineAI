@@ -6,8 +6,7 @@ ASME Section IX QW-405.1 / QW-405.2 / QW-405.3 / QW-461.9
 
 from typing import List, Dict, Any
 from ..base import (
-    AuditContext, CheckResult, AuditCheck, pass_check, fail_check, warning_check,
-    normalize_position, normalize_progression,
+    AuditContext, CheckResult, AuditCheck, pass_check, fail_check, normalize_position, normalize_progression,
     ASME_POSITION_MATRIX_GROOVE, ASME_POSITION_MATRIX_FILLET, is_fillet_position
 )
 

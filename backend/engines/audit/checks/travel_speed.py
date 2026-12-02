@@ -3,7 +3,7 @@ Audit Check: Travel Speed Deviation
 API 1104 Table 20 12.5.2.2.i
 """
 
-from typing import Dict, Any, List
+from typing import Dict, Any
 from ..base import AuditContext, CheckResult, pass_check, fail_check, warning_check
 
 

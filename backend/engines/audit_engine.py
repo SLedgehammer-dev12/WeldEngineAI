@@ -129,7 +129,7 @@ def generate_audit_remediations(pqr_data: Dict[str, Any], wps_data: Dict[str, An
                 remedy = f"API 1104 Kategori II uyarınca et kalınlığını nominal ±%25 [{round(0.75*pqr_t, 2)} - {round(1.25*pqr_t, 2)} mm] aralığına ayarlayınız."
                 auto_fix = {"wall_thickness_mm": pqr_t}
             else:
-                remedy = f"Et kalınlığını PQR'ın yasal kalifikasyon sınırları dahiline ayarlayınız."
+                remedy = "Et kalınlığını PQR'ın yasal kalifikasyon sınırları dahiline ayarlayınız."
                 auto_fix = {"wall_thickness_mm": pqr_t}
             can_auto_fix = True
             action_title = f"Et Kalınlığını {pqr_t} mm Olarak Ayarla"

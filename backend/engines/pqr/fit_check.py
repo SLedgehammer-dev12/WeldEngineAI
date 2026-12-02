@@ -3,7 +3,7 @@ PQR Specimen Fit Check Engine - Geometrical feasibility and spatial clearance an
 """
 
 import math
-from typing import Dict, Any, List
+from typing import Dict, Any
 
 KERF_MM = 4.0
 MIN_GAP_MM = 5.0

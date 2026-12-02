@@ -1,11 +1,12 @@
 ---
+name: orchestrator
 description: 6 adımlı yinelemeli döngüyü ve addyosmani/agent-skills orkestrasyonunu (DEFINE->PLAN->BUILD->VERIFY->REVIEW->SHIP) yürüten birincil koordinatör ajan
 mode: primary
 temperature: 0.1
 permission:
   edit: ask
   bash: ask
-  task:
+  skill:
     "*": allow
 ---
 

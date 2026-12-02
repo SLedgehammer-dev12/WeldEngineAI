@@ -168,15 +168,21 @@ def resolve_electrode_for_pass(
 
     # 1. Non-SMAW processes
     if welding_process == "GTAW":
-        if "304" in base_metal: return "ER308L"
-        if "316" in base_metal: return "ER316L"
+        if "304" in base_metal:
+            return "ER308L"
+        if "316" in base_metal:
+            return "ER316L"
         bu = str(base_metal or "").upper()
-        if "P22" in bu or "5A" in bu: return "ER90S-B3"
-        if "P11" in bu or "P5" in bu or "P9" in bu or "335" in bu or "CR-MO" in bu or "CRMO" in bu: return "ER80S-B2"
+        if "P22" in bu or "5A" in bu:
+            return "ER90S-B3"
+        if "P11" in bu or "P5" in bu or "P9" in bu or "335" in bu or "CR-MO" in bu or "CRMO" in bu:
+            return "ER80S-B2"
         return "ER80S-G" if base_metal in ["X70", "X80"] else "ER70S-6"
     elif welding_process == "GMAW":
-        if "304" in base_metal: return "ER308L"
-        if "316" in base_metal: return "ER316L"
+        if "304" in base_metal:
+            return "ER308L"
+        if "316" in base_metal:
+            return "ER316L"
         return "ER80S-G" if base_metal in ["X70", "X80"] else "ER70S-6"
     elif welding_process == "FCAW":
         return "E71T-8" if "vertical_down" in (progression or "").lower() else "E71T-1M"
@@ -184,8 +190,10 @@ def resolve_electrode_for_pass(
         return "F7A2-EM12K"
 
     # 2. Stainless SMAW
-    if "304" in base_metal: return "E308L-16"
-    if "316" in base_metal: return "E316L-16"
+    if "304" in base_metal:
+        return "E308L-16"
+    if "316" in base_metal:
+        return "E316L-16"
 
     # 3. Annex B (Hot-Tap / In-Service) Rule: Strictly Low Hydrogen Basic
     if category == "Annex B":

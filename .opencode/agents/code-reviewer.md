@@ -1,4 +1,5 @@
 ---
+name: code-reviewer
 description: Beş eksenli (doğruluk, okunabilirlik, mimari, güvenlik, performans) kıdemli kod ve mimari denetçisi
 mode: all
 temperature: 0.1
@@ -6,10 +7,6 @@ permission:
   edit: deny
   bash: allow
   skill:
-    "code-review-and-quality": allow
-    "code-simplification": allow
-    "git-workflow-and-versioning": allow
-    "test-oracle": allow
     "*": allow
 ---
 

@@ -4,7 +4,7 @@ API 1104 5.4.2.8.b
 ASME QW-409.12
 """
 
-from typing import Dict, Any, List
+from typing import Dict, Any
 from ..base import AuditContext, CheckResult, pass_check, fail_check
 
 

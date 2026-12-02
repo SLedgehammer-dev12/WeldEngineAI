@@ -6,7 +6,6 @@ Welding Engineering Intelligent pWPS, PQR Specimen Guide and Independent WPS Aud
 import hmac
 import os
 import time
-from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
@@ -15,8 +14,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend.database.db import init_db, get_db_connection
+from backend.database.db import init_db, db_connection
 from backend.database.migrate import run_migrations
+from backend.version import APP_VERSION, get_resource_root
 from backend.validation import MAX_BODY_BYTES
 from backend.routes.materials import router as materials_router
 from backend.routes.pwps import router as pwps_router
@@ -41,8 +41,8 @@ _DOCS_DISABLED = (
 
 app = FastAPI(
     title="Kaynak Mühendisliği Akıllı pWPS, PQR ve WPS Denetim Platformu",
-    description="API 1104 (22. Baskı) & ASME Section VIII / IX (2023) Kapsamında Akıllı Kaynak Koordinasyon Platformu",
-    version="2.0.0",
+    description="API 1104 (22. Baskı + Addendum 1) & ASME Section VIII / IX (2023) & EN ISO 15614-1 Kapsamında Akıllı Kaynak Koordinasyon Platformu",
+    version=APP_VERSION,
     lifespan=lifespan,
     docs_url=None if _DOCS_DISABLED else "/docs",
     redoc_url=None if _DOCS_DISABLED else "/redoc",
@@ -159,8 +159,10 @@ async def _api_key_guard(request: Request, call_next):
         if origin:
             if origin == "null":
                 return _json_error(403, "Geçersiz istek kaynağı (Origin).", path, query)
-            scheme = request.headers.get("x-forwarded-proto") or request.url.scheme
-            host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+            # Yalnızca WPS_TRUST_PROXY etkinse reverse-proxy başlıklarına güven.
+            trust_proxy = os.environ.get("WPS_TRUST_PROXY", "").lower() in ("1", "true", "yes")
+            scheme = (request.headers.get("x-forwarded-proto") if trust_proxy else None) or request.url.scheme
+            host = (request.headers.get("x-forwarded-host") if trust_proxy else None) or request.headers.get("host") or ""
             expected = f"{scheme}://{host}"
             if origin != expected and origin not in _cors_origins():
                 return _json_error(403, "Geçersiz istek kaynağı (Origin).", path, query)
@@ -187,7 +189,7 @@ app.include_router(wpq_router)
 app.include_router(projects_router)
 
 # Static files path
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = get_resource_root()
 STATIC_DIR = BASE_DIR / "static"
 
 if not STATIC_DIR.exists():
@@ -199,93 +201,92 @@ def seed_demo_records():
     # Yalnizca bos DB'de calisir; mevcut kayitlar varsa yazma yapilmaz (restart yukunu onler).
     if os.environ.get("WPS_SEED_DEMO", "1") == "0":
         return
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute("SELECT COUNT(*) FROM pqr_records")
-    count = cursor.fetchone()[0]
-    if count == 0:
-        # Create a certified reference PQR for testing & audit demonstrations
-        cursor.execute("""
-        INSERT INTO pqr_records (
-            pqr_number, standard, manufacturing_type, application_method, category,
-            pipe_od_mm, wall_thickness_mm, base_metal_1, welding_process, position,
-            progression, filler_metal_data, heat_input_min, heat_input_max,
-            max_interpass_c, min_preheat_c, pwht_applied, pwht_notes,
-            test_results_data, qualified_range_data, certified_by, certified_date
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            "PQR-API-2026-01",
-            "API 1104",
-            "Girth Weld (Mainline)",
-            "manual",
-            "Category I",
-            219.1,  # 8" pipe
-            8.18,   # Sch 40
-            "X52",
-            "SMAW",
-            "5G",
-            "vertical_down",
-            '{"class": "E6010 / E7010-P1", "group": 2, "root": "E6010", "fill": "E7010-P1"}',
-            0.95,
-            1.25,
-            180.0,
-            20.0,
-            0,
-            "PWHT Uygulanmadı",
-            '{"tensile": [{"id": "T1", "result": 540, "location": "Base Metal", "status": "PASS"}, {"id": "T2", "result": 535, "location": "Base Metal", "status": "PASS"}], "nick_break": "All Sound", "bend": "4 Specimens Acceptable"}',
-            '{"thickness": "3.9 mm - 16.36 mm", "diameter": "Tüm Çaplar (All Diameters)", "base_metal": "Nominal SMYS <= X52", "filler_metal": "Grup 1 ve Grup 2 (E6010 / E7010-P1)", "position": "Fixed (5G) qualifies Roll (1G); diameter is non-essential in Section 5"}',
-            "M. Yılmaz (IWE/EWE #TR-4912)",
-            "2026-08-15"
-        ))
-        
-        # Also an ASME certified PQR
-        cursor.execute("""
-        INSERT INTO pqr_records (
-            pqr_number, standard, manufacturing_type, application_method, category,
-            pipe_od_mm, wall_thickness_mm, base_metal_1, welding_process, position,
-            progression, filler_metal_data, heat_input_min, heat_input_max,
-            max_interpass_c, min_preheat_c, pwht_applied, pwht_notes,
-            test_results_data, qualified_range_data, certified_by, certified_date
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            "PQR-ASME-2026-02",
-            "ASME Section IX",
-            "Pressure Vessel (Sec VIII Div 1)",
-            "manual",
-            "Standard (No Toughness)",
-            168.3,
-            10.97,  # Sch 80
-            "SA-516 Gr. 70",
-            "SMAW",
-            "6G",
-            "vertical_up",
-            '{"class": "E7018", "f_no": 4, "a_no": 1}',
-            1.10,
-            1.45,
-            200.0,
-            50.0,
-            0,
-            "N/A",
-            '{"tensile": "2 specimens > 485 MPa", "bend": "4 Side Bends No Cracks"}',
-            '{"thickness": "5.0 mm - 21.94 mm", "diameter": "All Diameters", "base_metal": "P-No 1 Gr 1 & Gr 2", "position": "All Positions"}',
-            "K. Demir (IWE #TR-3381)",
-            "2026-07-20"
-        ))
-        conn.commit()
-    else:
-        # Mevcut DB'ye dokunma: demo kayitlar kullanici verisi olabilir; zorunlu UPDATE yapilmaz.
-        # Gerekirse WPS_SEED_DEMO=force ile asagidaki kanonik guncelleme manuel uygulanabilir.
-        if os.environ.get("WPS_SEED_DEMO") == "force":
+    with db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM pqr_records")
+        count = cursor.fetchone()[0]
+        if count == 0:
+            # Create a certified reference PQR for testing & audit demonstrations
             cursor.execute("""
-            UPDATE pqr_records
-            SET filler_metal_data = '{"class": "E6010 / E7010-P1", "group": 2, "root": "E6010", "fill": "E7010-P1"}',
-                progression = 'vertical_down',
-                position = '5G'
-            WHERE pqr_number = 'PQR-API-2026-01'
-            """)
-            cursor.execute("UPDATE pqr_records SET position = '6G' WHERE pqr_number = 'PQR-ASME-2026-02'")
+            INSERT INTO pqr_records (
+                pqr_number, standard, manufacturing_type, application_method, category,
+                pipe_od_mm, wall_thickness_mm, base_metal_1, welding_process, position,
+                progression, filler_metal_data, heat_input_min, heat_input_max,
+                max_interpass_c, min_preheat_c, pwht_applied, pwht_notes,
+                test_results_data, qualified_range_data, certified_by, certified_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                "PQR-API-2026-01",
+                "API 1104",
+                "Girth Weld (Mainline)",
+                "manual",
+                "Category I",
+                219.1,  # 8" pipe
+                8.18,   # Sch 40
+                "X52",
+                "SMAW",
+                "5G",
+                "vertical_down",
+                '{"class": "E6010 / E7010-P1", "group": 2, "root": "E6010", "fill": "E7010-P1"}',
+                0.95,
+                1.25,
+                180.0,
+                20.0,
+                0,
+                "PWHT Uygulanmadı",
+                '{"tensile": [{"id": "T1", "result": 540, "location": "Base Metal", "status": "PASS"}, {"id": "T2", "result": 535, "location": "Base Metal", "status": "PASS"}], "nick_break": "All Sound", "bend": "4 Specimens Acceptable"}',
+                '{"thickness": "3.9 mm - 16.36 mm", "diameter": "Tüm Çaplar (All Diameters)", "base_metal": "Nominal SMYS <= X52", "filler_metal": "Grup 1 ve Grup 2 (E6010 / E7010-P1)", "position": "Fixed (5G) qualifies Roll (1G); diameter is non-essential in Section 5"}',
+                "M. Yılmaz (IWE/EWE #TR-4912)",
+                "2026-08-15"
+            ))
+
+            # Also an ASME certified PQR
+            cursor.execute("""
+            INSERT INTO pqr_records (
+                pqr_number, standard, manufacturing_type, application_method, category,
+                pipe_od_mm, wall_thickness_mm, base_metal_1, welding_process, position,
+                progression, filler_metal_data, heat_input_min, heat_input_max,
+                max_interpass_c, min_preheat_c, pwht_applied, pwht_notes,
+                test_results_data, qualified_range_data, certified_by, certified_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                "PQR-ASME-2026-02",
+                "ASME Section IX",
+                "Pressure Vessel (Sec VIII Div 1)",
+                "manual",
+                "Standard (No Toughness)",
+                168.3,
+                10.97,  # Sch 80
+                "SA-516 Gr. 70",
+                "SMAW",
+                "6G",
+                "vertical_up",
+                '{"class": "E7018", "f_no": 4, "a_no": 1}',
+                1.10,
+                1.45,
+                200.0,
+                50.0,
+                0,
+                "N/A",
+                '{"tensile": "2 specimens > 485 MPa", "bend": "4 Side Bends No Cracks"}',
+                '{"thickness": "5.0 mm - 21.94 mm", "diameter": "All Diameters", "base_metal": "P-No 1 Gr 1 & Gr 2", "position": "All Positions"}',
+                "K. Demir (IWE #TR-3381)",
+                "2026-07-20"
+            ))
             conn.commit()
-    conn.close()
+        else:
+            # Mevcut DB'ye dokunma: demo kayitlar kullanici verisi olabilir; zorunlu UPDATE yapilmaz.
+            # Gerekirse WPS_SEED_DEMO=force ile asagidaki kanonik guncelleme manuel uygulanabilir.
+            if os.environ.get("WPS_SEED_DEMO") == "force":
+                cursor.execute("""
+                UPDATE pqr_records
+                SET filler_metal_data = '{"class": "E6010 / E7010-P1", "group": 2, "root": "E6010", "fill": "E7010-P1"}',
+                    progression = 'vertical_down',
+                    position = '5G'
+                WHERE pqr_number = 'PQR-API-2026-01'
+                """)
+                cursor.execute("UPDATE pqr_records SET position = '6G' WHERE pqr_number = 'PQR-ASME-2026-02'")
+                conn.commit()
 
 @app.get("/", response_class=FileResponse)
 def get_root():
@@ -296,4 +297,8 @@ def get_root():
 
 @app.get("/health")
 def health_check():
-    return {"status": "healthy", "version": "2.0.0", "standards": ["API 1104 22nd Ed", "ASME Sec IX 2023"]}
+    return {
+        "status": "healthy",
+        "version": APP_VERSION,
+        "standards": ["API 1104 22nd Ed (incl. Addendum 1)", "ASME Sec IX 2023", "EN ISO 15614-1:2017"],
+    }

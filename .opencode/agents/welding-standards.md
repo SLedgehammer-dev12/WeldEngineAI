@@ -1,15 +1,13 @@
 ---
-description: ASME IX, API 1104, EN 1011-2 ve B31.8 kaynak standartları alan uzmanı; termal/standart hesaplarını doğrular
+name: welding-standards
+description: ASME IX, API 1104, EN 1011-2 ve B31.8 kaynak standartları alan uzmanı; termal ve kod hesaplarını doğrular
 mode: all
 temperature: 0.1
 permission:
   edit: ask
   bash: allow
   skill:
-    "thermal-validation": allow
-    "test-oracle": allow
-    "api-contract": allow
-    "*": deny
+    "*": allow
 ---
 
 # Welding Standards Specialist Agent

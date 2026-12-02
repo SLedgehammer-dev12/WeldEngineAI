@@ -1,7 +1,8 @@
 """
 NDT (Tahribatsız Muayene) Kabul Kriterleri Motoru
-- API 1104 (22. Baskı) Kısım 9: RT (§9.3), MT (§9.4), PT (§9.5), UT (§9.6),
-  görsel kabul (undercut §9.7, internal concavity §9.8)
+- API 1104 (22. Baskı w/ Addendum 1) Kısım 9: RT (§9.3), MT (§9.4), PT (§9.5), UT (§9.6),
+  görsel/mekanik kabul (undercut §9.7 & Tablo 8, internal concavity §9.8)
+  Not (§9.6.2.7): Et kalınlığı yüzdeleri nominal_wall_thickness (anma et kalınlığı) esasındadır.
 - ASME BPVC Section VIII Div. 1 Appendix 12 (RT kabul kriterleri)
 
 Not: Bu modül danışma/ön-kontrol amaçlıdır; nihai kabul ilgili standardın
@@ -44,15 +45,19 @@ _METHOD_TYPES = {
 
 def evaluate_ndt(defect_type: str, length_mm: float = 0.0, depth_mm: float = 0.0,
                  thickness_mm: float = 8.18, method: str = "RT",
-                 standard: str = "API 1104") -> Dict[str, Any]:
+                 standard: str = "API 1104",
+                 weld_length_mm: Optional[float] = None,
+                 nominal_wall_thickness_mm: Optional[float] = None) -> Dict[str, Any]:
     """
     Tek bir kusuru standart kabul kriterine göre değerlendirir.
+    API 1104 §9.6.2.7 uyarınca et kalınlığı referansı nominal_wall_thickness değeridir.
     Döner: status (PASS/FAIL), limit, rule, note.
     """
     dt = (defect_type or "").lower().strip()
     std = "ASME" if str(standard).upper().startswith("ASME") else "API"
     m = (method or "RT").upper()
-    t = _num(thickness_mm, 8.18)
+    raw_t = nominal_wall_thickness_mm if nominal_wall_thickness_mm is not None else thickness_mm
+    t = _num(raw_t, 8.18)
     if t <= 0:
         t = 8.18
 
@@ -134,15 +139,56 @@ def evaluate_ndt(defect_type: str, length_mm: float = 0.0, depth_mm: float = 0.0
         }
 
     if dt == "undercut":
-        # API 1104 §9.7: 0.8 mm VEYA %12.5t — HANGİSİ KÜÇÜKSE (max() yerine min()).
-        limit = min(API1104_LIMITS["undercut_max_depth_mm"], 0.125 * t)
-        measured = depth_mm if depth_mm is not None else length_mm
-        status = "PASS" if measured <= limit else "FAIL"
+        # API 1104 §9.7 & Tablo 8 (Addendum 1): 3 kademeli derinlik + sürekli uzunluk kuralı.
+        # Mekanik ölçüm varsa radyografik ölçüme üstün gelir (§9.7.2).
+        depth_max = min(API1104_LIMITS["undercut_max_depth_mm"], 0.125 * t)
+        depth_mid = min(0.4, 0.06 * t)
+        measured_depth = depth_mm
+        if is_asme:
+            status = "PASS" if measured_depth <= depth_max else "FAIL"
+            return {
+                "defect_type": defect_type, "method": m, "status": status,
+                "limit_mm": round(depth_max, 2), "measured_mm": measured_depth,
+                "rule": "ASME VIII App.12 / UW-35",
+                "note": f"Yanma oluğu derinliği ({measured_depth} mm) izin verilen {round(depth_max, 2)} mm {'içindedir' if status == 'PASS' else 'sınırını AŞMIŞTIR'}.",
+            }
+        # Tier 1: derinlik > min(0.8 mm, %12.5 t) -> boydan bağımsız RED
+        if measured_depth > depth_max:
+            return {
+                "defect_type": defect_type, "method": m, "status": "FAIL",
+                "limit_mm": round(depth_max, 2), "measured_mm": measured_depth,
+                "rule": "API 1104 §9.7 / Tablo 8 (undercut)",
+                "note": (
+                    f"Yanma oluğu derinliği ({measured_depth} mm) üst sınır {round(depth_max, 2)} mm "
+                    "değerini AŞMIŞTIR (RED). Mekanik ölçüm radyografiye üstün gelir (§9.7.2)."
+                ),
+            }
+        # Tier 2: min(0.4 mm, %6 t) < derinlik <= min(0.8 mm, %12.5 t) -> boy <= min(50 mm, kaynak boyu/6)
+        if measured_depth > depth_mid:
+            wl = _num(weld_length_mm, 0.0) if weld_length_mm is not None else 0.0
+            len_limit = min(50.0, wl / 6.0) if wl > 0 else 50.0
+            status = "PASS" if length_mm <= len_limit else "FAIL"
+            return {
+                "defect_type": defect_type, "method": m, "status": status,
+                "limit_mm": round(depth_max, 2), "length_limit_mm": round(len_limit, 2),
+                "measured_mm": measured_depth, "measured_length_mm": length_mm,
+                "rule": "API 1104 §9.7 / Tablo 8 (undercut)",
+                "note": (
+                    f"Orta kademe yanma oluğu (derinlik {measured_depth} mm, boy {length_mm} mm): "
+                    f"izin verilen max boy {round(len_limit, 2)} mm "
+                    f"({'içindedir' if status == 'PASS' else 'sınırını AŞMIŞTIR — RED'}). "
+                    "Mekanik ölçüm radyografiye üstün gelir (§9.7.2)."
+                ),
+            }
+        # Tier 3: derinlik <= min(0.4 mm, %6 t) -> boydan bağımsız KABUL
         return {
-            "defect_type": defect_type, "method": m, "status": status,
-            "limit_mm": round(limit, 2), "measured_mm": measured,
-            "rule": "API 1104 §9.7 (undercut)" if not is_asme else "ASME VIII App.12 / UW-35",
-            "note": f"Yanma oluğu derinliği ({measured} mm) izin verilen {round(limit,2)} mm {'içindedir' if status=='PASS' else 'sınırını AŞMIŞTIR'}."
+            "defect_type": defect_type, "method": m, "status": "PASS",
+            "limit_mm": round(depth_mid, 2), "measured_mm": measured_depth,
+            "rule": "API 1104 §9.7 / Tablo 8 (undercut)",
+            "note": (
+                f"Yanma oluğu derinliği ({measured_depth} mm) ≤ {round(depth_mid, 2)} mm "
+                "(boydan bağımsız KABUL). Mekanik ölçüm radyografiye üstün gelir (§9.7.2)."
+            ),
         }
 
     if dt == "internal_concavity":
@@ -174,7 +220,8 @@ def evaluate_ndt(defect_type: str, length_mm: float = 0.0, depth_mm: float = 0.0
 
 
 def evaluate_ndt_batch(defects: List[Dict[str, Any]], thickness_mm: float = 8.18,
-                       method: str = "RT", standard: str = "API 1104") -> Dict[str, Any]:
+                       method: str = "RT", standard: str = "API 1104",
+                       weld_length_mm: Optional[float] = None) -> Dict[str, Any]:
     results = []
     fails = 0
     unknowns = 0
@@ -186,6 +233,7 @@ def evaluate_ndt_batch(defects: List[Dict[str, Any]], thickness_mm: float = 8.18
             length_mm=_num(d.get("length_mm"), 0.0),
             depth_mm=_num(d.get("depth_mm"), 0.0),
             thickness_mm=thickness_mm, method=method, standard=standard,
+            weld_length_mm=d.get("weld_length_mm", weld_length_mm),
         )
         if r["status"] == "FAIL":
             fails += 1

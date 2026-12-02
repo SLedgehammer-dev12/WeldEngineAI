@@ -1,4 +1,5 @@
 ---
+name: web-performance-auditor
 description: Core Web Vitals, yükleme, render ve ağ optimizasyonu uzmanı web performans denetçisi
 mode: all
 temperature: 0.1
@@ -6,9 +7,6 @@ permission:
   edit: ask
   bash: allow
   skill:
-    "performance-optimization": allow
-    "frontend-ui-engineering": allow
-    "browser-testing-with-devtools": allow
     "*": allow
 ---
 

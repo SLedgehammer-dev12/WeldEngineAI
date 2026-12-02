@@ -3,7 +3,7 @@ Audit Check Composer - Orchestrates all modular audit checks.
 Replaces the monolithic perform_wps_audit function.
 """
 
-from typing import Dict, List, Any
+from typing import Dict, Any
 from .base import AuditContext, CheckResult
 from .checks.application_method import check_application_method
 from .checks.repair_welding import check_repair_welding

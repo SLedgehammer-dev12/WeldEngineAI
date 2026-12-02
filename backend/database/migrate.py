@@ -6,14 +6,13 @@ Alembic programatik migrasyon çalıştırıcı.
 Alembic kurulu değilse sessizce atlanır (uygulama init_db ile yine çalışır).
 """
 
-import os
 import sqlite3
 import logging
-from pathlib import Path
 
+from backend.version import get_resource_root
 from .db import DB_PATH
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+BASE_DIR = get_resource_root()
 logger = logging.getLogger(__name__)
 
 
@@ -23,6 +22,11 @@ def _table_exists(conn, name: str) -> bool:
 
 
 def run_migrations() -> bool:
+    alembic_ini = BASE_DIR / "alembic.ini"
+    migrations_dir = BASE_DIR / "migrations"
+    if not alembic_ini.is_file() or not migrations_dir.is_dir():
+        logger.warning("alembic.ini veya migrations/ bulunamadı, migrasyon atlandı.")
+        return False
     try:
         from alembic.config import Config
         from alembic import command
@@ -30,8 +34,8 @@ def run_migrations() -> bool:
         logger.warning(f"Alembic bulunamadı, migrasyon atlandı: {e}")
         return False
 
-    cfg = Config(str(BASE_DIR / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BASE_DIR / "migrations"))
+    cfg = Config(str(alembic_ini))
+    cfg.set_main_option("script_location", str(migrations_dir))
     cfg.set_main_option("sqlalchemy.url", f"sqlite:///{DB_PATH}")
 
     # Legacy DB tespiti: tablolar var ama alembic_version yok -> baseline stamp

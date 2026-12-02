@@ -282,12 +282,9 @@ def calculate_annex_b_max_hardness(
     
     # Boundary tracking for Table B.4 validity
     warnings = []
-    is_clamped = False
     if te < 9.5 or te > 19.1:
-        is_clamped = True
         warnings.append(f"Etkili kalınlık te ({round(te, 2)} mm) API 1104 Tablo B.4 sınırları [9.5 - 19.1 mm] dışındadır; değer sınır değerlere ({min(max(te, 9.5), 19.1)} mm) kısıtlanarak interpolasyon yapılmıştır.")
     if ce_iiw < 0.35 or ce_iiw > 0.50:
-        is_clamped = True
         warnings.append(f"Karbon eşdeğeri CE ({ce_iiw}) Tablo B.4 sınırları [0.35 - 0.50] dışındadır; sınır değerlere kısıtlanmıştır.")
 
     # Clamp te to [9.5, 19.1]

@@ -64,13 +64,16 @@ def test_projects_list_returns_aggregated_counts():
         assert isinstance(target[key], int)
 
 
-def test_app_js_key_sinks_are_escaped():
+def _read_app_and_modules() -> str:
     src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
-    wpq_file = BASE / "static" / "js" / "modules" / "wpq.js"
-    wpq_src = wpq_file.read_text(encoding="utf-8") if wpq_file.exists() else ""
-    all_src = src + "\n" + wpq_src
-    # Check that SecurityUtils.escapeHtml is used (global from security.js module)
-    assert "SecurityUtils.escapeHtml" in src
+    mod_dir = BASE / "static" / "js" / "modules"
+    mods = "\n".join(p.read_text(encoding="utf-8") for p in sorted(mod_dir.glob("*.js")))
+    return src + "\n" + mods
+
+
+def test_app_js_key_sinks_are_escaped():
+    all_src = _read_app_and_modules()
+    assert "SecurityUtils.escapeHtml" in all_src
     for sink in (
         "SecurityUtils.escapeHtml(item.details)",
         "SecurityUtils.escapeHtml(item.parameter)",
@@ -92,7 +95,7 @@ def test_index_has_csp_and_noopener():
 
 
 def test_app_js_blank_links_have_noopener():
-    src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    src = _read_app_and_modules()
     assert src.count('target="_blank"') == src.count('target="_blank" rel="noopener noreferrer"')
 
 
@@ -257,12 +260,12 @@ def test_project_tabs_have_aria_roles():
     html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
     assert 'role="tablist"' in html
     assert html.count('role="tab"') >= 6
-    src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    src = _read_app_and_modules()
     assert 'btn.setAttribute("aria-selected"' in src
 
 
 def test_xss_sinks_escaped_for_status_and_svg_titles():
-    app_src = (BASE / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    app_src = _read_app_and_modules()
     assert "SecurityUtils.escapeHtml(status" in app_src
     sim = (BASE / "static" / "js" / "joint_simulator.js").read_text(encoding="utf-8")
     assert "_esc(p.pass_name)" in sim and "_esc(p.filler_metal)" in sim
@@ -304,3 +307,31 @@ def test_rate_limit_returns_retry_after():
     finally:
         m._RATE_LIMIT_PER_MIN = old
         m._rate_buckets.clear()
+
+
+def test_origin_guard_ignores_spoofed_forwarded_host_unless_trusted(monkeypatch):
+    from fastapi.testclient import TestClient
+    c = TestClient(app)
+    monkeypatch.delenv("WPS_TRUST_PROXY", raising=False)
+    spoofed = c.post(
+        "/api/audit/run",
+        json={},
+        headers={
+            "Origin": "https://evil.example",
+            "X-Forwarded-Proto": "https",
+            "X-Forwarded-Host": "evil.example",
+        },
+    )
+    assert spoofed.status_code == 403
+
+    monkeypatch.setenv("WPS_TRUST_PROXY", "1")
+    proxied = c.post(
+        "/api/audit/run",
+        json={},
+        headers={
+            "Origin": "https://proxy.example",
+            "X-Forwarded-Proto": "https",
+            "X-Forwarded-Host": "proxy.example",
+        },
+    )
+    assert proxied.status_code != 403

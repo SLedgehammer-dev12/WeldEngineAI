@@ -1,13 +1,13 @@
 # Project Index: WeldEngineAI (WPS Platform)
 
 > Machine-generated repository index for LLM agents and developers.
-> Generated: 2026-10-13 | Stack: Python 3.12+ (FastAPI), SQLite/Alembic, ReportLab, Vanilla JS SPA, Three.js 3D
+> Updated: 2026-12-02 | Stack: Python 3.12+ (FastAPI), SQLite/Alembic (rev 0004), ReportLab, Vanilla JS SPA, Three.js 3D
 
 ---
 
 ## 1. Architectural Overview
 
-WeldEngineAI is an engineering-grade welding procedure specification (pWPS/WPS), qualification record (PQR), welder qualification (WPQ), and compliance audit system complying with **API 1104 (22nd Ed.)**, **ASME Section IX (2023)**, **ASME Section VIII Div 1 (UCS-66)**, and **EN 1011-2**.
+WeldEngineAI is an engineering-grade welding procedure specification (pWPS/WPS), qualification record (PQR), welder qualification (WPQ), NDT acceptance, and compliance audit system complying with **API 1104 (22nd Ed. w/ Addendum 1)**, **ASME Section IX (2023)**, **ASME Section VIII Div 1 (UCS-66 / App. 12)**, **EN ISO 15614-1:2017**, and **EN 1011-2**.
 
 ```mermaid
 graph TD
@@ -58,15 +58,16 @@ graph TD
   - `ndt_engine.py`: NDT flaw evaluation and API 1104 Section 9 acceptance criteria.
   - `wpq_engine.py`: Welder Performance Qualification thickness/diameter/position range evaluator.
 - `static/`:
-  - `static/index.html`: Responsive single-page application dashboard with interactive Charpy CVN specimen technical guidance.
-  - `static/js/app.js`: Master UI controller, form validation, and asynchronous API integration.
-  - `static/js/modules/`: Cohesive frontend submodules (`wpq.js`, `autosave.js`).
+  - `static/index.html`: Responsive single-page application dashboard with interactive Charpy CVN specimen technical guidance and self-hosted Tailwind CSS / Three.js / Lucide assets.
+  - `static/js/app.js`: Master UI controller, pWPS/PQR workflows, and asynchronous API integration.
+  - `static/js/modules/`: Cohesive frontend submodules (`wpq.js`, `autosave.js`, `audit.js`, `projects.js`).
+  - `static/sims/`: Standalone 3D Teardown simulators (`hottap-live.html`, `multipass-weld-live.html`, `pqr-specimen-live.html`).
   - `static/js/pipe_3d.js` & `static/js/joint_simulator.js`: Three.js interactive joint bevel and multi-pass bead simulations.
   - `static/js/position_3d.js`: 3D pipe orientation (1G, 2G, 5G, 6G) and welding progression visualizer.
   - `static/js/pqr_forecast_3d.js`: Mechanical test specimen layout on pipe circumference.
   - `static/js/heat_gauge.js`: Real-time SVG heat input monitor.
-- `tests/`: 59 automated Pytest test files (597 tests passing).
-- `migrations/`: Alembic database version control scripts.
+- `tests/`: Automated Pytest test suite (650+ tests passing).
+- `migrations/`: Alembic database version control scripts (`0001_baseline` through `0004_hot_tap_and_layer_settings`).
 
 ---
 
@@ -86,7 +87,7 @@ graph TD
 ## 4. Operational Commands
 
 - **Start Dev Server**: `python3 run.py` (Runs on `http://127.0.0.1:8055`)
-- **Execute Tests**: `python3 -m pytest tests/ -q` (597 tests pass in ~4.5s)
+- **Execute Tests**: `python3 -m pytest tests/ -q` (650+ tests pass in ~3.5s)
 - **Run Security Scan**: `bash .opencode/hooks/security-scan.sh`
 - **Run Code Quality Checks**: `bash .opencode/hooks/code-quality.sh`
 - **Run Thermal Validations**: `bash .opencode/hooks/thermal-validation.sh`

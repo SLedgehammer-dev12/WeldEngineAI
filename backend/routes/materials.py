@@ -3,8 +3,7 @@ Materials and Standards Router
 """
 
 from fastapi import APIRouter, Query
-from typing import Optional, Dict, Any
-from pydantic import BaseModel
+from typing import Optional, Dict
 from backend.validation import SizeLimitedModel
 from backend.database.db import get_materials_catalog, get_strategies_filtered
 from backend.engines.asme_engine import check_asme_ucs66_impact_requirement

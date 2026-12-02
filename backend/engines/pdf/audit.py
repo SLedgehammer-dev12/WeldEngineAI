@@ -4,7 +4,7 @@ Audit Report PDF Generator - Form QW/API audit compliance certificate and report
 
 import io
 import datetime
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle

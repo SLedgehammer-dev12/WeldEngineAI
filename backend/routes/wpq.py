@@ -3,13 +3,12 @@ WPQ Router - Kaynakçı Performans Kalifikasyonu (ASME QW-300 / API 1104 Kısım
 """
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
 from backend.validation import SizeLimitedModel
-from typing import Optional, List, Dict, Any
+from typing import Optional
 import json
 import sqlite3
 from backend.engines.wpq_engine import evaluate_wpq, wpq_is_valid_for
-from backend.database.db import get_db_connection
+from backend.database.db import get_db_connection, db_connection
 
 router = APIRouter(prefix="/api/wpq", tags=["WPQ"])
 
@@ -97,29 +96,27 @@ def wpq_save(req: WpqSaveRequest):
 
 @router.get("/list")
 def wpq_list():
-    conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT * FROM wpq_records ORDER BY id DESC")
-    rows = []
-    for r in cur.fetchall():
-        d = dict(r)
-        if d.get("qualified_positions"):
-            try:
-                d["qualified_positions"] = json.loads(d["qualified_positions"])
-            except (json.JSONDecodeError, TypeError):
-                pass
-        rows.append(d)
-    conn.close()
-    return rows
+    with db_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM wpq_records ORDER BY id DESC")
+        rows = []
+        for r in cur.fetchall():
+            d = dict(r)
+            if d.get("qualified_positions"):
+                try:
+                    d["qualified_positions"] = json.loads(d["qualified_positions"])
+                except (json.JSONDecodeError, TypeError):
+                    pass
+            rows.append(d)
+        return rows
 
 
 @router.get("/{wpq_id}")
 def wpq_get(wpq_id: int):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT * FROM wpq_records WHERE id = ?", (wpq_id,))
-    row = cur.fetchone()
-    conn.close()
+    with db_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM wpq_records WHERE id = ?", (wpq_id,))
+        row = cur.fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="WPQ kaydı bulunamadı.")
     d = dict(row)
@@ -133,11 +130,10 @@ def wpq_get(wpq_id: int):
 
 @router.post("/check")
 def wpq_check(req: WpqCheckRequest):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT * FROM wpq_records WHERE id = ?", (req.wpq_id,))
-    row = cur.fetchone()
-    conn.close()
+    with db_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM wpq_records WHERE id = ?", (req.wpq_id,))
+        row = cur.fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="WPQ kaydı bulunamadı.")
     d = dict(row)

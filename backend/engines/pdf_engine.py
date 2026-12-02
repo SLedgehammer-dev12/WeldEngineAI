@@ -6,8 +6,7 @@ Coordinator and entry points for:
 3. Official WPS vs PQR Compliance Audit Certificate & Report
 """
 
-from typing import Dict, Any, List, Optional
-from reportlab.graphics.shapes import Drawing
+from typing import Dict, Any
 
 # Modular subpackage imports
 from backend.engines.pdf import (

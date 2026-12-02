@@ -91,8 +91,8 @@ def check_pipe_diameter(ctx: AuditContext) -> CheckResult:
         checks.append(pass_check(
             "Boru Dış Çapı",
             "ASME Section IX QW-451",
-            f"ASME Sec. IX alın kaynaklarında prosedür için boru çapı Essential Variable "
-            f"değildir. Tüm boru çapları nitelendirilmiştir."
+            "ASME Sec. IX alın kaynaklarında prosedür için boru çapı Essential Variable "
+            "değildir. Tüm boru çapları nitelendirilmiştir."
         ))
         qualified_ranges["pipe_diameter"] = "Tüm Çaplar (All Diameters)"
     

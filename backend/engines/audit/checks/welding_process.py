@@ -3,7 +3,7 @@ Audit Check: Welding Process
 API 1104 5.4.2.1.a / ASME QW-401
 """
 
-from typing import Dict, Any, List
+from typing import Dict, Any
 from ..base import AuditContext, CheckResult, pass_check, fail_check
 
 

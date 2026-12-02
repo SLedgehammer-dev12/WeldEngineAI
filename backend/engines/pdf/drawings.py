@@ -3,7 +3,7 @@ ReportLab 2D Parametric Drawings - Weld joints, specimen quadrant clock dials, p
 """
 
 import math
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, Tuple
 from reportlab.lib import colors
 from reportlab.graphics.shapes import (
     Drawing, Rect, Polygon, Line, String, Circle, PolyLine

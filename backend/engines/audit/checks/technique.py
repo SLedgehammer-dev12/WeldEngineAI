@@ -3,7 +3,7 @@ Audit Check: Technique - Stringer vs Weave
 ASME QW-410.1
 """
 
-from typing import Dict, Any, List
+from typing import Dict, Any
 from ..base import AuditContext, CheckResult, pass_check, fail_check
 
 

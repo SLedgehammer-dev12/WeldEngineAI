@@ -16,9 +16,11 @@ import sqlite3
 from pathlib import Path
 from typing import Dict, Optional, Set
 from urllib.parse import quote
+from backend.version import get_user_data_dir, is_frozen
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-UPLOAD_ROOT = Path(os.environ.get("WPS_UPLOAD_DIR", str(BASE_DIR / "uploads"))).resolve()
+_DEFAULT_UPLOAD_DIR = (get_user_data_dir() / "uploads") if is_frozen() else (BASE_DIR / "uploads")
+UPLOAD_ROOT = Path(os.environ.get("WPS_UPLOAD_DIR", str(_DEFAULT_UPLOAD_DIR))).resolve()
 
 ALLOWED_EXTENSIONS = {
     ".pdf", ".jpg", ".jpeg", ".png", ".tif", ".tiff",

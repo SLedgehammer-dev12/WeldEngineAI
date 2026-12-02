@@ -4,29 +4,24 @@ Handles PQR destructive test lists, 2D/3D cutting layouts, test result evaluatio
 and registered PQR database archiving (proje bazlı tescil + kanıt belgeleri).
 """
 
-from fastapi import APIRouter, Body, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from typing import List, Optional, Dict, Any
-import io
 import json
 import logging
 import sqlite3
 from datetime import datetime
 
-from backend.validation import SizeLimitedModel
+from backend.validation import SizeLimitedModel  # noqa: F401
 from backend.engines.pqr import (
     SpecimenPlanRequest,
     SavePQRRequest,
     RegisterPQRRequest,
     EvaluateTestRequest,
-    compute_fit_check,
-    KERF_MM,
-    MIN_GAP_MM,
     evaluate_tensile_logic,
     evaluate_pqr_test_result_logic,
     collect_test_failures,
     compute_specimen_plan_logic,
-    PQR_EXPORT_COLUMNS,
     generate_pqr_xlsx_bytes,
     generate_pqr_csv_bytes,
 )
@@ -40,18 +35,13 @@ from backend.engines.iso15614_engine import (
     evaluate_iso15608_group
 )
 from backend.engines.pdf_engine import (
-    generate_asme_qw483_pqr_pdf,
-    generate_api1104_pqr_pdf,
     generate_pqr_pdf
 )
-from backend.database.db import get_db_connection, raise_db_http_error
+from backend.database.db import db_connection, get_db_connection, raise_db_http_error
 from backend.database.numbering import next_document_number
-from backend.database.seed_data import API5L_MATERIALS, ASME_MATERIALS
 from backend.documents import (
     DOC_TYPES,
-    build_checklist,
     document_summary_for_pqr,
-    load_active_doc_types,
 )
 from backend.storage import (
     MAX_FILES_PER_PQR,
@@ -764,8 +754,6 @@ def list_pqrs(
 
 @router.get("/{pqr_id}")
 def get_pqr(pqr_id: str):
-    conn = get_db_connection()
-    cursor = conn.cursor()
     sql = """
         SELECT p.*, pr.project_code AS project_code, pr.project_name AS project_name,
                w.doc_number AS pwps_number
@@ -774,12 +762,13 @@ def get_pqr(pqr_id: str):
         LEFT JOIN pwps_records w ON w.id = p.pwps_id
         WHERE {}
     """
-    if pqr_id.isdigit():
-        cursor.execute(sql.format("p.id = ? OR p.pqr_number = ?"), (int(pqr_id), pqr_id))
-    else:
-        cursor.execute(sql.format("p.pqr_number = ?"), (pqr_id,))
-    row = cursor.fetchone()
-    conn.close()
+    with db_connection() as conn:
+        cursor = conn.cursor()
+        if pqr_id.isdigit():
+            cursor.execute(sql.format("p.id = ? OR p.pqr_number = ?"), (int(pqr_id), pqr_id))
+        else:
+            cursor.execute(sql.format("p.pqr_number = ?"), (pqr_id,))
+        row = cursor.fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="PQR kaydı bulunamadı.")
     d = dict(row)
@@ -788,14 +777,13 @@ def get_pqr(pqr_id: str):
 
 @router.get("/{pqr_id}/pdf")
 def download_pqr_pdf(pqr_id: str):
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    if pqr_id.isdigit():
-        cursor.execute("SELECT * FROM pqr_records WHERE id = ? OR pqr_number = ?", (int(pqr_id), pqr_id))
-    else:
-        cursor.execute("SELECT * FROM pqr_records WHERE pqr_number = ?", (pqr_id,))
-    row = cursor.fetchone()
-    conn.close()
+    with db_connection() as conn:
+        cursor = conn.cursor()
+        if pqr_id.isdigit():
+            cursor.execute("SELECT * FROM pqr_records WHERE id = ? OR pqr_number = ?", (int(pqr_id), pqr_id))
+        else:
+            cursor.execute("SELECT * FROM pqr_records WHERE pqr_number = ?", (pqr_id,))
+        row = cursor.fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="PQR kaydı bulunamadı.")
     

@@ -61,3 +61,8 @@ This repository follows the three-layer composition and orchestration architectu
 - Strictly adhere to international welding standards: ASME BPVC Section IX, ASME B31.8, API 1104, EN ISO 15614-1.
 - No mocked calculations or fake validation checks; ensure metallurgical and geometric formulas are authentic.
 - Preserve 100% test pass rate across the test suite (`python3 -m pytest tests/`).
+<!-- stageshow-skill-integration -->
+## Stageshow UI Illustration & Demo Skill (Antigravity & OpenCode)
+
+- **`stageshow`** (`.agents/skills/stageshow/SKILL.md` | OpenCode slash command: `/stageshow`): Builds faux product UI stills, feature cards, bento grids, and cursor walkthrough demos in React + CSS with automated filming/verification (`scripts/film.mjs --gate`).
+- **Host Adaptation Guide:** See [`.agents/skills/stageshow/references/project-adaptation.md`](.agents/skills/stageshow/references/project-adaptation.md) for this project's web UI stack (`FastAPI + TailwindCSS + statik HTML/JS web arayüzü (`run.py`, `static/index.html`, `static/sims/`)`) and integration steps.

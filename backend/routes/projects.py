@@ -9,9 +9,8 @@ import sqlite3
 import json
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
 from backend.validation import SizeLimitedModel
 
 from backend.database.db import get_db_connection, raise_db_http_error

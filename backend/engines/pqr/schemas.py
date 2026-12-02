@@ -2,8 +2,7 @@
 PQR Domain Schemas - Pydantic request models for specimen planning, test evaluation, and registration.
 """
 
-from typing import List, Optional, Dict, Any
-from pydantic import Field
+from typing import Optional, Dict, Any
 from backend.validation import SizeLimitedModel
 from backend.routes.pwps import SavePWPSRequest
 
