@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "WeldEngineAI"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 # GitHub Releases & Update Metadata
 GITHUB_OWNER = "SLedgehammer-dev12"

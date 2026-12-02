@@ -1,3 +1,23 @@
+# Neler Yeni — WeldEngineAI v1.1.0
+
+**Sürüm:** `v1.1.0`  
+**Tarih:** 2026-12-03
+
+---
+
+### v1.1.0 Yenilikleri
+
+- **Köşe Kaynağı (Fillet Weld) `1F`–`6F` & Görselleştirme İyileştirmeleri:**
+  - Alın (`1G`–`6G`) ve köşe (`1F`–`6F`) kaynak pozisyonlarının ayrıştırılması, köşe kaynağı 2D kesit güncellemeleri ve 3D pozisyon kılavuzları + canlı pozisyon bilgi kartı.
+- **Köşe Kaynağı PQR Test Planı & Simetrik Numune Yerleşimi:**
+  - Köşe kaynağı PQR test numune planları ve kupon üzerinde simetrik numune kesim yerleşimi.
+- **Kaynakçı & Kaynak Operatörü Yeterlilik (`WPQ` / `WOPQ`) Modülü:**
+  - Kaynakçı ve kaynak operatörü yeterlilik kayıt, kapsam ve süreklilik takip modülü.
+- **Güncelleme Yöneticisi (GitHub Releases + SHA-256 / Ed25519):**
+  - Başlık çubuğundan açılan sürüm & güncelleme modalı, GitHub Releases kontrolü, SHA-256 bütünlük doğrulaması, zip-bomb/path-traversal korumalı çıkarma ve opsiyonel Ed25519 `.sig` imzalama CLI (`tools/update_signing.py`).
+
+---
+
 # Neler Yeni — WeldEngineAI v1.0 (What's New)
 
 **Sürüm:** `v1.0.0` (`v1.0`)  

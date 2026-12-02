@@ -1,6 +1,6 @@
 [project]
 name = "weldengineai"
-version = "1.0.0"
+version = "1.1.0"
 description = "WeldEngineAI — API 1104 (22nd Ed. + Addendum 1), ASME Sec IX (2023), EN ISO 15614-1 & EN 1011-2 pWPS/PQR/WPS Audit Platform"
 requires-python = ">=3.11"
 
