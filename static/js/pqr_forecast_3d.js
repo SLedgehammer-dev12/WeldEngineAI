@@ -99,6 +99,15 @@ class PqrForecastViewer3D extends PositionVisualizer3D {
         try { return new THREE.Color(sp.color || "#38bdf8"); } catch (_) { return new THREE.Color("#38bdf8"); }
     }
 
+    _specimenScale(sp) {
+        const dims = (sp && sp.dimensions) ? sp.dimensions : {};
+        const t = parseFloat(dims.thickness_mm);
+        const w = parseFloat(dims.width_mm || dims.reduced_width_mm);
+        const sT = (!isNaN(t) && t > 0) ? Math.max(0.65, Math.min(1.65, t / 10.0)) : 1.0;
+        const sW = (!isNaN(w) && w > 0) ? Math.max(0.65, Math.min(1.55, w / 25.4)) : 1.0;
+        return { x: 1.0, y: sT, z: sW };
+    }
+
     buildSpecimenGroup(sp) {
         const group = new THREE.Group();
         const inner = new THREE.Group();
@@ -201,6 +210,8 @@ class PqrForecastViewer3D extends PositionVisualizer3D {
             inner.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, h + 0.04, isSide ? 0.72 : 0.4), weldMat));
         }
 
+        const sc = this._specimenScale(sp);
+        inner.scale.set(sc.x, sc.y, sc.z);
         inner.traverse(o => { if (o.isMesh) o.userData.specimen = sp; });
         group.add(inner);
 
@@ -419,8 +430,18 @@ class PqrForecastViewer3D extends PositionVisualizer3D {
         const L = plateH - 0.6, n = list.length;
         const plateN = new THREE.Vector3(0, 0, 1);
         const transverseX = new THREE.Vector3(1, 0, 0);
+        // Genişlik + kesim payı oranına göre ağırlıklı eksenel yerleşim
+        const weights = list.map(sp => {
+            const d = sp.dimensions || {};
+            return (parseFloat(d.width_mm || d.reduced_width_mm) || 25.4) + 4.0;
+        });
+        const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+        let acc = 0;
         list.forEach((sp, i) => {
-            const y = n === 1 ? 0 : -L / 2 + (i * L) / (n - 1);
+            const w = weights[i];
+            const frac = n === 1 ? 0.5 : (acc + w / 2) / totalW;
+            acc += w;
+            const y = -L / 2 + frac * L;
             const pos = new THREE.Vector3(0, y, plateT / 2 + 0.25);
             this._addSpecimen(sp, pos, plateN, transverseX);
             // Patlatmada üst üste binmeyi önlemek için Y yönünde yelpaze

@@ -851,13 +851,13 @@ def generate_iso15614_specimen_locations(
                     "type": "Charpy CVN Set (ITAB / HAZ)",
                     "shape_type": "charpy_cvn",
                     "standard_ref": "EN ISO 9016 / ISO 148-1",
-                    "angle_deg": 195,
-                    "clock": "06:30",
+                    "angle_deg": 0,
+                    "clock": "12:00",
                     "color": "#f59e0b",
                     "dimensions": {"length_mm": 55.0, "width_mm": 10.0, "thickness_mm": min(10.0, t), "reduced_width_mm": 10.0, "display_str": f"55 × 10 × {min(10.0, t):.1f} mm"},
-                    "test_purpose": "ITAB Darbe Tokluğu (Ergime sınırı + 1 mm, 3 numune).",
+                    "test_purpose": "ITAB Darbe Tokluğu (Saat 12:00 üst karşı kadran, ergime sınırı + 1 mm, 3 numune).",
                     "acceptance_criteria": "Ortalama min. 27 J.",
-                    "extraction_location": "Saat 06:30 (195°) - Alt kadran ITAB hattı"
+                    "extraction_location": "Saat 12:00 (0°) - Üst kadran ITAB hattı"
                 }
             ])
 

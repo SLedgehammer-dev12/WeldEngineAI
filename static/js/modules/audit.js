@@ -121,9 +121,10 @@ function setupAuditEvents() {
 
 async function runWPSAudit() {
     if (!state.selectedPQRForAudit) {
-        alert("Lütfen önce referans bir PQR seçiniz.");
+        if (window.showToast) window.showToast("Lütfen önce referans bir PQR seçiniz.", "warning");
         return;
     }
+    if (window.setUxAsyncStatus) window.setUxAsyncStatus("Denetim çalıştırılıyor...");
 
     const pqr = state.selectedPQRForAudit;
     const wps_od = parseLocaleFloat(document.getElementById("audit-wps-od")?.value, 219.1);
@@ -225,9 +226,11 @@ async function runWPSAudit() {
         const auditResult = await res.json();
         state.currentAuditResult = auditResult;
         renderAuditResults(auditResult);
+        if (window.setUxAsyncStatus) window.setUxAsyncStatus("");
     } catch (e) {
         console.error("Denetim çalıştırma hatası:", e);
-        alert("Denetim sırasında bir hata oluştu.");
+        if (window.setUxAsyncStatus) window.setUxAsyncStatus("");
+        if (window.showToast) window.showToast("Denetim sırasında bir hata oluştu.", "error");
     }
 }
 
@@ -501,40 +504,45 @@ function applyAllAutoFixes() {
 
 async function downloadAuditReportPDF() {
     if (!state.selectedAuditResult) {
-        alert("Lütfen önce denetimi çalıştırınız.");
+        if (window.showToast) window.showToast("Lütfen önce denetimi çalıştırınız.", "warning");
         return;
     }
+    if (window.setUxAsyncStatus) window.setUxAsyncStatus("Denetim PDF'i hazırlanıyor...");
+    try {
+        const { audit_number, pqrPayload, wpsPayload } = state.selectedAuditResult;
+        const res = await fetch("/api/audit/download-pdf", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                audit_number: audit_number,
+                pqr_data: pqrPayload,
+                wps_data: wpsPayload,
+                auditor_name: "IWE / Kalite Kontrol Mühendisi"
+            })
+        });
 
-    const { audit_number, pqrPayload, wpsPayload } = state.selectedAuditResult;
-    const res = await fetch("/api/audit/download-pdf", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            audit_number: audit_number,
-            pqr_data: pqrPayload,
-            wps_data: wpsPayload,
-            auditor_name: "IWE / Kalite Kontrol Mühendisi"
-        })
-    });
-
-    const blob = await res.blob();
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Audit_Certificate_${audit_number}.pdf`;
-    a.click();
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Audit_Certificate_${audit_number}.pdf`;
+        a.click();
+        if (window.showToast) window.showToast("Denetim raporu PDF olarak indirildi.", "success");
+    } finally {
+        if (window.setUxAsyncStatus) window.setUxAsyncStatus("");
+    }
 }
 
 async function prefillAuditFromPWPS() {
     const pwpsId = document.getElementById("audit-pwps-select")?.value;
     if (!pwpsId) {
-        alert("Lütfen tescilli bir pWPS seçiniz.");
+        if (window.showToast) window.showToast("Lütfen tescilli bir pWPS seçiniz.", "warning");
         return;
     }
     try {
         const res = await fetch(`/api/pwps/${pwpsId}`);
         if (!res.ok) {
-            alert("pWPS kaydı alınamadı.");
+            if (window.showToast) window.showToast("pWPS kaydı alınamadı.", "error");
             return;
         }
         const w = await res.json();
@@ -557,8 +565,8 @@ async function prefillAuditFromPWPS() {
             if (firstPass.heat_input_kj_mm) setVal("audit-wps-hi", firstPass.heat_input_kj_mm);
             if (firstPass.travel_speed_mm_min) setVal("audit-wps-speed", firstPass.travel_speed_mm_min);
         }
-        alert(`pWPS ${w.doc_number} alanları denetim formuna aktarıldı.`);
+        if (window.showToast) window.showToast(`pWPS ${w.doc_number} alanları denetim formuna aktarıldı.`, "success");
     } catch (e) {
-        alert("Ön doldurma hatası: " + e.message);
+        if (window.showToast) window.showToast("Ön doldurma hatası: " + e.message, "error");
     }
 }

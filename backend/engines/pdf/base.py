@@ -267,6 +267,18 @@ def _iso4063_label(proc: str) -> str:
 def _iso6947_label(pos: str, prog: str = "") -> str:
     p = (pos or "").strip().upper()
     pr = (prog or "").strip().lower()
+    if "1F" in p:
+        return "PA (Düz Köşe / Flat Fillet)"
+    if "2F" in p or "PB" in p:
+        return "PB (Yatay Köşe / Horizontal-Vertical Fillet)"
+    if "3F" in p:
+        return "PG (Dikey Aşağı Köşe)" if "down" in pr else "PF (Dikey Yukarı Köşe)"
+    if "4F" in p or "PD" in p:
+        return "PD (Tavan Köşe / Overhead Fillet)"
+    if "5F" in p:
+        return "PJ (Sabit Boru Köşe Aşağı)" if "down" in pr else "PH (Sabit Boru Köşe Yukarı)"
+    if "6F" in p:
+        return "J-L045 (45° Eğimli Boru Köşe Aşağı)" if "down" in pr else "H-L045 (45° Eğimli Boru Köşe Yukarı)"
     if "1G" in p or "PA" in p:
         return "PA (Yatay / Oluk)"
     if "2G" in p or "PC" in p:

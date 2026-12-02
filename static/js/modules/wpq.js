@@ -50,7 +50,7 @@ function setupWpqEvents() {
         resultBox.classList.remove("hidden");
         resultBox.innerHTML = `<div class="text-emerald-300 font-bold mb-1">Kalifiye Pozisyonlar: ${(obj.qualified_positions || []).map(SecurityUtils.escapeHtml).join(", ")}</div>
             <div>Kalınlık: ${obj.qualified_thickness_min_mm} – ${obj.qualified_thickness_max_mm} mm</div>
-            <div>OD min: ${obj.qualified_diameter_min_mm ?? "Tümü"} mm</div>
+            <div>OD min: ${obj.qualified_diameter_min_mm ? `${obj.qualified_diameter_min_mm} mm` : "Tümü"}</div>
             <div class="text-[10px] text-slate-500 mt-1">${SecurityUtils.escapeHtml(obj.rule_basis || "")}</div>`;
     };
 

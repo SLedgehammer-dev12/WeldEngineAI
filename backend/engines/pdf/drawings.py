@@ -183,7 +183,32 @@ def _clock_xy(cx: float, cy: float, r: float, deg: float) -> Tuple[float, float]
 
 
 def _seam_lbl(item: Dict[str, Any]) -> str:
-    return str(item.get("lbl") or (item.get("type", "S") or "S"))[:2]
+    explicit = item.get("lbl")
+    if explicit:
+        return str(explicit)[:3].upper()
+    st = str(item.get("shape_type") or "").lower()
+    tp = str(item.get("type") or "").lower()
+    if "full_section" in st or "tam kesit" in tp:
+        return "FT"
+    if "tensile" in st or "tensile" in tp or "çekme" in tp:
+        return "T"
+    if "nick" in st or "nick" in tp or "kırılma" in tp:
+        return "NB"
+    if "root" in st or "root" in tp or "kök" in tp:
+        return "RB"
+    if "face" in st or "face" in tp or "yüz" in tp:
+        return "FB"
+    if "side" in st or "side" in tp or "yan" in tp:
+        return "SB"
+    if "charpy" in st or "cvn" in st or "charpy" in tp or "darbe" in tp:
+        return "CV"
+    if "ctod" in st or "ctod" in tp:
+        return "CT"
+    if "macro" in st or "hardness" in st or "makro" in tp or "sertlik" in tp:
+        return "MH"
+    if "discard" in st or "discard" in tp or "atık" in tp:
+        return "DC"
+    return str(item.get("type", "S") or "S")[:2].upper()
 
 
 def create_pqr_specimen_clock_drawing(pwps_data: Dict[str, Any]) -> Drawing:
@@ -241,9 +266,18 @@ def create_pqr_specimen_clock_drawing(pwps_data: Dict[str, Any]) -> Drawing:
     od = pwps_data.get("pipe_od_mm", 219.1)
     d.add(String(cx - 16, cy - 2, f"OD {od}mm", fontSize=5.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#0f172a')))
 
-    # Right: Specimen Shapes Silhouettes
+    # Right: Plan & Standarda Uygun Numune Şekil Silüetleri
     tx = 185
-    d.add(String(tx, 88, "1. ÇEKME (TENSILE) - Daraltılmış Kesit (API 1104 Fig. 4/5, ASME QW-462.1)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#166534')))
+    shapes = {str(item.get("shape_type") or "").lower() for item in spec_coords}
+    types_txt = " ".join(str(item.get("type") or "").lower() for item in spec_coords)
+    std_str = str(pwps_data.get("standard") or "")
+    has_nick = "nick_break" in shapes or "nick" in types_txt or (not spec_coords and std_str.startswith("API"))
+    has_ctod = "ctod" in shapes or "ctod" in types_txt
+    has_cvn = "charpy_cvn" in shapes or "charpy" in types_txt or "cvn" in types_txt
+    has_macro = "macro_hardness" in shapes or "macro" in types_txt or "makro" in types_txt
+
+    # Slot 1: Çekme (Tensile / Full-Section Tensile)
+    d.add(String(tx, 88, "1. ÇEKME (TENSILE) - Daraltılmış Kesit (API 1104 Fig. 4/5, QW-462.1)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#166534')))
     dog_pts = [
         tx, 66, tx+18, 66, tx+28, 72, tx+58, 72, tx+68, 66, tx+86, 66,
         tx+86, 80, tx+68, 80, tx+58, 75, tx+28, 75, tx+18, 80, tx, 80
@@ -252,21 +286,46 @@ def create_pqr_specimen_clock_drawing(pwps_data: Dict[str, Any]) -> Drawing:
     d.add(Line(tx+43, 72, tx+43, 75, strokeColor=colors.HexColor('#dc2626'), strokeWidth=1.2))
     d.add(String(tx+90, 71, "Weld Seam in Center (Daraltılmış Boyun)", fontSize=5.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
 
+    # Slot 2: Plana özgü kırılma / tokluk / makro testi
     nx = 185
-    d.add(String(nx, 54, "2. KIRILMA (NICK-BREAK) - Kenar Çentikli Kupon (API 1104 Fig. 6)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#b45309')))
-    nb_pts = [
-        nx, 35, nx+36, 35, nx+38, 39, nx+40, 35, nx+86, 35,
-        nx+86, 46, nx+40, 46, nx+38, 42, nx+36, 46, nx, 46
-    ]
-    d.add(Polygon(nb_pts, fillColor=colors.HexColor('#fef3c7'), strokeColor=colors.HexColor('#b45309'), strokeWidth=0.75))
-    d.add(Line(nx+38, 39, nx+38, 42, strokeColor=colors.HexColor('#dc2626'), strokeWidth=1.2))
-    d.add(String(nx+90, 38, "1.6mm V-Çentikler (Hacksaw Notches)", fontSize=5.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
+    if has_ctod:
+        d.add(String(nx, 54, "2. KIRILMA MEKANİĞİ (CTOD) - B×2B SENB (API 1104 Annex A / BS 7448)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#0f766e')))
+        ct_pts = [nx, 35, nx+36, 35, nx+38, 42, nx+40, 35, nx+86, 35, nx+86, 46, nx, 46]
+        d.add(Polygon(ct_pts, fillColor=colors.HexColor('#ccfbf1'), strokeColor=colors.HexColor('#0f766e'), strokeWidth=0.75))
+        d.add(Line(nx+38, 35, nx+38, 42, strokeColor=colors.HexColor('#dc2626'), strokeWidth=1.0))
+        d.add(String(nx+90, 38, "a/W=0.5 Yorulma Ön Çatlağı (SENB)", fontSize=5.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
+    elif has_cvn:
+        d.add(String(nx, 54, "2. DARBE TOKLUGU (CHARPY V-NOTCH) - 55×10×10mm 3'lü Set (ASTM A370 / ISO 148)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#b45309')))
+        cv_pts = [nx, 35, nx+36, 35, nx+38, 39, nx+40, 35, nx+86, 35, nx+86, 46, nx, 46]
+        d.add(Polygon(cv_pts, fillColor=colors.HexColor('#fef3c7'), strokeColor=colors.HexColor('#b45309'), strokeWidth=0.75))
+        d.add(Line(nx+38, 39, nx+38, 46, strokeColor=colors.HexColor('#dc2626'), strokeWidth=1.0))
+        d.add(String(nx+90, 38, "45° / 2mm V-Çentik (×3 Çubuk Seti)", fontSize=5.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
+    elif has_nick:
+        d.add(String(nx, 54, "2. KIRILMA (NICK-BREAK) - Kenar Çentikli Kupon (API 1104 Fig. 6)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#b45309')))
+        nb_pts = [
+            nx, 35, nx+36, 35, nx+38, 39, nx+40, 35, nx+86, 35,
+            nx+86, 46, nx+40, 46, nx+38, 42, nx+36, 46, nx, 46
+        ]
+        d.add(Polygon(nb_pts, fillColor=colors.HexColor('#fef3c7'), strokeColor=colors.HexColor('#b45309'), strokeWidth=0.75))
+        d.add(Line(nx+38, 39, nx+38, 42, strokeColor=colors.HexColor('#dc2626'), strokeWidth=1.2))
+        d.add(String(nx+90, 38, "1.6mm V-Çentikler (Hacksaw Notches)", fontSize=5.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
+    elif has_macro:
+        d.add(String(nx, 54, "2. MAKRO & VICKERS SERTLİK (MACRO / HV10) - Enine Dağlama Kesiti", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#9d174d')))
+        d.add(Rect(nx, 35, 86, 11, fillColor=colors.HexColor('#e2e8f0'), strokeColor=colors.HexColor('#475569'), strokeWidth=0.75))
+        d.add(Polygon([nx+32, 35, nx+54, 35, nx+48, 46, nx+38, 46], fillColor=colors.HexColor('#fde68a'), strokeColor=colors.HexColor('#b45309'), strokeWidth=0.6))
+        d.add(String(nx+90, 38, "Kaynak / ITAB / Ana Metal HV10 Tarama", fontSize=5.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
+    else:
+        d.add(String(nx, 54, "2. YAN EĞME (SIDE BEND) - Tam Et Kalınlığı Kesiti (ASME QW-462.2)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#4338ca')))
+        d.add(Rect(nx, 35, 86, 11, rx=2, ry=2, fillColor=colors.HexColor('#e0e7ff'), strokeColor=colors.HexColor('#4338ca'), strokeWidth=0.75))
+        d.add(Line(nx+43, 35, nx+43, 46, strokeColor=colors.HexColor('#dc2626'), strokeWidth=1.2))
+        d.add(String(nx+90, 38, "t >= 10-12 mm için ~10mm Dilimli Kesit", fontSize=5.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
 
+    # Slot 3: Eğme (Root / Face / Side Bend)
     bx = 185
-    d.add(String(bx, 22, "3. EĞME (BEND - ROOT/FACE/SIDE) - Yuvarlatılmış Bükme Kuponu (API 1104 Fig. 7-9)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#1d4ed8')))
+    d.add(String(bx, 22, "3. EĞME (BEND - ROOT/FACE/SIDE) - Yuvarlatılmış Bükme Kuponu (QW-462.2 / Fig. 7-9)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#1d4ed8')))
     d.add(Rect(bx, 6, 86, 11, rx=2.5, ry=2.5, fillColor=colors.HexColor('#dbeafe'), strokeColor=colors.HexColor('#1d4ed8'), strokeWidth=0.75))
     d.add(Line(bx+43, 6, bx+43, 17, strokeColor=colors.HexColor('#dc2626'), strokeWidth=1.2))
-    d.add(String(bx+90, 9, "R = 1.6mm Köşe Yuvarlatma (Flush Ground)", fontSize=5.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
+    d.add(String(bx+90, 9, "R = 1.6-3.2mm Köşe Yuvarlatma (Flush Ground)", fontSize=5.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
 
     return d
 

@@ -1,17 +1,173 @@
-/* Industrial Welding Engineering Stylesheet */
+/* WeldEngine Industrial Engineering Stylesheet
+ * Dark Control-Room Graphite & Workshop Blueprint Light Mode
+ */
 
 :root {
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
+
+  /* Industrial Design Tokens (Dark Mode Default) */
+  --surface-base: #0b1120;
+  --surface-panel: #111827;
+  --surface-inset: #080d1a;
+  --surface-elevated: #1e293b;
+  --border-subtle: rgba(51, 65, 85, 0.72);
+  --border-strong: rgba(71, 85, 105, 0.9);
+  --accent-primary: #0284c7;
+  --accent-warn: #d97706;
+  --accent-ok: #059669;
+  --accent-danger: #dc2626;
+  --focus-ring: #38bdf8;
 }
 
 body {
   font-family: var(--font-sans);
-  transition: background-color 0.2s ease, color 0.2s ease;
+  background-color: var(--surface-base);
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .font-mono {
   font-family: var(--font-mono);
+}
+
+/* Tabular figures on numeric controls, KPI metrics, and engineering tables */
+input[type="number"],
+table td,
+table th,
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skip to content link (A11y) */
+.skip-to-content {
+  position: absolute;
+  left: -9999px;
+  top: 0.75rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.375rem;
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.skip-to-content:focus {
+  left: 1rem;
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Keyboard accessibility focus-visible rings */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Minimum readable size & crisp engineering section headers */
+.eng-fieldset {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 0.875rem;
+  margin-top: 0.875rem;
+}
+.eng-fieldset-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #94a3b8;
+  margin-bottom: 0.5rem;
+}
+
+/* Contextual Help Tooltip Trigger & Popover */
+.help-tip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-left: 4px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: #94a3b8;
+  background-color: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(71, 85, 105, 0.85);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.help-tip-btn:hover {
+  color: #f8fafc;
+  border-color: #38bdf8;
+}
+
+.help-popover {
+  position: fixed;
+  z-index: 90;
+  max-width: 300px;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  background-color: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.55);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+
+/* Non-blocking Industrial Toast Notifications */
+#app-toast-region {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 380px;
+  width: calc(100vw - 2rem);
+  pointer-events: none;
+}
+.eng-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.5rem;
+  border: 1px solid #334155;
+  border-left-width: 3px;
+  background-color: #0f172a;
+  color: #f1f5f9;
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.45);
+}
+.eng-toast--success { border-left-color: var(--accent-ok); }
+.eng-toast--warning { border-left-color: var(--accent-warn); }
+.eng-toast--error   { border-left-color: var(--accent-danger); }
+.eng-toast--info    { border-left-color: var(--accent-primary); }
+
+/* Invalid input inline highlight */
+.eng-input-invalid {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35) !important;
+}
+
+/* Workflow Context Bar */
+.workflow-bar {
+  background-color: rgba(15, 23, 42, 0.72);
+  border-top: 1px solid rgba(30, 41, 59, 0.9);
 }
 
 /* Custom Scrollbar */
@@ -23,17 +179,37 @@ body {
   background: rgba(0, 0, 0, 0.05);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.3);
+  background: rgba(100, 116, 139, 0.32);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.5);
+  background: rgba(100, 116, 139, 0.52);
+}
+
+/* Disciplined flat industrial state borders (replacing neon glow shadows) */
+.glow-cyan {
+  border-color: rgba(14, 165, 233, 0.55) !important;
+}
+.glow-amber {
+  border-color: rgba(217, 119, 6, 0.55) !important;
+}
+.glow-emerald {
+  border-color: rgba(16, 185, 129, 0.55) !important;
 }
 
 /* =========================================================================
    HIGH-CONTRAST LIGHT MODE (ATÖLYE / WORKSHOP) CSS OVERRIDES
-   Ensures complete visual transformation on light mode toggle
    ========================================================================= */
+html.theme-workshop {
+  --surface-base: #f1f5f9;
+  --surface-panel: #ffffff;
+  --surface-inset: #f8fafc;
+  --surface-elevated: #e2e8f0;
+  --border-subtle: #cbd5e1;
+  --border-strong: #94a3b8;
+  --focus-ring: #0284c7;
+}
+
 html.theme-workshop,
 html.theme-workshop body {
   background-color: #f1f5f9 !important;
@@ -41,12 +217,35 @@ html.theme-workshop body {
 }
 
 html.theme-workshop header {
-  background-color: rgba(255, 255, 255, 0.95) !important;
+  background-color: rgba(255, 255, 255, 0.97) !important;
   border-color: #cbd5e1 !important;
+}
+
+html.theme-workshop .workflow-bar {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
 }
 
 html.theme-workshop header h1 {
   color: #0f172a !important;
+}
+
+html.theme-workshop .eng-fieldset-legend {
+  color: #475569 !important;
+}
+
+html.theme-workshop .help-tip-btn {
+  background-color: #e2e8f0 !important;
+  border-color: #94a3b8 !important;
+  color: #334155 !important;
+}
+
+html.theme-workshop .help-popover,
+html.theme-workshop .eng-toast {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12) !important;
 }
 
 html.theme-workshop [class*="bg-slate-950"] {
@@ -57,7 +256,7 @@ html.theme-workshop [class*="bg-slate-950"] {
 html.theme-workshop [class*="bg-slate-900"] {
   background-color: #ffffff !important;
   color: #0f172a !important;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05) !important;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.05) !important;
 }
 
 html.theme-workshop [class*="bg-slate-850"] {
@@ -77,7 +276,7 @@ html.theme-workshop [class*="border-slate-700"] {
 
 html.theme-workshop [class*="text-slate-100"],
 html.theme-workshop [class*="text-slate-200"],
-html.theme-workshop [class*="text-white"]:not(.bg-sky-600):not(.bg-indigo-600):not(.bg-emerald-600) {
+html.theme-workshop [class*="text-white"]:not(.bg-sky-600):not(.bg-indigo-600):not(.bg-emerald-600):not(.bg-amber-600):not(.bg-rose-600) {
   color: #0f172a !important;
 }
 
@@ -87,12 +286,13 @@ html.theme-workshop [class*="text-slate-400"] {
 }
 
 html.theme-workshop [class*="text-slate-500"] {
-  color: #64748b !important;
+  color: #475569 !important;
 }
 
 html.theme-workshop input,
 html.theme-workshop select,
-html.theme-workshop textarea {
+html.theme-workshop textarea,
+html.theme-workshop optgroup {
   background-color: #ffffff !important;
   color: #0f172a !important;
   border-color: #94a3b8 !important;
@@ -102,7 +302,7 @@ html.theme-workshop input:focus,
 html.theme-workshop select:focus,
 html.theme-workshop textarea:focus {
   border-color: #0284c7 !important;
-  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2) !important;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.18) !important;
 }
 
 html.theme-workshop thead tr {
@@ -111,7 +311,7 @@ html.theme-workshop thead tr {
 }
 
 html.theme-workshop thead th {
-  color: #475569 !important;
+  color: #334155 !important;
 }
 
 html.theme-workshop tbody tr {
@@ -152,25 +352,61 @@ html.theme-workshop [class*="bg-rose-950"] {
   border-color: #fda4af !important;
 }
 
+html.theme-workshop [class*="bg-indigo-950"] {
+  background-color: #e0e7ff !important;
+  color: #3730a3 !important;
+  border-color: #a5b4fc !important;
+}
+
+html.theme-workshop [class*="bg-purple-950"] {
+  background-color: #f3e8ff !important;
+  color: #6b21a8 !important;
+  border-color: #d8b4fe !important;
+}
+
+html.theme-workshop [class*="bg-teal-950"] {
+  background-color: #ccfbf1 !important;
+  color: #0f766e !important;
+  border-color: #5eead4 !important;
+}
+
 /* High contrast accent text in Workshop Mode */
 html.theme-workshop .text-sky-400,
 html.theme-workshop .text-sky-300 {
-  color: #0284c7 !important;
+  color: #0369a1 !important;
 }
 
 html.theme-workshop .text-amber-400,
-html.theme-workshop .text-amber-300 {
-  color: #b45309 !important;
+html.theme-workshop .text-amber-300,
+html.theme-workshop .text-amber-200 {
+  color: #92400e !important;
 }
 
 html.theme-workshop .text-emerald-400,
-html.theme-workshop .text-emerald-300 {
-  color: #047857 !important;
+html.theme-workshop .text-emerald-300,
+html.theme-workshop .text-emerald-200 {
+  color: #065f46 !important;
 }
 
 html.theme-workshop .text-rose-400,
 html.theme-workshop .text-rose-300 {
   color: #be123c !important;
+}
+
+html.theme-workshop .text-indigo-400,
+html.theme-workshop .text-indigo-300,
+html.theme-workshop .text-indigo-200 {
+  color: #3730a3 !important;
+}
+
+html.theme-workshop .text-purple-400,
+html.theme-workshop .text-purple-300 {
+  color: #6b21a8 !important;
+}
+
+html.theme-workshop .text-teal-400,
+html.theme-workshop .text-teal-300 {
+  color: #0f766e !important;
 }
 
 /* Pass table active row highlight */
@@ -206,6 +442,17 @@ html.theme-workshop #visual-modal-2d-container svg text[fill="#10b981"] {
   fill: #047857 !important;
 }
 
+html.theme-workshop #joint-simulator-svg-container svg text[fill="#f8fafc"],
+html.theme-workshop #joint-simulator-svg-container svg text[fill="#e2e8f0"],
+html.theme-workshop #joint-simulator-svg-container svg text[fill="#ffffff"],
+html.theme-workshop #joint-simulator-svg-container svg text[fill="white"],
+html.theme-workshop #visual-modal-2d-container svg text[fill="#f8fafc"],
+html.theme-workshop #visual-modal-2d-container svg text[fill="#e2e8f0"],
+html.theme-workshop #visual-modal-2d-container svg text[fill="#ffffff"],
+html.theme-workshop #visual-modal-2d-container svg text[fill="white"] {
+  fill: #0f172a !important;
+}
+
 /* 3D canvas viewport containers in light mode */
 html.theme-workshop #pwps-3d-first-glance-coupon-container,
 html.theme-workshop #pwps-3d-first-glance-container,
@@ -215,15 +462,12 @@ html.theme-workshop #visual-modal-3d-slot {
   border-color: #cbd5e1 !important;
 }
 
-/* Glow effects for welding states */
-.glow-cyan {
-  box-shadow: 0 0 15px rgba(56, 189, 248, 0.25);
-}
-
-.glow-amber {
-  box-shadow: 0 0 15px rgba(245, 158, 11, 0.25);
-}
-
-.glow-emerald {
-  box-shadow: 0 0 15px rgba(16, 185, 129, 0.25);
+/* Respect user reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

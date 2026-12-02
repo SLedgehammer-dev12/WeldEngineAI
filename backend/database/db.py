@@ -339,8 +339,24 @@ def get_materials_catalog() -> Dict[str, Any]:
             {"id": "automatic", "name": "Otomatik (Automatic)", "rule_set": "API 1104 Sec. 12 (Çap Essential Variable)"}
         ],
         "positions": {
-            "api1104": ["1G (Döner / Roll)", "5G (Sabit / Fixed Horizontal)", "6G (Sabit 45°)", "2G (Sabit Dikey)"],
-            "asme": ["1G (Flat)", "2G (Horizontal)", "3G (Vertical)", "4G (Overhead)", "5G (Pipe Horizontal Fixed)", "6G (Pipe Inclined 45°)"]
+            "api1104": [
+                "1G (Döner / Roll)", "5G (Sabit / Fixed Horizontal)", "6G (Sabit 45°)", "2G (Sabit Dikey)",
+                "1F (Döner Köşe / Flat Fillet)", "2F (Yatay Köşe / Horizontal Fillet)",
+                "3F (Düşey Köşe / Vertical Fillet)", "4F (Tavan Köşe / Overhead Fillet)",
+                "5F (Sabit Yatay Boru Köşe / Fixed Pipe Fillet)", "6F (45° Eğimli Boru Köşe / Inclined Pipe Fillet)",
+            ],
+            "asme": [
+                "1G (Flat)", "2G (Horizontal)", "3G (Vertical)", "4G (Overhead)",
+                "5G (Pipe Horizontal Fixed)", "6G (Pipe Inclined 45°)", "6GR (Restricted Ring)",
+                "1F (Flat Fillet)", "2F (Horizontal Fillet)", "3F (Vertical Fillet)",
+                "4F (Overhead Fillet)", "5F (Pipe Fixed Horizontal Fillet)", "6F (Pipe 45° Inclined Fillet)",
+            ],
+            "iso15614": [
+                "PA / 1G (Flat)", "PC / 2G (Horizontal)", "PF-PG / 3G (Vertical)",
+                "PE / 4G (Overhead)", "PH-PJ / 5G (Pipe Fixed)", "H-L045 / 6G (Pipe 45°)",
+                "PA / 1F (Flat Fillet)", "PB / 2F (Horizontal Fillet)", "PF-PG / 3F (Vertical Fillet)",
+                "PD / 4F (Overhead Fillet)", "PH-PJ / 5F (Pipe Fixed Fillet)", "H-L045 / 6F (Pipe 45° Fillet)",
+            ],
         },
         "joint_types": [
             "Single-V (Tek V)", "Compound-V (Birleşik V)", "Square (Küt Ağız)", 

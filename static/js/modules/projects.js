@@ -94,7 +94,7 @@ async function createProject() {
     const code = document.getElementById("proj-code")?.value?.trim();
     const name = document.getElementById("proj-name")?.value?.trim();
     if (!code || !name) {
-        alert("Proje kodu ve adı zorunludur.");
+        if (window.showToast) window.showToast("Proje kodu ve adı zorunludur.", "warning");
         return;
     }
     const body = {
@@ -115,12 +115,12 @@ async function createProject() {
     });
     const data = await res.json();
     if (!res.ok) {
-        alert("Proje oluşturulamadı: " + (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)));
+        if (window.showToast) window.showToast("Proje oluşturulamadı: " + (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)), "error");
         return;
     }
     closeProjectCreateModal();
     await loadProjects();
-    alert(`Proje oluşturuldu: ${data.project_code}`);
+    if (window.showToast) window.showToast(`Proje oluşturuldu: ${data.project_code}`, "success");
 }
 
 async function openProjectDetail(projectId) {
@@ -129,7 +129,7 @@ async function openProjectDetail(projectId) {
     try {
         const res = await fetch(`/api/projects/${projectId}`);
         if (!res.ok) {
-            alert("Proje detayı alınamadı.");
+            if (window.showToast) window.showToast("Proje detayı alınamadı.", "error");
             return;
         }
         state.projectDetail = await res.json();
@@ -138,7 +138,7 @@ async function openProjectDetail(projectId) {
         modal.classList.remove("hidden");
         modal.classList.add("flex");
     } catch (e) {
-        alert("Proje detayı hatası: " + e.message);
+        if (window.showToast) window.showToast("Proje detayı hatası: " + e.message, "error");
     }
 }
 
@@ -361,12 +361,12 @@ async function deleteProject() {
     const res = await fetch(`/api/projects/${p.id}`, { method: "DELETE" });
     const data = await res.json();
     if (!res.ok) {
-        alert(typeof data.detail === "string" ? data.detail : "Proje silinemedi.");
+        if (window.showToast) window.showToast(typeof data.detail === "string" ? data.detail : "Proje silinemedi.", "error");
         return;
     }
     closeProjectDetailModal();
     await loadProjects();
-    alert("Proje silindi.");
+    if (window.showToast) window.showToast("Proje silindi.", "success");
 }
 
 async function addProjectMember() {
@@ -374,7 +374,7 @@ async function addProjectMember() {
     if (!p) return;
     const name = document.getElementById("proj-member-name")?.value?.trim();
     if (!name) {
-        alert("Üye adı zorunludur.");
+        if (window.showToast) window.showToast("Üye adı zorunludur.", "warning");
         return;
     }
     const res = await fetch(`/api/projects/${p.id}/members`, {
@@ -389,8 +389,9 @@ async function addProjectMember() {
     });
     if (res.ok) {
         await refreshProjectDetail();
+        if (window.showToast) window.showToast("Proje üyesi eklendi.", "success");
     } else {
-        alert("Üye eklenemedi.");
+        if (window.showToast) window.showToast("Üye eklenemedi.", "error");
     }
 }
 
@@ -407,11 +408,11 @@ async function uploadProjectDocument() {
     const fileInput = document.getElementById("proj-doc-file");
     const title = document.getElementById("proj-doc-title")?.value?.trim();
     if (!fileInput?.files?.length) {
-        alert("Dosya seçiniz.");
+        if (window.showToast) window.showToast("Dosya seçiniz.", "warning");
         return;
     }
     if (!title) {
-        alert("Doküman başlığı zorunludur.");
+        if (window.showToast) window.showToast("Doküman başlığı zorunludur.", "warning");
         return;
     }
     const fd = new FormData();
@@ -424,11 +425,12 @@ async function uploadProjectDocument() {
     const res = await fetch(`/api/projects/${p.id}/documents`, { method: "POST", body: fd });
     const data = await res.json();
     if (!res.ok) {
-        alert("Doküman yüklenemedi: " + (data.detail || res.status));
+        if (window.showToast) window.showToast("Doküman yüklenemedi: " + (data.detail || res.status), "error");
         return;
     }
     await refreshProjectDetail();
     await loadProjects();
+    if (window.showToast) window.showToast("Doküman yüklendi.", "success");
 }
 
 async function deleteProjectDocument(docId) {
@@ -473,7 +475,7 @@ async function cleanupStorage() {
     if (!confirm("DB'de referansı olmayan dosyalar trash/ altına taşınacak. Devam edilsin mi?")) return;
     const res = await fetch("/api/projects/storage/cleanup", { method: "POST" });
     const d = await res.json();
-    alert(`Tarandı: ${d.scanned || 0} dosya, trash'e taşındı: ${d.moved_to_trash || 0}`);
+    if (window.showToast) window.showToast(`Tarandı: ${d.scanned || 0} dosya, çöp kutusuna taşındı: ${d.moved_to_trash || 0}`, "info");
     await loadStorageUsage();
 }
 

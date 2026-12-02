@@ -420,7 +420,7 @@ async function updateConsumableStrategyDropdown() {
     stratSelect.innerHTML = "";
     const autoOpt = document.createElement("option");
     autoOpt.value = "auto";
-    autoOpt.textContent = "⚡ Otomatik Akıllı Öneri (Standart & Kategoriye Göre)";
+    autoOpt.textContent = "Otomatik Standart Önerisi (Standart & Kategoriye Göre)";
     stratSelect.appendChild(autoOpt);
     const isAPI = std.startsWith("API");
     const groupLabel = (isAPI ? `API 1104 — ${proc} uyumlu` : `ASME Section IX — ${proc} uyumlu`) + fallbackNote;
@@ -459,8 +459,8 @@ function updateStrategyBadgeAndTemperVisibility() {
             badge.innerText = meta.standard_scope || "Strateji";
             badge.className = "text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800";
         } else {
-            badge.innerText = "Akıllı Öneri";
-            badge.className = "text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800";
+            badge.innerText = "Standart Öneri";
+            badge.className = "text-[11px] font-mono px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800";
         }
     }
     if (temperGroup) {
@@ -480,7 +480,7 @@ function openStrategyInfoModal() {
     const body = document.getElementById("strategy-info-body");
     if (!modal || !body) return;
     if (!meta) {
-        if (title) title.innerText = "Otomatik Akıllı Öneri";
+        if (title) title.innerText = "Otomatik Standart Önerisi";
         if (sub) sub.innerText = "Standart + proses + kategoriye göre seçilir";
         body.innerHTML = `<p class="text-slate-300">Otomatik modda strateji; standart, kaynak prosesi ve kategori (Annex B / Category II) kurallarına göre backend tarafından seçilir. Listeden bir senaryo seçip ℹ️ butonuna tekrar basarak mühendislik kartını görebilirsiniz.</p>`;
     } else {
@@ -892,6 +892,66 @@ function setupPWPSFormEvents() {
         return isHotTap && view === "fillet";
     }
 
+    // Standart ve ürün formuna göre Oluk (Groove) + Köşe (Fillet) pozisyon seçeneklerini üretir
+    function buildPositionOptionsHtml(std, form, { filletOnly = false } = {}) {
+        const s = String(std || "API 1104");
+        const isISO = s.includes("ISO") || s.includes("15614");
+        const isASME = s.startsWith("ASME");
+
+        if (form === "plate") {
+            const grooveOpts = [
+                { val: "1G", label: isISO ? "PA / 1G (Plaka Düz / Flat)" : "1G (Düz / Flat)" },
+                { val: "2G", label: isISO ? "PC / 2G (Plaka Yatay / Horizontal)" : "2G (Yatay / Horizontal)" },
+                { val: "3G", label: isISO ? "PF-PG / 3G (Plaka Düşey / Vertical)" : "3G (Düşey / Vertical - Dikey İlerleme)" },
+                { val: "4G", label: isISO ? "PE / 4G (Plaka Tavan / Overhead)" : "4G (Tavan / Overhead)" },
+            ];
+            const filletOpts = [
+                { val: "1F", label: isISO ? "PA / 1F (Düz Köşe / Flat Fillet)" : "1F (Düz Köşe / Flat Fillet)" },
+                { val: "2F", label: isISO ? "PB / 2F (Yatay Köşe / Horizontal Fillet)" : "2F (Yatay Köşe / Horizontal Fillet)" },
+                { val: "3F", label: isISO ? "PF-PG / 3F (Düşey Köşe / Vertical Fillet)" : "3F (Düşey Köşe / Vertical Fillet)" },
+                { val: "4F", label: isISO ? "PD / 4F (Tavan Köşe / Overhead Fillet)" : "4F (Tavan Köşe / Overhead Fillet)" },
+            ];
+            const render = (opts) => opts.map(o => `<option value="${o.val}">${o.label}</option>`).join("");
+            if (filletOnly) {
+                return { html: `<optgroup label="Köşe Kaynağı (Fillet - Plaka)">${render(filletOpts)}</optgroup>`, valid: filletOpts.map(o => o.val) };
+            }
+            return {
+                html: `<optgroup label="Alın / Oluk Kaynağı (Groove)">${render(grooveOpts)}</optgroup><optgroup label="Köşe Kaynağı (Fillet - Plaka)">${render(filletOpts)}</optgroup>`,
+                valid: [...grooveOpts, ...filletOpts].map(o => o.val),
+            };
+        }
+
+        // Pipe
+        const grooveOpts = [
+            { val: "5G", label: isISO ? "PH-PJ / 5G (Sabit Yatay Boru - Dikey İlerleme)" : "5G (Sabit Yatay Eksen - Dikey İlerleme)" },
+            { val: "1G", label: isISO ? "PA / 1G (Döndürülen Boru - Düz)" : "1G (Döndürülen Boru - Düz Kaynak)" },
+            { val: "2G", label: isISO ? "PC / 2G (Sabit Düşey Boru - Yatay)" : "2G (Sabit Düşey Eksen - Yatay Çevresel)" },
+            { val: "3G", label: isISO ? "PF-PG / 3G (Düşey / Vertical)" : "3G (Düşey / Vertical - Dikey İlerleme)" },
+            { val: "4G", label: isISO ? "PE / 4G (Tavan / Overhead)" : "4G (Tavan / Overhead)" },
+            { val: "6G", label: isISO ? "H-L045 / 6G (45° Eğimli Sabit Boru)" : "6G (45° Eğimli Sabit - Dikey İlerleme)" },
+        ];
+        if (isASME) {
+            grooveOpts.push({ val: "6GR", label: "6GR (45° Eğimli Kısıtlı Halka / Restricted Ring)" });
+        }
+        const filletOpts = [
+            { val: "1F", label: isISO ? "PA / 1F (Döndürülen Boru Düz Köşe / Flat Fillet)" : "1F (Düz / Döner Köşe / Flat Fillet)" },
+            { val: "2F", label: isISO ? "PB / 2F (Düşey Boru Yatay Köşe / Horizontal Fillet)" : "2F (Yatay Köşe / Horizontal Fillet)" },
+            { val: "3F", label: isISO ? "PF-PG / 3F (Düşey Köşe / Vertical Fillet)" : "3F (Düşey Köşe / Vertical Fillet)" },
+            { val: "4F", label: isISO ? "PD / 4F (Tavan Köşe / Overhead Fillet)" : "4F (Tavan Köşe / Overhead Fillet)" },
+            { val: "5F", label: isISO ? "PH-PJ / 5F (Sabit Yatay Boru Köşe / Fixed Pipe Fillet)" : "5F (Sabit Yatay Boru Köşe / Fixed Pipe Fillet)" },
+            { val: "6F", label: isISO ? "H-L045 / 6F (45° Eğimli Boru Köşe / Inclined Pipe Fillet)" : "6F (45° Eğimli Boru Köşe / Inclined Pipe Fillet)" },
+        ];
+        const render = (opts) => opts.map(o => `<option value="${o.val}">${o.label}</option>`).join("");
+        if (filletOnly) {
+            return { html: `<optgroup label="Köşe Kaynağı (Fillet - Boru / Branşman)">${render(filletOpts)}</optgroup>`, valid: filletOpts.map(o => o.val) };
+        }
+        return {
+            html: `<optgroup label="Alın / Oluk Kaynağı (Groove)">${render(grooveOpts)}</optgroup><optgroup label="Köşe Kaynağı (Fillet - Boru / Branşman)">${render(filletOpts)}</optgroup>`,
+            valid: [...grooveOpts, ...filletOpts].map(o => o.val),
+        };
+    }
+    window.buildPositionOptionsHtml = buildPositionOptionsHtml;
+
     // Helper to update positions based on product form, standard & weld geometry
     function updatePositionOptions() {
         const form = document.querySelector('input[name="pwps-product-form"]:checked')?.value || "pipe";
@@ -900,58 +960,10 @@ function setupPWPSFormEvents() {
         if (!posSelect) return;
 
         const fillet = isFilletGeometryActive();
-
-        if (form === "plate") {
-            if (fillet) {
-                posSelect.innerHTML = `
-                    <option value="1F">1F (Düz Köşe / Flat Fillet)</option>
-                    <option value="2F">2F (Yatay Köşe / Horizontal Fillet)</option>
-                    <option value="3F">3F (Düşey Köşe / Vertical Fillet)</option>
-                    <option value="4F">4F (Tavan Köşe / Overhead Fillet)</option>
-                `;
-                posSelect.value = ["1F", "2F", "3F", "4F"].includes(currentPos) ? currentPos : "1F";
-            } else {
-                posSelect.innerHTML = `
-                    <option value="1G">1G (Düz / Flat)</option>
-                    <option value="2G">2G (Yatay / Horizontal)</option>
-                    <option value="3G">3G (Düşey / Vertical - Dikey İlerleme)</option>
-                    <option value="4G">4G (Tavan / Overhead)</option>
-                `;
-                posSelect.value = ["1G", "2G", "3G", "4G"].includes(currentPos) ? currentPos : "1G";
-            }
-        } else {
-            // Pipe
-            if (fillet) {
-                posSelect.innerHTML = `
-                    <option value="2F">2F (Yatay Köşe / Horizontal Fillet)</option>
-                    <option value="3F">3F (Düşey Köşe / Vertical Fillet)</option>
-                    <option value="4F">4F (Tavan Köşe / Overhead Fillet)</option>
-                `;
-                posSelect.value = ["2F", "3F", "4F"].includes(currentPos) ? currentPos : "2F";
-            } else if (std === "ASME Section IX") {
-                posSelect.innerHTML = `
-                    <option value="5G">5G (Sabit Yatay Eksen - Dikey İlerleme)</option>
-                    <option value="1G">1G (Döndürülen Boru - Düz Kaynak)</option>
-                    <option value="2G">2G (Sabit Düşey Eksen - Yatay Çevresel)</option>
-                    <option value="3G">3G (Düşey / Vertical - Dikey İlerleme)</option>
-                    <option value="4G">4G (Tavan / Overhead)</option>
-                    <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
-                    <option value="6GR">6GR (45° Eğimli Kısıtlı Halka / Restricted Ring)</option>
-                `;
-                posSelect.value = ["1G", "2G", "3G", "4G", "5G", "6G", "6GR"].includes(currentPos) ? currentPos : "5G";
-            } else {
-                // API 1104
-                posSelect.innerHTML = `
-                    <option value="5G">5G (Sabit Yatay Eksen - Dikey İlerleme)</option>
-                    <option value="1G">1G (Döndürülen Boru - Düz Kaynak)</option>
-                    <option value="2G">2G (Sabit Düşey Eksen - Yatay Çevresel)</option>
-                    <option value="3G">3G (Düşey / Vertical - Dikey İlerleme)</option>
-                    <option value="4G">4G (Tavan / Overhead)</option>
-                    <option value="6G">6G (45° Eğimli Sabit - Dikey İlerleme)</option>
-                `;
-                posSelect.value = ["1G", "2G", "3G", "4G", "5G", "6G"].includes(currentPos) ? currentPos : "5G";
-            }
-        }
+        const { html, valid } = buildPositionOptionsHtml(std, form, { filletOnly: fillet });
+        posSelect.innerHTML = html;
+        const fallback = fillet ? (form === "plate" ? "1F" : "5F") : (form === "plate" ? "1G" : "5G");
+        posSelect.value = valid.includes(currentPos) ? currentPos : fallback;
     }
 
     // Product Form Selector (Boru vs Plaka)
@@ -1047,7 +1059,7 @@ function setupPWPSFormEvents() {
         stdSelect.addEventListener("change", () => {
             const form = document.querySelector('input[name="pwps-product-form"]:checked')?.value || "pipe";
             if (form === "plate" && stdSelect.value.startsWith("API")) {
-                alert("API 1104 kapsamı boru ve boru hattı bileşenleridir (§1.1). Plaka kaynakları için ASME Section IX zorunludur.");
+                if (window.showToast) window.showToast("API 1104 kapsamı boru ve boru hattı bileşenleridir (§1.1). Plaka kaynakları için ASME Section IX zorunludur.", "warning", 6000);
                 stdSelect.value = "ASME Section IX";
                 return;
             }
@@ -1295,7 +1307,7 @@ function setupPWPSFormEvents() {
                 const fit = document.getElementById("pwps-hot-tap-fitting")?.value || "split_tee";
                 const tf = parseFloat(document.getElementById("pwps-fitting-thickness")?.value) || 9.5;
                 const pos = document.getElementById("pwps-position")?.value || "5G";
-                const isVertical = ["5G", "6G", "6GR", "3G", "3F"].includes(pos);
+                const isVertical = ["5G", "6G", "6GR", "3G", "3F", "5F", "6F"].includes(pos);
                 const prog = isVertical ? (state.currentPWPS?.progression || "vertical_down") : "flat_horizontal";
                 const od = parseFloat(document.getElementById("pwps-od")?.value) || 219.1;
                 const t = parseFloat(document.getElementById("pwps-thickness")?.value) || 8.18;
@@ -1651,7 +1663,7 @@ async function _runPWPSCalculation() {
     const proc = document.getElementById("pwps-process").value;
     const prodForm = document.querySelector('input[name="pwps-product-form"]:checked')?.value || "pipe";
     const pos = document.getElementById("pwps-position")?.value || (prodForm === "pipe" ? "5G" : "1G");
-    const isVertical = ["5G", "6G", "6GR", "3G", "3F"].includes(pos);
+    const isVertical = ["5G", "6G", "6GR", "3G", "3F", "5F", "6F"].includes(pos);
     const prog = isVertical ? (state.currentPWPS?.progression || "vertical_down") : "flat_horizontal";
 
     // Clean comma-separated decimals (Turkish keyboard support e.g. "8,18" -> 8.18)
@@ -2282,7 +2294,7 @@ function renderPassTable(passes) {
 
     const prodForm = document.querySelector('input[name="pwps-product-form"]:checked')?.value || "pipe";
     const pos = document.getElementById("pwps-position")?.value || (prodForm === "pipe" ? "5G" : "1G");
-    const isVertical = ["5G", "6G", "6GR", "3G", "3F"].includes(pos);
+    const isVertical = ["5G", "6G", "6GR", "3G", "3F", "5F", "6F"].includes(pos);
 
     const thProg = document.getElementById("th-pass-progression");
     if (thProg) thProg.style.display = isVertical ? "" : "none";
@@ -2579,9 +2591,9 @@ function removePass() {
                            (state.currentPWPS?.hot_tap_view === "fillet" || state.currentHotTapView === "fillet");
     const minPasses = isHotTapFillet ? 3 : 2; // root + cap + temper_bead
     if (passes.length <= minPasses) {
-        alert(isHotTapFillet 
+        if (window.showToast) window.showToast(isHotTapFillet
             ? "Hot-tap köşe kaynağı en az 1 Kök, 1 Kapak ve 1 Temper Bead pasosundan oluşmalıdır (Minimum 3 paso)."
-            : "Kaynak ağzı en az 1 Kök ve 1 Kapak pasosundan oluşmalıdır (Minimum 2 paso).");
+            : "Kaynak ağzı en az 1 Kök ve 1 Kapak pasosundan oluşmalıdır (Minimum 2 paso).", "warning");
         return;
     }
 
@@ -2600,12 +2612,12 @@ function deletePassByIndex(idx) {
                            (state.currentPWPS?.hot_tap_view === "fillet" || state.currentHotTapView === "fillet");
     const minPasses = isHotTapFillet ? 3 : 2;
     if (passes.length <= minPasses) {
-        alert("Minimum paso sınırına ulaşıldı, daha fazla paso silinemez.");
+        if (window.showToast) window.showToast("Minimum paso sınırına ulaşıldı, daha fazla paso silinemez.", "warning");
         return;
     }
     const targetPass = passes[idx];
     if (targetPass && (targetPass.pass_type === "root" || targetPass.pass_type === "cap" || targetPass.pass_type === "temper_bead" || idx === 0 || idx === passes.length - 1)) {
-        alert("Kök, Kapak ve Temper Bead pasoları zorunludur, silinemez.");
+        if (window.showToast) window.showToast("Kök, Kapak ve Temper Bead pasoları zorunludur, silinemez.", "warning");
         return;
     }
 
@@ -2629,7 +2641,7 @@ function updatePassLayerThickness(idx, val) {
     if (newT > 13.0) {
         const std = document.getElementById("pwps-standard")?.value || "API 1104";
         if (std.includes("ASME")) {
-            alert(`⚠️ ASME Section IX QW-403.9 Uyarısı:\n${passes[idx].pass_name} tek paso kalınlığı ${newT.toFixed(1)} mm (> 13.0 mm / 0.5 in.) olarak ayarlandı.\nQW-403.9 uyarınca tek paso t > 13 mm olması durumunda kalifiye et kalınlığı azami aralığı 2T yerine en fazla 1.1T ile sınırlandırılır.`);
+            if (window.showToast) window.showToast(`ASME Section IX QW-403.9 Uyarısı: ${passes[idx].pass_name} tek paso kalınlığı ${newT.toFixed(1)} mm (> 13.0 mm) ayarlandı; azami kalınlık kapsamı 1.1T ile sınırlandırılır.`, "warning", 7500);
         }
     }
 
@@ -3006,7 +3018,7 @@ async function updatePassParam(index, field, value) {
         }
 
         if (!valData.is_valid) {
-            alert(`Sınır Kontrol Hatası (${p.pass_name}):\n` + valData.errors.join("\n"));
+            if (window.showToast) window.showToast(`Sınır Kontrol Hatası (${p.pass_name}): ${valData.errors.join("; ")}`, "error", 6000);
         }
 
         // ASME QW-403.9 / katman kalınlığı sınırı — bloklamayan uyarı
@@ -3522,6 +3534,7 @@ async function saveCurrentPWPS() {
         max_layer_thickness_mm: parseFloat(document.getElementById("pwps-layer-max")?.value) || null
     };
 
+    if (window.setUxAsyncStatus) window.setUxAsyncStatus("pWPS kaydediliyor...");
     try {
         const res = await fetch("/api/pwps/save", {
             method: "POST",
@@ -3529,9 +3542,11 @@ async function saveCurrentPWPS() {
             body: JSON.stringify(payload)
         });
         const data = await res.json();
-        alert(data.message || "pWPS Başarıyla Kaydedildi!");
+        if (window.showToast) window.showToast(data.message || "pWPS kaydedildi.", "success");
     } catch (e) {
-        alert("Kaydetme hatası: " + e.message);
+        if (window.showToast) window.showToast("Kaydetme hatası: " + e.message, "error");
+    } finally {
+        if (window.setUxAsyncStatus) window.setUxAsyncStatus("");
     }
 }
 
@@ -3587,7 +3602,7 @@ window.resetLayerSettingsToDefaults = resetLayerSettingsToDefaults;
 
 async function saveProjectLayerDefaults() {
     const pid = parseInt(document.getElementById("pwps-project-select")?.value, 10);
-    if (!pid) { alert("Önce bir proje seçiniz."); return; }
+    if (!pid) { if (window.showToast) window.showToast("Önce bir proje seçiniz.", "warning"); return; }
     const data = _collectLayerSettingsFromForm();
     try {
         const res = await fetch(`/api/projects/${pid}/layer-settings`, {
@@ -3596,15 +3611,15 @@ async function saveProjectLayerDefaults() {
             body: JSON.stringify(data),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        alert("Katman ayarları proje varsayılanı olarak kaydedildi.");
+        if (window.showToast) window.showToast("Katman ayarları proje varsayılanı olarak kaydedildi.", "success");
     } catch (e) {
-        alert("Kaydetme hatası: " + e.message);
+        if (window.showToast) window.showToast("Kaydetme hatası: " + e.message, "error");
     }
 }
 
 async function loadProjectLayerDefaults(silent = false) {
     const pid = parseInt(document.getElementById("pwps-project-select")?.value, 10);
-    if (!pid) { if (!silent) alert("Önce bir proje seçiniz."); return; }
+    if (!pid) { if (!silent && window.showToast) window.showToast("Önce bir proje seçiniz.", "warning"); return; }
     try {
         const res = await fetch(`/api/projects/${pid}`);
         if (!res.ok) return;
@@ -3613,21 +3628,21 @@ async function loadProjectLayerDefaults(silent = false) {
         if (ls && typeof ls === "object" && Object.keys(ls).length) {
             _applyLayerSettingsToForm(ls);
             _setLayerDefaultsBadge(`✓ ${p.project_code || "Proje"} varsayılanı`);
-            if (!silent) {
-                alert("Proje katman varsayılanları yüklendi.\n(Hatırlatma: ASME/API sayısal sınır vermez; şartnameye göre teyit edin.)");
+            if (!silent && window.showToast) {
+                window.showToast("Proje katman varsayılanları yüklendi (şartname sınırlarına göre teyit ediniz).", "info", 5500);
             }
-        } else if (!silent) {
-            alert("Bu projede kayıtlı katman varsayılanı yok.");
+        } else if (!silent && window.showToast) {
+            window.showToast("Bu projede kayıtlı katman varsayılanı yok.", "info");
         }
     } catch (e) {
-        if (!silent) alert("Yükleme hatası: " + e.message);
+        if (!silent && window.showToast) window.showToast("Yükleme hatası: " + e.message, "error");
     }
 }
 
 async function loadPWPSIntoForm(pwpsId) {
     try {
         const res = await fetch(`/api/pwps/${pwpsId}`);
-        if (!res.ok) { alert("pWPS kaydı alınamadı."); return; }
+        if (!res.ok) { if (window.showToast) window.showToast("pWPS kaydı alınamadı.", "error"); return; }
         const w = await res.json();
 
         const tab = document.getElementById("tab-pane-pwps");
@@ -3692,7 +3707,7 @@ async function loadPWPSIntoForm(pwpsId) {
             console.info(`pWPS ${w.doc_number} forma yüklendi.`);
         }, 250);
     } catch (e) {
-        alert("Yükleme hatası: " + e.message);
+        if (window.showToast) window.showToast("Yükleme hatası: " + e.message, "error");
     }
 }
 
@@ -3772,6 +3787,7 @@ async function downloadPWPSPDF() {
         pqr_forecast: state.currentPWPS.pqr_forecast
     };
 
+    if (window.setUxAsyncStatus) window.setUxAsyncStatus("pWPS PDF hazırlanıyor...");
     try {
         const res = await fetch("/api/audit/download-pwps-pdf", {
             method: "POST",
@@ -3788,8 +3804,11 @@ async function downloadPWPSPDF() {
         a.download = `${payload.doc_number}.pdf`;
         a.click();
         window.URL.revokeObjectURL(url);
+        if (window.showToast) window.showToast(`${payload.doc_number}.pdf indirildi.`, "success");
     } catch (e) {
-        alert("PDF indirme hatası: " + e.message);
+        if (window.showToast) window.showToast("PDF indirme hatası: " + e.message, "error");
+    } finally {
+        if (window.setUxAsyncStatus) window.setUxAsyncStatus("");
     }
 }
 
@@ -3880,32 +3899,32 @@ function renderGapAnalysisModal() {
             { clause: "§5.3.2.2 Malzemeler (Materials & SMYS)", origin: "Kullanıcı Menüsü", val: `${mat} (Standart SMYS Grubu)`, req: "Zorunlu Temel Değişken (§5.4.2.2)", status: mat ? "Eksiksiz & Uyumlu" : "Eksik / Malzeme Seçilmedi", isCompliant: Boolean(mat) },
             { clause: "§5.3.2.3 Çap ve Et Kalınlığı Kapsamı", origin: "ASME B36.10 / Kullanıcı", val: `Dış Çap: ${od}, Kalınlık: ${t} mm`, req: "Zorunlu Temel Değişken (§5.4.2.3)", status: parseFloat(t) > 0 ? "Eksiksiz & Uyumlu" : "Eksik / Kalınlık Geçersiz", isCompliant: parseFloat(t) > 0 },
             { clause: "§5.3.2.4 Kaynak Ağzı Geometrisi & Detayları", origin: "2D Parametrik Simülatör", val: `Single-V, Açı: ${angle}° (Kanal: ${angle*2}°), Kök: ${gap}mm, Alın: ${face}mm`, req: "Zorunlu Çizim ve Toleranslar (§5.4.2.4)", status: angle > 0 ? "Eksiksiz & Uyumlu" : "Eksik / Açı Tanımsız", isCompliant: angle > 0 },
-            { clause: "§5.3.2.5 Dolgu Metali & Paso Sayısı", origin: "Akıllı Paso Motoru", val: `${passCount} Paso (Paso dizilimi ve AWS sarfları)`, req: "Zorunlu Temel Değişken (§5.4.2.5)", status: hasValidPasses ? "Eksiksiz & Uyumlu" : "Eksik / Paso Dizilimi Yok", isCompliant: hasValidPasses },
-            { clause: "§5.3.2.6 Elektriksel Karakteristikler", origin: "Akıllı Paso Motoru", val: "Amperaj, Voltaj, Kutuplama Tablosu", req: "Zorunlu Aralık Değerleri (§5.4.2.8)", status: "Eksiksiz & Uyumlu", isCompliant: true },
-            { clause: "§5.3.2.7 Alev / Ark Özellikleri", origin: "Akıllı Paso Motoru", val: "Ark Parametreleri / Isı Girdisi (kJ/mm)", req: "Zorunlu Parametreler (§5.4.2.8)", status: "Eksiksiz & Uyumlu", isCompliant: true },
+            { clause: "§5.3.2.5 Dolgu Metali & Paso Sayısı", origin: "Paso Hesap Motoru", val: `${passCount} Paso (Paso dizilimi ve AWS sarfları)`, req: "Zorunlu Temel Değişken (§5.4.2.5)", status: hasValidPasses ? "Eksiksiz & Uyumlu" : "Eksik / Paso Dizilimi Yok", isCompliant: hasValidPasses },
+            { clause: "§5.3.2.6 Elektriksel Karakteristikler", origin: "Paso Hesap Motoru", val: "Amperaj, Voltaj, Kutuplama Tablosu", req: "Zorunlu Aralık Değerleri (§5.4.2.8)", status: "Eksiksiz & Uyumlu", isCompliant: true },
+            { clause: "§5.3.2.7 Alev / Ark Özellikleri", origin: "Paso Hesap Motoru", val: "Ark Parametreleri / Isı Girdisi (kJ/mm)", req: "Zorunlu Parametreler (§5.4.2.8)", status: "Eksiksiz & Uyumlu", isCompliant: true },
             { clause: "§5.3.2.8 Kaynak Pozisyonu", origin: "3D Simülatör & Kullanıcı", val: `${pos} (${pos === '5G' ? 'Sabit Yatay Boru Ekseni' : pos === '6G' ? '45° Sabit Eksen' : 'Döndürülen Boru'})`, req: "Zorunlu Temel Değişken (§5.4.2.6)", status: pos ? "Eksiksiz & Uyumlu" : "Eksik / Pozisyon Yok", isCompliant: Boolean(pos) },
             { clause: "§5.3.2.9 Kaynak İlerleme Yönü", origin: "Kullanıcı Menüsü", val: prog === 'vertical_down' ? 'Aşağı Yönlü (Vertical-Down)' : 'Yukarı Yönlü (Vertical-Up)', req: "Zorunlu Temel Değişken (§5.4.2.9)", status: prog ? "Eksiksiz & Uyumlu" : "Eksik / Yön Yok", isCompliant: Boolean(prog) },
             { clause: "§5.3.2.10 Pasolar Arası Azami Süre", origin: "Standart Değişken Paneli", val: timeBetween, req: "Kök - Sıcak Paso Arası Azami Süre (§5.4.2.12)", status: "Eksiksiz & Uyumlu", isCompliant: true },
             { clause: "§5.3.2.11 Hizalama Kelepçesi Şartı", origin: "Standart Değişken Paneli", val: clamp, req: "Kelepçe Tipi ve Sökülme Yüzdesi (§5.3.2.11)", status: "Eksiksiz & Uyumlu", isCompliant: true },
             { clause: "§5.3.2.12 Temizleme ve Taşlama", origin: "Standart Değişken Paneli", val: clean, req: "Temizleme Takımları & Yöntemi (§5.3.2.12)", status: "Eksiksiz & Uyumlu", isCompliant: true },
             { clause: "§5.3.2.13 Koruyucu Gaz ve Debi", origin: "Standart Değişken Paneli", val: `${gas} (${flow} L/dk)`, req: "Gaz Bileşimi & Debi Sınırları (§5.4.2.7)", status: hasGasFlow ? "Eksiksiz & Uyumlu" : "Uyarı / Gaz Debisi Tanımsız (0 L/dk)", isCompliant: hasGasFlow },
-            { clause: "§5.3.2.14 Koruyucu Dekapan / Örtü", origin: "Akıllı Paso Motoru", val: "Elektrot Örtüsü / Dekapan Sınıfı", req: "Uygulanabilir Prosesler İçin Zorunlu (§5.4.2.7)", status: "Eksiksiz & Uyumlu", isCompliant: true },
-            { clause: "§5.3.2.15 Kaynak İlerleme Hızı", origin: "Akıllı Paso Motoru", val: "Paso Bazında mm/dk Hız ve Isı Girdisi Kontrolü", req: "Zorunlu Aralık (§5.4.2.8)", status: "Eksiksiz & Uyumlu", isCompliant: true },
+            { clause: "§5.3.2.14 Koruyucu Dekapan / Örtü", origin: "Paso Hesap Motoru", val: "Elektrot Örtüsü / Dekapan Sınıfı", req: "Uygulanabilir Prosesler İçin Zorunlu (§5.4.2.7)", status: "Eksiksiz & Uyumlu", isCompliant: true },
+            { clause: "§5.3.2.15 Kaynak İlerleme Hızı", origin: "Paso Hesap Motoru", val: "Paso Bazında mm/dk Hız ve Isı Girdisi Kontrolü", req: "Zorunlu Aralık (§5.4.2.8)", status: "Eksiksiz & Uyumlu", isCompliant: true },
             { clause: "§5.3.2.16 Ön Isıtma & Pasolar Arası", origin: "Standart Değişken Paneli", val: `Min: ${preheat}°C | Maks Interpass: ${interpass}°C`, req: "Zorunlu Temel Değişken (§5.4.2.9)", status: (hasPreheat && hasInterpass) ? "Eksiksiz & Uyumlu" : "Eksik / Sıcaklık Değeri Boş", isCompliant: (hasPreheat && hasInterpass) },
             { clause: "§5.3.2.17 Kaynak Sonrası Isıl İşlem (PWHT)", origin: "Standart Değişken Paneli", val: pwht, req: "Zorunlu Temel Değişken (§5.4.2.10)", status: "Eksiksiz & Uyumlu", isCompliant: true },
-            { clause: "Table 3 / Table 22 PQR Test & Numune Planı", origin: "Modül 2 Entegrasyonu", val: `${pqrSpecCount} Adet Tahribatlı Numune (Çekme, Nick-Break, Eğme)`, req: "WPS Onayına Dayanak Teşkil Eden Zorunlu Testler (§5.6 / §12.6)", status: hasValidPQR ? "Eksiksiz & Uyumlu" : "Eksik / Numune Planı Üretilmedi", isCompliant: hasValidPQR }
+            { clause: "Table 3 / Table 22 PQR Test & Numune Planı", origin: "PQR Planlama Entegrasyonu", val: `${pqrSpecCount} Adet Tahribatlı Numune (Çekme, Nick-Break, Eğme)`, req: "WPS Onayına Dayanak Teşkil Eden Zorunlu Testler (§5.6 / §12.6)", status: hasValidPQR ? "Eksiksiz & Uyumlu" : "Eksik / Numune Planı Üretilmedi", isCompliant: hasValidPQR }
         ];
     } else {
         items = [
             { clause: "QW-401 WPS / PQR Başlık Bilgileri", origin: "Sistem Otomasyonu", val: "WPS No, Destekleyen PQR No, Revizyon, İmalatçı", req: "Form QW-482 / QW-200.1 Zorunlu Başlık", status: "Eksiksiz & Uyumlu", isCompliant: true },
             { clause: "QW-402 Joints (Kaynak Ağzı Detayları)", origin: "2D Parametrik Simülatör", val: `Single-V, Açı: ${angle*2}°, Kök: ${gap}mm, Alın: ${face}mm, Altlık: Yok`, req: "QW-402.1, QW-402.4, QW-402.10 Zorunlu", status: angle > 0 ? "Eksiksiz & Uyumlu" : "Eksik / Açı Tanımsız", isCompliant: angle > 0 },
             { clause: "QW-403 Base Metals (Temel Malzemeler)", origin: "Kullanıcı & Malzeme Motoru", val: `${mat} (P-No 1 Gr-No 1/2), Kalınlık Kapsamı: QW-451.1 (1.5mm - 2t)`, req: "QW-403.1, QW-403.7, QW-403.8 Zorunlu", status: mat ? "Eksiksiz & Uyumlu" : "Eksik / Malzeme Seçilmedi", isCompliant: Boolean(mat) },
-            { clause: "QW-404 Filler Metals (Dolgu Metalleri)", origin: "Akıllı Paso Motoru", val: "SFA-5.1 / SFA-5.18, F-No, A-No, Çaplar, Kaynak Metali Kalınlığı (2t)", req: "QW-404.3, QW-404.4, QW-404.5, QW-404.30 Zorunlu", status: "Eksiksiz & Uyumlu", isCompliant: true },
+            { clause: "QW-404 Filler Metals (Dolgu Metalleri)", origin: "Paso Hesap Motoru", val: "SFA-5.1 / SFA-5.18, F-No, A-No, Çaplar, Kaynak Metali Kalınlığı (2t)", req: "QW-404.3, QW-404.4, QW-404.5, QW-404.30 Zorunlu", status: "Eksiksiz & Uyumlu", isCompliant: true },
             { clause: "QW-405 Positions (Kaynak Pozisyonları)", origin: "3D Simülatör & Kullanıcı", val: `${pos} (${pos === '5G' ? 'Boru Sabit Eksen' : 'Plaka'}), İlerleme: ${prog}`, req: "QW-405.1, QW-405.2, QW-405.3 Zorunlu", status: pos ? "Eksiksiz & Uyumlu" : "Eksik / Pozisyon Seçilmedi", isCompliant: Boolean(pos) },
             { clause: "QW-406 Preheat (Ön Isıtma)", origin: "Standart Değişken Paneli", val: `Min Ön Isıtma: ${preheat}°C, Maks Pasolar Arası: ${interpass}°C`, req: "QW-406.1, QW-406.3 Zorunlu", status: (hasPreheat && hasInterpass) ? "Eksiksiz & Uyumlu" : "Eksik / Ön Isıtma Boş", isCompliant: (hasPreheat && hasInterpass) },
             { clause: "QW-407 PWHT (Kaynak Sonrası Isıl İşlem)", origin: "Standart Değişken Paneli", val: pwht, req: "QW-407.1, QW-407.2 Zorunlu", status: "Eksiksiz & Uyumlu", isCompliant: true },
             { clause: "QW-408 Gas (Koruyucu ve Destek Gazı)", origin: "Standart Değişken Paneli", val: `${gas} | Debi: ${flow} L/dk`, req: "QW-408.1, QW-408.2, QW-408.3 Zorunlu", status: hasGasFlow ? "Eksiksiz & Uyumlu" : "Uyarı / Gaz Debisi Tanımsız", isCompliant: hasGasFlow },
-            { clause: "QW-409 Electrical (Elektriksel Parametreler)", origin: "Akıllı Paso Motoru", val: "Amperaj Aralığı, Voltaj Aralığı, Kutuplama, Maks Isı Girdisi", req: "QW-409.1, QW-409.4, QW-409.8 Zorunlu", status: "Eksiksiz & Uyumlu", isCompliant: true },
+            { clause: "QW-409 Electrical (Elektriksel Parametreler)", origin: "Paso Hesap Motoru", val: "Amperaj Aralığı, Voltaj Aralığı, Kutuplama, Maks Isı Girdisi", req: "QW-409.1, QW-409.4, QW-409.8 Zorunlu", status: "Eksiksiz & Uyumlu", isCompliant: true },
             { clause: "QW-410 Technique (Kaynak Tekniği)", origin: "Standart Değişken Paneli", val: `${tech}, Temizleme: ${clean}, Çoklu Paso`, req: "QW-410.1, QW-410.6, QW-410.26 Zorunlu", status: "Eksiksiz & Uyumlu", isCompliant: true },
             { clause: "QW-200.1 Sertifikasyon & İmza Bloğu", origin: "PDF Motoru Resmi Formatı", val: "İmalatçı Sertifikasyon Beyanı & Yetkili Mühendis Onayı", req: "ASME Section IX Zorunlu Hukuki Blok", status: "Eksiksiz & Uyumlu", isCompliant: true }
         ];
@@ -3932,7 +3951,7 @@ function renderGapAnalysisModal() {
                 <span class="font-bold text-sky-400 block">${SecurityUtils.escapeHtml(item.clause)}</span>
             </td>
             <td class="px-3 py-2">
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${SecurityUtils.escapeAttr(item.origin.includes('Kullanıcı') ? 'bg-sky-950 text-sky-300 border border-sky-800' : (item.origin.includes('Akıllı') ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-indigo-950 text-indigo-300 border border-indigo-800'))}">
+                <span class="px-1.5 py-0.5 rounded text-[11px] font-mono ${SecurityUtils.escapeAttr(item.origin.includes('Kullanıcı') ? 'bg-sky-950 text-sky-300 border border-sky-800' : (item.origin.includes('Paso Hesap') ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-indigo-950 text-indigo-300 border border-indigo-800'))}">
                     ${SecurityUtils.escapeHtml(item.origin)}
                 </span>
             </td>
@@ -4023,36 +4042,15 @@ function setupPQRFormEvents() {
 
     function updatePQRPositionOptions() {
         const prodForm = state.pqrProductForm || "pipe";
+        const pqrStd = document.getElementById("pqr-standard")?.value || "API 1104";
         const posSelect = document.getElementById("pqr-position");
         const progSelect = document.getElementById("pqr-progression");
         if (!posSelect) return;
 
         const currentPos = posSelect.value;
-        if (prodForm === "plate") {
-            posSelect.innerHTML = `
-                <option value="1G">1G (Plaka Düz / Flat)</option>
-                <option value="2G">2G (Plaka Yatay / Horizontal)</option>
-                <option value="3G">3G (Plaka Düşey / Vertical)</option>
-                <option value="4G">4G (Plaka Tavan / Overhead)</option>
-                <option value="1F">1F (Düz Köşe / Flat Fillet)</option>
-                <option value="2F">2F (Yatay Köşe / Horizontal Fillet)</option>
-                <option value="3F">3F (Düşey Köşe / Vertical Fillet)</option>
-                <option value="4F">4F (Tavan Köşe / Overhead Fillet)</option>
-            `;
-            posSelect.value = ["1G", "2G", "3G", "4G", "1F", "2F", "3F", "4F"].includes(currentPos) ? currentPos : "1G";
-        } else {
-            posSelect.innerHTML = `
-                <option value="5G">5G (Boru Sabit Yatay - Dikey İlerleme)</option>
-                <option value="1G">1G (Döner Boru / Düz)</option>
-                <option value="2G">2G (Boru Düşey Eksen - Yatay Alın)</option>
-                <option value="6G">6G (Boru 45° Sabit)</option>
-                <option value="6GR">6GR (Kısıtlı Halka / Restricted Ring)</option>
-                <option value="2F">2F (Yatay Köşe / Fillet)</option>
-                <option value="3F">3F (Düşey Köşe / Fillet)</option>
-                <option value="4F">4F (Tavan Köşe / Fillet)</option>
-            `;
-            posSelect.value = ["5G", "1G", "2G", "6G", "6GR", "2F", "3F", "4F"].includes(currentPos) ? currentPos : "5G";
-        }
+        const { html, valid } = window.buildPositionOptionsHtml(pqrStd, prodForm, { filletOnly: false });
+        posSelect.innerHTML = html;
+        posSelect.value = valid.includes(currentPos) ? currentPos : (prodForm === "plate" ? "1G" : "5G");
 
         // Dim or enable pipe dimension inputs for plate
         const pipeDimContainers = [
@@ -4068,7 +4066,7 @@ function setupPQRFormEvents() {
         });
 
         // Progression enable/disable based on verticality
-        const isVertical = ["5G", "6G", "6GR", "3G", "3F"].includes(posSelect.value);
+        const isVertical = ["5G", "6G", "6GR", "3G", "3F", "5F", "6F"].includes(posSelect.value);
         if (progSelect) {
             progSelect.disabled = !isVertical;
             progSelect.classList.toggle("opacity-50", !isVertical);
@@ -4433,6 +4431,9 @@ async function triggerPQRPlanCalculation() {
 
         renderPQRDestructiveTable(plan);
         if (pipe3D) {
+            if (typeof pipe3D.setPipeDimensions === "function") {
+                pipe3D.setPipeDimensions(od, t, false);
+            }
             if (isHotTap) {
                 pipe3D.setManufacturingType("hot_tap", fittingType);
                 pipe3D.setFittingThickness(pqrFittingT);
@@ -5333,7 +5334,7 @@ function collectPWPSRegisterPayload(docNo, projectId) {
 
 async function openRegisterModal() {
     if (!state.currentPWPS || !state.currentPWPS.passes?.length) {
-        alert("Önce Modül 1'de paso dizilimini oluşturun (pWPS hazır değil).");
+        if (window.showToast) window.showToast("Önce 1. sekmede (pWPS Tasarımı) paso dizilimini oluşturunuz.", "warning");
         return;
     }
     const modal = document.getElementById("modal-pqr-register");
@@ -5447,13 +5448,13 @@ async function submitRegister() {
     const projectId = parseInt(document.getElementById("reg-project-select")?.value, 10) || null;
     const confirmBox = document.getElementById("reg-confirm");
     if (!confirmBox?.checked) {
-        alert("Lütfen testlerin başarılı olduğunu onaylayın (onay kutusu).");
+        if (window.showToast) window.showToast("Lütfen testlerin başarılı olduğunu onaylayın.", "warning");
         return;
     }
     const testEval = state.currentRegisterTestEval || { isOverallPass: true, failures: [] };
     const overrideReason = document.getElementById("reg-override-reason")?.value?.trim() || "";
     if (!testEval.isOverallPass && !overrideReason) {
-        alert("RED alan testler için şartlı tescil gerekçesi zorunludur.");
+        if (window.showToast) window.showToast("RED alan testler için şartlı tescil gerekçesi zorunludur.", "warning");
         return;
     }
 
@@ -5478,9 +5479,9 @@ async function submitRegister() {
         if (!res.ok) {
             const detail = data.detail;
             if (detail && typeof detail === "object" && detail.failures) {
-                alert(`${detail.message}\n\n${detail.failures.join("\n")}`);
+                if (window.showToast) window.showToast(`${detail.message} — ${detail.failures.join("; ")}`, "error", 7000);
             } else {
-                alert("Tescil hatası: " + (typeof detail === "string" ? detail : JSON.stringify(detail)));
+                if (window.showToast) window.showToast("Tescil hatası: " + (typeof detail === "string" ? detail : JSON.stringify(detail)), "error");
             }
             return;
         }
@@ -5488,14 +5489,14 @@ async function submitRegister() {
         let uploadMsg = "";
         if (state.registerFiles.length && data.pqr_id) {
             const up = await uploadRegisterFiles(data.pqr_id);
-            uploadMsg = `\nBelge yükleme: ${up.uploaded} başarılı` + (up.errors.length ? `, ${up.errors.length} hatalı:\n- ` + up.errors.join("\n- ") : "");
+            uploadMsg = ` · Belge: ${up.uploaded} yüklendi` + (up.errors.length ? `, ${up.errors.length} hatalı` : "");
         }
-        alert((data.message || "Tescil başarılı.") + uploadMsg);
+        if (window.showToast) window.showToast((data.message || "Tescil başarılı.") + uploadMsg, "success", 5500);
         closeRegisterModal();
         await loadProjects();
         await loadPQRArchive();
     } catch (e) {
-        alert("Tescil sırasında hata: " + e.message);
+        if (window.showToast) window.showToast("Tescil sırasında hata: " + e.message, "error");
     } finally {
         if (btn) btn.disabled = false;
     }
@@ -5717,7 +5718,8 @@ function setupThemeToggle() {    const toggleBtn = document.getElementById("btn-
             html.classList.remove("dark");
             html.classList.add("theme-workshop");
             state.theme = 'workshop';
-            toggleBtn.innerHTML = `<i data-lucide="sun" class="w-4 h-4 text-amber-500 inline"></i> <span>Atölye (Açık)</span>`;
+            toggleBtn.innerHTML = `<i data-lucide="sun" class="w-3.5 h-3.5 text-amber-500 inline"></i> <span id="theme-text">Atölye (Açık)</span>`;
+            if (heatGauge && heatGauge.redraw) heatGauge.redraw();
             if (pos3D && pos3D.setBackgroundColor) pos3D.setBackgroundColor(0xf1f5f9);
             if (pipe3D && pipe3D.setBackgroundColor) pipe3D.setBackgroundColor(0xf1f5f9);
             if (window.pipe3D && window.pipe3D.setBackgroundColor) window.pipe3D.setBackgroundColor(0xf1f5f9);
@@ -5737,7 +5739,8 @@ function setupThemeToggle() {    const toggleBtn = document.getElementById("btn-
             html.classList.remove("theme-workshop");
             html.classList.add("dark");
             state.theme = 'dark';
-            toggleBtn.innerHTML = `<i data-lucide="moon" class="w-4 h-4 text-sky-400 inline"></i> <span>Karanlık</span>`;
+            toggleBtn.innerHTML = `<i data-lucide="moon" class="w-3.5 h-3.5 text-sky-400 inline"></i> <span id="theme-text">Karanlık Mod</span>`;
+            if (heatGauge && heatGauge.redraw) heatGauge.redraw();
             if (pos3D && pos3D.setBackgroundColor) pos3D.setBackgroundColor(0x070b14);
             if (pipe3D && pipe3D.setBackgroundColor) pipe3D.setBackgroundColor(0x0b1120);
             if (window.pipe3D && window.pipe3D.setBackgroundColor) window.pipe3D.setBackgroundColor(0x0b1120);
@@ -5772,7 +5775,7 @@ async function openPQRDetail(pqrId) {
             fetch(`/api/pqr/${pqrId}/documents/checklist`)
         ]);
         if (!pqrRes.ok) {
-            alert("PQR kaydı bulunamadı.");
+            if (window.showToast) window.showToast("PQR kaydı bulunamadı.", "error");
             return;
         }
         state.currentPQRDetail = await pqrRes.json();
@@ -5782,7 +5785,7 @@ async function openPQRDetail(pqrId) {
         modal.classList.remove("hidden");
         modal.classList.add("flex");
     } catch (e) {
-        alert("PQR detayı hatası: " + e.message);
+        if (window.showToast) window.showToast("PQR detayı hatası: " + e.message, "error");
     }
 }
 
@@ -5898,7 +5901,7 @@ async function uploadPQRDoc() {
     if (!p) return;
     const fileInput = document.getElementById("pqr-detail-upload-file");
     if (!fileInput?.files?.length) {
-        alert("Lütfen bir dosya seçiniz.");
+        if (window.showToast) window.showToast("Lütfen bir dosya seçiniz.", "warning");
         return;
     }
     const fd = new FormData();
@@ -5913,7 +5916,7 @@ async function uploadPQRDoc() {
     const res = await fetch(`/api/pqr/${p.id}/documents`, { method: "POST", body: fd });
     const data = await res.json();
     if (!res.ok) {
-        alert("Belge yüklenemedi: " + (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)));
+        if (window.showToast) window.showToast("Belge yüklenemedi: " + (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)), "error");
         return;
     }
     fileInput.value = "";
@@ -5925,6 +5928,7 @@ async function uploadPQRDoc() {
     renderPQRDetail();
     await loadPQRArchive();
     await loadProjects();
+    if (window.showToast) window.showToast("Belge başarıyla yüklendi.", "success");
 }
 
 async function deletePQRDoc(docId) {
@@ -5935,7 +5939,7 @@ async function deletePQRDoc(docId) {
     const params = new URLSearchParams({ reason: reason || "", deleted_by: "Kaynak Koordinatörü" });
     const res = await fetch(`/api/pqr/${p.id}/documents/${docId}?${params.toString()}`, { method: "DELETE" });
     if (!res.ok) {
-        alert("Belge silinemedi.");
+        if (window.showToast) window.showToast("Belge silinemedi.", "error");
         return;
     }
     await loadPQRDetailDocs();

@@ -646,7 +646,9 @@ def _build_api1104_specimen_meta(sp_type: str, wall_thickness_mm: float, is_thic
                 },
                 "test_purpose": "Tam Kesit Çekme (Full-Section Tensile) - OD <= 33.4 mm (1.315 in) küçük çaplı borularda tam boru kesiti çekilir.",
                 "acceptance_criteria": "Kopma gerilmesi SMTS üzerinde olmalı veya ana metalde kopma halinde minimum %95 SMTS sağlamalıdır.",
-                "extraction_location": f"Tam boru kesiti (Saat {clock})"
+                "extraction_location": f"Tam boru kesiti (Saat {clock})",
+                "coupon_index": 2,
+                "extraction_note": "Tam kesit çekme borunun tamamını tüketir — 2. test kuponundan alınır (API 1104 §5.6.2.2 / Tablo 3)",
             }
         return {
             "shape_type": "tensile",
@@ -1034,6 +1036,47 @@ def generate_api1104_specimen_locations(
         if not is_category_2:
             raw_locations.append({"id": "CVN-A1", "type": "Charpy CVN Set WM (Saat 03:00 Yan)", "angle_deg": 90, "clock": "03:00", "color": "#f59e0b"})
             raw_locations.append({"id": "CVN-A2", "type": "Charpy CVN Set HAZ (Saat 09:00 Yan)", "angle_deg": 270, "clock": "09:00", "color": "#d97706"})
+
+    # Aynı dikiş grubu (girth vs hot-tap alt dikişleri) içindeki açı çakışmalarını çöz
+    seam_groups: Dict[str, List[Dict[str, Any]]] = {}
+    for loc in raw_locations:
+        seam_key = str(loc.get("weld_seam") or "girth")
+        seam_groups.setdefault(seam_key, []).append(loc)
+
+    def _ang_dist(a: float, b: float) -> float:
+        d = abs((a - b) % 360.0)
+        return min(d, 360.0 - d)
+
+    for seam_items in seam_groups.values():
+        min_step = 12.0 if len(seam_items) <= 24 else 8.0
+        placed: List[float] = []
+        # Öncelik: CVN (12/3/6 saat kadranları) ve CTOD sabit kalır, çakışan SP-* kaydırılır
+        prioritized = sorted(
+            seam_items,
+            key=lambda x: (
+                0 if str(x.get("id", "")).startswith("CVN")
+                else (1 if str(x.get("id", "")).startswith("CTOD") else 2)
+            ),
+        )
+        for loc in prioritized:
+            base_a = float(loc.get("angle_deg", 0.0) or 0.0) % 360.0
+            cand = base_a
+            if any(_ang_dist(cand, p) < (min_step - 1e-6) for p in placed):
+                step_idx = 1
+                while step_idx * min_step <= 180.0:
+                    found = False
+                    for sign in (1.0, -1.0):
+                        trial = (base_a + sign * step_idx * min_step) % 360.0
+                        if all(_ang_dist(trial, p) >= (min_step - 1e-6) for p in placed):
+                            cand = round(trial, 1)
+                            found = True
+                            break
+                    if found:
+                        break
+                    step_idx += 1
+            loc["angle_deg"] = round(cand, 1)
+            loc["clock"] = _format_clock_pos(loc["angle_deg"])
+            placed.append(loc["angle_deg"])
 
     # Attach rich standardized dimension metadata to every specimen
     for loc in raw_locations:

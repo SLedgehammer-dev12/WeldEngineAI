@@ -1,35 +1,32 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "metadata": {
     "repository_name": "WPS",
     "application_name": "WeldEngineAI",
-    "indexed_at": "2026-10-13T10:49:00+03:00",
+    "indexed_at": "2026-12-02T18:34:00+03:00",
     "vcs_status": "git_repository",
     "staleness_threshold_days": 7,
     "freshness_score": 100,
     "metrics": {
-      "total_files": 105,
-      "text_files": 94,
-      "total_text_lines": 42150,
-      "language_distribution": {
-        "python": 25050,
-        "javascript": 13033,
-        "html": 2500,
-        "markdown": 1050,
-        "css": 231,
-        "ini": 39,
-        "mako": 22,
-        "txt": 17
+      "indexed_code_files": 161,
+      "python_files": 150,
+      "js_files": 11,
+      "language_distribution_lines": {
+        "python": 37155,
+        "javascript": 14601,
+        "html": 16249
       },
-      "binary_assets_mb": 43.8,
-      "total_endpoints": 62,
-      "passing_unit_tests": 555
+      "total_routes": 59,
+      "total_tables": 8,
+      "graph_nodes": 1486,
+      "graph_edges": 12325,
+      "passing_unit_tests": 661
     },
-    "token_metrics": {
-      "full_repo_tokens_est": 560000,
-      "index_tokens_est": 3250,
-      "compression_savings_pct": 99.42
+    "knowledge_graph": {
+      "tool": ".agents/skills/graphify/scripts/graphify.py",
+      "graph_path": ".graphify/graph.json",
+      "report_path": ".graphify/GRAPH_REPORT.md"
     }
   },
   "entry_points": [
@@ -38,6 +35,12 @@
       "path": "run.py",
       "type": "cli_runner",
       "purpose": "Launches Uvicorn ASGI server hosting backend.main:app on 127.0.0.1:8055"
+    },
+    {
+      "name": "desktop_launcher",
+      "path": "run_app.py",
+      "type": "desktop_runner",
+      "purpose": "Packaged desktop entrypoint launching Uvicorn and opening default browser"
     },
     {
       "name": "api_gateway",
@@ -49,122 +52,107 @@
       "name": "client_spa",
       "path": "static/index.html",
       "type": "browser_spa",
-      "purpose": "Single-page application dashboard loading app.js and Three.js 3D viewports"
+      "purpose": "Single-page application dashboard loading app.js, js/modules/*, and Three.js 3D viewports"
     }
   ],
   "modules": [
     {
       "path": "backend/engines/audit_engine.py",
-      "lines": 327,
-      "fan_in": 2,
-      "fan_out": 5,
-      "instability": 0.71,
+      "lines": 282,
+      "fan_in": 17,
       "role": "audit_orchestrator",
-      "summary": "Thin facade over backend/engines/audit/ evaluating candidate WPS against certified PQR"
+      "summary": "Facade over backend/engines/audit/ evaluating candidate WPS against certified PQR"
+    },
+    {
+      "path": "backend/engines/audit/base.py",
+      "lines": 291,
+      "fan_in": 39,
+      "role": "audit_core",
+      "summary": "Shared audit normalization, position matrices (groove + fillet), and check factories"
     },
     {
       "path": "backend/engines/asme_engine.py",
-      "lines": 653,
-      "fan_in": 5,
-      "fan_out": 0,
-      "instability": 0.0,
+      "lines": 765,
+      "fan_in": 15,
       "role": "core_engine",
-      "summary": "Calculates ASME Section IX QW-451 thickness/diameter qualification ranges"
+      "summary": "ASME Section IX QW-451 ranges and Section VIII Div 1 UCS-66 MDMT exemption"
     },
     {
       "path": "backend/engines/api1104_engine.py",
-      "lines": 1286,
-      "fan_in": 4,
-      "fan_out": 0,
-      "instability": 0.0,
+      "lines": 1293,
+      "fan_in": 23,
       "role": "core_engine",
-      "summary": "Calculates API 1104 22nd Ed. pipeline welding qualification ranges and Annex B rules"
+      "summary": "API 1104 22nd Ed. (incl. Addendum 1) Sec 5/10/12 qualification and Annex B hot-tap rules"
+    },
+    {
+      "path": "backend/engines/iso15614_engine.py",
+      "lines": 972,
+      "fan_in": 10,
+      "role": "core_engine",
+      "summary": "EN ISO 15614-1:2017+A1:2019 Level 1 & Level 2 qualification and specimen matrices"
     },
     {
       "path": "backend/engines/thermal_engine.py",
-      "lines": 1186,
-      "fan_in": 4,
-      "fan_out": 1,
-      "instability": 0.2,
+      "lines": 1437,
+      "fan_in": 18,
       "role": "core_engine",
-      "summary": "Implements EN 1011-2 Method A/B preheat models and 2D/3D cooling time t8/5 formulas"
+      "summary": "EN 1011-2 Method A/B preheat models and 2D/3D cooling time t8/5 formulas"
     },
     {
       "path": "backend/engines/pdf_engine.py",
-      "lines": 118,
-      "fan_in": 2,
-      "fan_out": 4,
-      "instability": 0.67,
+      "lines": 123,
       "role": "presentation_facade",
       "summary": "Sanitizing facade delegating to modular backend/engines/pdf/ (base, drawings, audit, wps, pqr)"
     },
     {
       "path": "backend/routes/pwps.py",
-      "lines": 382,
-      "fan_in": 1,
-      "fan_out": 6,
-      "instability": 0.85,
+      "lines": 372,
+      "fan_in": 11,
       "role": "router_facade",
-      "summary": "Thin HTTP router delegating domain calculations to modular backend/engines/pwps/"
+      "summary": "HTTP router delegating pWPS pass generation and validation to backend/engines/pwps/"
     },
     {
       "path": "backend/routes/pqr.py",
-      "lines": 808,
-      "fan_in": 1,
-      "fan_out": 7,
-      "instability": 0.87,
+      "lines": 833,
       "role": "router_facade",
-      "summary": "PQR HTTP router delegating cutting plan, evaluation, fit checks, and exports to backend/engines/pqr/"
+      "summary": "PQR HTTP router delegating specimen planning, evaluation, fit checks, and exports to backend/engines/pqr/"
     },
     {
-      "path": "backend/engines/pqr/",
-      "lines": 558,
-      "fan_in": 2,
-      "fan_out": 4,
-      "instability": 0.67,
-      "role": "domain_subpackage",
-      "summary": "Modular PQR subpackage containing schemas, fit_check, evaluation, planning, and export logic"
+      "path": "backend/engines/wpq_engine.py",
+      "lines": 157,
+      "role": "core_engine",
+      "summary": "ASME IX QW-300/QW-452 & API 1104 Sec 6 welder qualification evaluator"
     },
     {
       "path": "backend/database/seed_data.py",
-      "lines": 4277,
-      "fan_in": 6,
-      "fan_out": 0,
-      "instability": 0.0,
+      "lines": 4343,
+      "fan_in": 24,
       "role": "catalog_data",
-      "summary": "Verified manufacturer filler metal datasheets (Lincoln, ESAB, Böhler) and material tables"
+      "summary": "Manufacturer filler metal datasheets, API 5L/ASME base metals, and standard tables"
     },
     {
       "path": "backend/database/db.py",
-      "lines": 325,
-      "fan_in": 8,
-      "fan_out": 2,
-      "instability": 0.2,
+      "lines": 367,
+      "fan_in": 15,
       "role": "database_manager",
-      "summary": "SQLite connection pooling, schema initialization, and transaction management"
+      "summary": "SQLite db_connection() context manager, schema initialization, and materials/positions catalog"
     },
     {
       "path": "static/js/app.js",
-      "lines": 6970,
-      "fan_in": 1,
-      "fan_out": 62,
-      "instability": 0.98,
+      "lines": 6041,
       "role": "spa_controller",
-      "summary": "Client-side state management, UI tab navigation, DOM rendering, and API fetch calls"
+      "summary": "Master UI controller coordinating pWPS, PQR, and modular tabs (audit.js, projects.js, wpq.js, autosave.js)"
     }
   ],
-  "risk_surfaces": [
-    {
-      "path": "static/js/app.js",
-      "type": "complexity_god_file",
-      "risk_level": "medium",
-      "description": "Monolithic 6,970-line client script containing 7 business tab controllers"
-    },
-    {
-      "path": "backend/engines/pdf/",
-      "type": "presentation_subpackage",
-      "risk_level": "low",
-      "description": "Modular ReportLab drawing, styling, and document generators (decoupled from single god module)"
-    }
+  "skills": [
+    ".agents/skills/graphify/SKILL.md",
+    ".agents/skills/wps-development/SKILL.md",
+    ".agents/skills/repo-indexer/SKILL.md",
+    ".agents/skills/security-scan/SKILL.md",
+    ".agents/skills/code-quality/SKILL.md",
+    ".agents/skills/thermal-validation/SKILL.md",
+    ".agents/skills/api-contract/SKILL.md",
+    ".agents/skills/test-oracle/SKILL.md",
+    ".agents/skills/dependency-audit/SKILL.md"
   ]
 }

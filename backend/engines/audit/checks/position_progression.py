@@ -23,11 +23,14 @@ def check_position_progression(ctx: AuditContext) -> CheckResult:
     wps_prog = normalize_progression(ctx.wps_get("progression", "vertical_down"))
     
     if ctx.is_api:
-        # Roll vs Fixed check
-        if "1G" in pqr_pos and ("5G" in wps_pos or "6G" in wps_pos or "2G" in wps_pos):
+        # Roll vs Fixed check (Alın / Groove ve Köşe / Fillet pozisyonları)
+        is_groove_roll_to_fixed = "1G" in pqr_pos and ("5G" in wps_pos or "6G" in wps_pos or "2G" in wps_pos)
+        is_fillet_roll_to_fixed = "1F" in pqr_pos and any(k in wps_pos for k in ("2F", "5F", "6F"))
+        if is_groove_roll_to_fixed or is_fillet_roll_to_fixed:
+            roll_code = "1F Roll" if is_fillet_roll_to_fixed else "1G Roll"
             msg = (
-                "API 1104 Table 1 (5.4.2.5): Döner pozisyondan (1G Roll) sabit pozisyona "
-                "(Fixed) geçiş Essential Variable ihlalidir. Sabit pozisyon testi gereklidir."
+                f"API 1104 Table 1 (5.4.2.5): Döner pozisyondan ({roll_code}) sabit pozisyona "
+                f"(Fixed {wps_pos}) geçiş Essential Variable ihlalidir. Sabit pozisyon testi gereklidir."
             )
             violations.append(msg)
             checks.append(fail_check(
@@ -36,10 +39,11 @@ def check_position_progression(ctx: AuditContext) -> CheckResult:
                 msg
             ))
         else:
-            fixed_note = (
-                " (Fixed 5G döner 1G pozisyonunu kalifiye eder)"
-                if ("5G" in pqr_pos and "1G" in wps_pos) else ""
-            )
+            fixed_note = ""
+            if "5G" in pqr_pos and "1G" in wps_pos:
+                fixed_note = " (Fixed 5G döner 1G pozisyonunu kalifiye eder)"
+            elif ("5F" in pqr_pos or "6F" in pqr_pos) and "1F" in wps_pos:
+                fixed_note = f" (Fixed {pqr_pos} döner 1F köşe pozisyonunu kalifiye eder)"
             checks.append(pass_check(
                 "Kaynak Pozisyonu (5.4.2.5 Roll vs Fixed)",
                 "API 1104 5.4.2.5",
@@ -81,7 +85,7 @@ def check_position_progression(ctx: AuditContext) -> CheckResult:
         if fillet_geom:
             # ASME QW-461.4: köşe (fillet) kaynağı pozisyon matrisi
             allowed_pos = ASME_POSITION_MATRIX_FILLET.get(pqr_pos, [pqr_pos])
-            is_base_pos_qualified = wps_pos in allowed_pos
+            is_base_pos_qualified = wps_pos in allowed_pos or "ALL" in allowed_pos
             if not is_base_pos_qualified:
                 msg = (
                     f"ASME Section IX QW-461.4: PQR köşe pozisyonu ({pqr_pos}), "

@@ -437,7 +437,7 @@ class PositionVisualizer3D {    constructor(containerId) {
         if (!this.jointGroup) return;
         let pos = (position || '5G').toUpperCase();
         // Fillet pozisyonlarını eşdeğer oluk pozisyonuna eşle (görsel dönüş için)
-        const filletMap = { "1F": "1G", "2F": "2G", "3F": "3G", "4F": "4G", "5F": "5G" };
+        const filletMap = { "1F": "1G", "2F": "2G", "3F": "3G", "4F": "4G", "5F": "5G", "6F": "6G" };
         const fm = pos.match(/[1-6]F/);
         if (fm) pos = filletMap[fm[0]] || pos;
         if (pos.includes('1G')) {
@@ -475,23 +475,39 @@ class PositionVisualizer3D {    constructor(containerId) {
             emissiveIntensity: 0.85
         });
 
-        // Left Pipe Nipple (along Y axis locally)
+        // Pipe Nipple / Collar geometry
+        const isFilletPipe = /[1-6]F/i.test(String(position || ""));
         const pipeGeo1 = new THREE.CylinderGeometry(radius, radius, length / 2, 36, 1, true);
         const pipe1 = new THREE.Mesh(pipeGeo1, steelMat);
         pipe1.position.y = length / 4 + 0.1;
         this.jointGroup.add(pipe1);
 
-        // Right Pipe Nipple
-        const pipeGeo2 = new THREE.CylinderGeometry(radius, radius, length / 2, 36, 1, true);
-        const pipe2 = new THREE.Mesh(pipeGeo2, steelMat);
-        pipe2.position.y = -(length / 4 + 0.1);
-        this.jointGroup.add(pipe2);
+        if (isFilletPipe) {
+            // Köşe kaynağı (fillet): kayar manşon/branşman yakası + köşe kaynak dikişi
+            const collarR = radius + Math.min(0.45, Math.max(0.22, (thicknessMm / 12.0) * 0.35));
+            const collarGeo = new THREE.CylinderGeometry(collarR, collarR, length * 0.44, 36, 1, true);
+            const collar = new THREE.Mesh(collarGeo, steelMat);
+            collar.position.y = -(length * 0.22) - 0.05;
+            this.jointGroup.add(collar);
 
-        // Circumferential Weld Bead in middle
-        const beadGeo = new THREE.TorusGeometry(radius + 0.08, 0.35, 16, 36);
-        const bead = new THREE.Mesh(beadGeo, seamMat);
-        bead.rotation.x = Math.PI / 2;
-        this.jointGroup.add(bead);
+            const beadGeo = new THREE.TorusGeometry(radius + 0.18, 0.38, 16, 36);
+            const bead = new THREE.Mesh(beadGeo, seamMat);
+            bead.rotation.x = Math.PI / 2;
+            bead.position.y = -0.05;
+            this.jointGroup.add(bead);
+        } else {
+            // Right Pipe Nipple
+            const pipeGeo2 = new THREE.CylinderGeometry(radius, radius, length / 2, 36, 1, true);
+            const pipe2 = new THREE.Mesh(pipeGeo2, steelMat);
+            pipe2.position.y = -(length / 4 + 0.1);
+            this.jointGroup.add(pipe2);
+
+            // Circumferential Weld Bead in middle
+            const beadGeo = new THREE.TorusGeometry(radius + 0.08, 0.35, 16, 36);
+            const bead = new THREE.Mesh(beadGeo, seamMat);
+            bead.rotation.x = Math.PI / 2;
+            this.jointGroup.add(bead);
+        }
 
         // Build Animated Torch Group
         this.buildTorchModel(radius + 0.9);
@@ -504,6 +520,8 @@ class PositionVisualizer3D {    constructor(containerId) {
         const plateW = 6.0;
         const plateH = 8.0;
         const plateT = Math.min(Math.max((thicknessMm / 10.0) * 0.8, 0.4), 2.0);
+        const pos = String(position || "1G").toUpperCase();
+        const isFilletPlate = /[1-4]F/.test(pos);
 
         const steelMat = new THREE.MeshStandardMaterial({
             color: 0x475569,
@@ -518,6 +536,54 @@ class PositionVisualizer3D {    constructor(containerId) {
             emissive: 0x0284c7,
             emissiveIntensity: 0.4
         });
+
+        if (isFilletPlate) {
+            // T-Birleştirme Köşe Kaynağı (1F-4F): Yatay taban plakası + dik gövde plakası + üçgen köşe dikişi
+            const baseGeo = new THREE.BoxGeometry(plateW * 1.9, plateH, plateT);
+            const basePlate = new THREE.Mesh(baseGeo, steelMat);
+            this.jointGroup.add(basePlate);
+
+            const webH = plateW * 0.95;
+            const webGeo = new THREE.BoxGeometry(plateT, plateH, webH);
+            const webPlate = new THREE.Mesh(webGeo, steelMat);
+            webPlate.position.set(0, 0, plateT / 2 + webH / 2);
+            this.jointGroup.add(webPlate);
+
+            const leg = Math.min(0.65, Math.max(0.32, plateT * 0.65));
+            const filletShape = new THREE.Shape();
+            filletShape.moveTo(0, 0);
+            filletShape.lineTo(leg, 0);
+            filletShape.lineTo(0, leg);
+            filletShape.closePath();
+            const filletGeo = new THREE.ExtrudeGeometry(filletShape, { depth: plateH, bevelEnabled: false });
+            filletGeo.center();
+            filletGeo.rotateX(Math.PI / 2);
+            const filletRight = new THREE.Mesh(filletGeo, seamMat);
+            filletRight.position.set(plateT / 2 + leg * 0.35, 0, plateT / 2 + leg * 0.35);
+            this.jointGroup.add(filletRight);
+
+            const filletLeft = new THREE.Mesh(filletGeo, seamMat);
+            filletLeft.rotation.z = Math.PI;
+            filletLeft.position.set(-(plateT / 2 + leg * 0.35), 0, plateT / 2 + leg * 0.35);
+            this.jointGroup.add(filletLeft);
+
+            this.buildTorchModelPlate(plateT / 2 + 1.4);
+
+            if (pos.includes("1F")) {
+                // 1F Düz Köşe (Oluk 45° eğimli V teknesi)
+                this.jointGroup.rotation.set(-Math.PI / 2, 0, Math.PI / 4);
+            } else if (pos.includes("2F")) {
+                // 2F Yatay Köşe (taban yatay, gövde dik)
+                this.jointGroup.rotation.set(-Math.PI / 2, 0, 0);
+            } else if (pos.includes("3F")) {
+                // 3F Düşey Köşe (dikiş düşey eksende)
+                this.jointGroup.rotation.set(0, 0, 0);
+            } else if (pos.includes("4F")) {
+                // 4F Tavan Köşe (taban üstte, gövde aşağıda)
+                this.jointGroup.rotation.set(Math.PI / 2, 0, 0);
+            }
+            return;
+        }
 
         // Left Plate
         const p1Geo = new THREE.BoxGeometry(plateW, plateH, plateT);
@@ -540,16 +606,16 @@ class PositionVisualizer3D {    constructor(containerId) {
         this.buildTorchModelPlate(plateT / 2 + 1.2);
 
         // STRICT STANDARD POSITIONS FOR PLATE
-        if (position === '1G' || position.includes('1G')) {
+        if (pos === '1G' || pos.includes('1G')) {
             // 1G Flat: Horizontal on table
             this.jointGroup.rotation.set(-Math.PI / 2, 0, 0);
-        } else if (position === '2G' || position.includes('2G')) {
+        } else if (pos === '2G' || pos.includes('2G')) {
             // 2G: Vertical wall, horizontal weld
             this.jointGroup.rotation.set(0, 0, Math.PI / 2);
-        } else if (position === '3G' || position.includes('3G')) {
+        } else if (pos === '3G' || pos.includes('3G')) {
             // 3G: Vertical wall, vertical weld
             this.jointGroup.rotation.set(0, 0, 0);
-        } else if (position === '4G' || position.includes('4G')) {
+        } else if (pos === '4G' || pos.includes('4G')) {
             // 4G Overhead: Overhead position on ceiling
             this.jointGroup.rotation.set(Math.PI / 2, 0, 0);
         }

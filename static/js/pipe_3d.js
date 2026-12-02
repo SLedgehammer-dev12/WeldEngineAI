@@ -151,6 +151,23 @@ class PipeSpecimen3D {
         this.hoveredSpecimen = null;
         this.sectionMode = false;
         this.sectionPlane = null;
+        this.pipeOdMm = 219.1;
+        this._pipeRadius = 6.0;
+    }
+
+    setPipeDimensions(odMm, tMm = null, rebuild = true) {
+        const od = parseFloat(odMm);
+        if (!isNaN(od) && od > 0) {
+            this.pipeOdMm = od;
+            this._pipeRadius = Math.max(4.2, Math.min(6.8, (od / 219.1) * 6.0));
+        }
+        if (tMm !== null && !isNaN(parseFloat(tMm))) {
+            this.wallThicknessMm = parseFloat(tMm);
+        }
+        if (rebuild && this.productForm === "pipe" && this.scene) {
+            this.buildCoupon();
+            this.updateSpecimens(this.specimenData);
+        }
     }
 
     init() {
@@ -1219,7 +1236,7 @@ class PipeSpecimen3D {
     }
 
     buildPipeCoupon() {
-        const pipeRadius = 6.0;
+        const pipeRadius = this._pipeRadius || 6.0;
         const pipeLength = 17.0;
         this._pipeRadius = pipeRadius;
 
@@ -1248,18 +1265,27 @@ class PipeSpecimen3D {
         this.weldBead.rotation.y = Math.PI / 2;
         this.scene.add(this.weldBead);
 
-        // Top Clock Reference Indicator (12:00 Top Arrow)
+        // 4 Ana Saat Kadranı Referansı (12:00 / 03:00 / 06:00 / 09:00)
         const topMarkerGeo = new THREE.ConeGeometry(0.35, 0.9, 8);
         const topMarkerMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
         const topMarker = new THREE.Mesh(topMarkerGeo, topMarkerMat);
         topMarker.position.set(0, pipeRadius + 1.2, 0);
         topMarker.rotation.z = Math.PI;
         this.scene.add(topMarker);
+        this.extraMeshes.push(topMarker);
 
-        const topLabel = makeSpecimenLabelSprite("12:00 (Tepe / Top)", "#dc2626");
-        topLabel.position.set(0, pipeRadius + 2.2, 0);
-        topLabel.scale.set(3.0, 0.75, 1.0);
-        this.scene.add(topLabel);
+        [
+            { text: "12:00 (Tepe)", color: "#dc2626", y: pipeRadius + 2.2, z: 0 },
+            { text: "03:00 (Yan)", color: "#f59e0b", y: 0, z: pipeRadius + 1.8 },
+            { text: "06:00 (Dip)", color: "#64748b", y: -(pipeRadius + 1.8), z: 0 },
+            { text: "09:00 (Yan)", color: "#f59e0b", y: 0, z: -(pipeRadius + 1.8) },
+        ].forEach(ref => {
+            const sp = makeSpecimenLabelSprite(ref.text, ref.color, 18, true);
+            sp.position.set(0, ref.y, ref.z);
+            sp.scale.set(2.6, 0.65, 1.0);
+            this.scene.add(sp);
+            this.extraMeshes.push(sp);
+        });
     }
 
     buildPlateCoupon() {
@@ -1347,6 +1373,15 @@ class PipeSpecimen3D {
             mesh.add(edges);
             return mesh;
         }
+    }
+
+    _specimenScale(sp) {
+        const dims = (sp && sp.dimensions) ? sp.dimensions : {};
+        const t = parseFloat(dims.thickness_mm);
+        const w = parseFloat(dims.width_mm || dims.reduced_width_mm);
+        const sT = (!isNaN(t) && t > 0) ? Math.max(0.65, Math.min(1.65, t / 10.0)) : 1.0;
+        const sW = (!isNaN(w) && w > 0) ? Math.max(0.65, Math.min(1.55, w / 25.4)) : 1.0;
+        return { x: 1.0, y: sT, z: sW };
     }
 
     createSpecimenMesh(sp) {
@@ -1470,12 +1505,45 @@ class PipeSpecimen3D {
             mainMesh = new THREE.Mesh(geo, mat);
             modelGroup.add(mainMesh);
 
-            // 3-Bar Bundle indication for CVN set
-            const offsetBar = mainMesh.clone();
-            offsetBar.position.z += 0.35;
-            offsetBar.scale.set(0.9, 0.9, 0.9);
-            modelGroup.add(offsetBar);
+            // 3-Bar Bundle indication for CVN set (3 çubuklu standart set)
+            const barTop = mainMesh.clone();
+            barTop.position.z += 0.36;
+            barTop.scale.set(0.88, 0.88, 0.88);
+            modelGroup.add(barTop);
 
+            const barBtm = mainMesh.clone();
+            barBtm.position.z -= 0.36;
+            barBtm.scale.set(0.88, 0.88, 0.88);
+            modelGroup.add(barBtm);
+
+            modelGroup.rotation.x = -Math.PI / 2;
+
+        } else if (shapeType === "macro_hardness" || typeStr.includes("macro") || typeStr.includes("hardness") || typeStr.includes("makro") || typeStr.includes("sertlik")) {
+            // Enine dağlama kesiti (Makro & Vickers HV10)
+            const geo = new THREE.BoxGeometry(1.9, 0.45, 0.95);
+            const mat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.25 });
+            mainMesh = new THREE.Mesh(geo, mat);
+            modelGroup.add(mainMesh);
+            const weldGeo = new THREE.BoxGeometry(0.45, 0.48, 0.98);
+            const weldMat = new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0x78350f, emissiveIntensity: 0.25 });
+            modelGroup.add(new THREE.Mesh(weldGeo, weldMat));
+
+        } else if (shapeType === "ctod" || typeStr.includes("ctod")) {
+            // B×2B SENB CTOD kırılma mekaniği numunesi
+            const shape = new THREE.Shape();
+            shape.moveTo(-1.8, -0.65);
+            shape.lineTo(-0.14, -0.65);
+            shape.lineTo(0, 0.05);
+            shape.lineTo(0.14, -0.65);
+            shape.lineTo(1.8, -0.65);
+            shape.lineTo(1.8, 0.65);
+            shape.lineTo(-1.8, 0.65);
+            shape.closePath();
+            const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.55, bevelEnabled: false });
+            geo.center();
+            const mat = new THREE.MeshStandardMaterial({ color: 0x14b8a6, metalness: 0.82, roughness: 0.22 });
+            mainMesh = new THREE.Mesh(geo, mat);
+            modelGroup.add(mainMesh);
             modelGroup.rotation.x = -Math.PI / 2;
 
         } else if (shapeType === "discard" || typeStr.includes("discard") || typeStr.includes("atık")) {
@@ -1519,6 +1587,10 @@ class PipeSpecimen3D {
 
             modelGroup.rotation.x = -Math.PI / 2;
         }
+
+        // Orantılı kalınlık/genişlik ölçeklemesi (t ve width_mm bazlı)
+        const sc = this._specimenScale(sp);
+        modelGroup.scale.set(sc.x, sc.y, sc.z);
 
         // Attach specimen data to mesh for raycasting click
         if (mainMesh) {
@@ -1570,33 +1642,35 @@ class PipeSpecimen3D {
 
     layoutPipeSpecimens() {
         const isHotTap = this.manufacturingType === "hot_tap";
-        const pipeRadius = 6.0;
+        const pipeRadius = this._pipeRadius || 6.0;
 
         if (!isHotTap) {
             // Standard Pipe Girth Weld Coupon (API 1104 Fig. 3 / ASME QW-463.1(d)(e))
             this.specimenData.forEach((sp) => {
                 const rad = (sp.angle_deg * Math.PI) / 180.0;
-                const x = 0;
-                const y = Math.cos(rad) * pipeRadius;
-                const z = Math.sin(rad) * pipeRadius;
+                const isCoupon2 = sp.coupon_index === 2 || String(sp.shape_type || "").toLowerCase() === "full_section_tensile";
+                const x = isCoupon2 ? 11.3 : 0;
+                const y = isCoupon2 ? 0 : Math.cos(rad) * pipeRadius;
+                const z = isCoupon2 ? 0 : Math.sin(rad) * pipeRadius;
 
                 // 1. Cutout Cavity Mesh at base position on the pipe
                 const cavity = this.createCavityMesh(sp, rad, pipeRadius);
                 cavity.position.set(x, y, z);
-                cavity.rotation.x = -rad;
+                cavity.rotation.x = isCoupon2 ? 0 : -rad;
                 this.scene.add(cavity);
                 this.cavityMeshes.push(cavity);
 
                 // 2. Specimen Mesh Group
                 const group = this.createSpecimenMesh(sp);
                 group.position.set(x, y, z);
-                group.rotation.x = -rad;
+                group.rotation.x = isCoupon2 ? 0 : -rad;
 
-                // Exploded target position: radial outward by 7.2 units
+                // Exploded target position: radial outward by 7.2 units (Kupon #2 eksenel sağa açılır)
                 const expDistance = 7.2;
-                const expY = Math.cos(rad) * (pipeRadius + expDistance);
-                const expZ = Math.sin(rad) * (pipeRadius + expDistance);
-                const explodedPos = new THREE.Vector3(x, expY, expZ);
+                const expX = isCoupon2 ? x + 3.5 : x;
+                const expY = isCoupon2 ? y + 3.0 : Math.cos(rad) * (pipeRadius + expDistance);
+                const expZ = isCoupon2 ? z : Math.sin(rad) * (pipeRadius + expDistance);
+                const explodedPos = new THREE.Vector3(expX, expY, expZ);
 
                 group.userData = {
                     specimen: sp,
@@ -2302,13 +2376,15 @@ class SpecimenDetailViewer3D {
             const weld = new THREE.Mesh(weldGeo, weldMat);
             group.add(weld);
 
-            // CAD Callout Leader Arrows
-            const calloutW = makeSpecimenLabelSprite("W_red = 19 mm", "#10b981", 16, true);
+            // CAD Callout Leader Arrows (standart dimensions alanından dinamik okunur)
+            const wRed = sp.dimensions?.reduced_width_mm || sp.dimensions?.width_mm || 19;
+            const rVal = sp.dimensions?.corner_radius_mm ?? 25;
+            const calloutW = makeSpecimenLabelSprite(`W_red = ${wRed} mm`, "#10b981", 16, true);
             calloutW.position.set(0, 1.2, 0);
             calloutW.scale.set(2.4, 0.65, 1);
             group.add(calloutW);
 
-            const calloutR = makeSpecimenLabelSprite("R = 25 mm", "#38bdf8", 16, true);
+            const calloutR = makeSpecimenLabelSprite(`R = ${rVal} mm`, "#38bdf8", 16, true);
             calloutR.position.set(1.0, 1.2, 0);
             calloutR.scale.set(2.0, 0.65, 1);
             group.add(calloutR);
@@ -2446,13 +2522,14 @@ class SpecimenDetailViewer3D {
             const hazGeoR = new THREE.BufferGeometry().setFromPoints(hazPointsR);
             group.add(new THREE.Line(hazGeoR, hazMat));
 
-            const calloutMacro = makeSpecimenLabelSprite("API 1104 Tablo B.4 Makro & Vickers (≤350 HV10)", "#fbbf24", 16, true);
+            const macroRef = sp.standard_ref || "Makro Dağlama & Vickers (HV10)";
+            const calloutMacro = makeSpecimenLabelSprite(macroRef, "#fbbf24", 16, true);
             calloutMacro.position.set(0, 1.35, 0);
             calloutMacro.scale.set(4.0, 0.7, 1);
             group.add(calloutMacro);
 
         } else if (shapeType === "discard" || typeStr.includes("discard") || typeStr.includes("atık")) {
-            // ASME Section IX QW-463.1(a) Plate Run-off Discard End Tab
+            // Plate Run-off Discard End Tab (ASME QW-463.1(a) / EN ISO 15614-1 Şekil 1)
             const geo = new THREE.BoxGeometry(4.8, 0.85, 0.65);
             const mat = new THREE.MeshStandardMaterial({
                 color: 0x64748b,
@@ -2468,7 +2545,8 @@ class SpecimenDetailViewer3D {
             );
             group.add(edges);
 
-            const calloutDisc = makeSpecimenLabelSprite("ASME QW-463.1(a) Atık Uç (Discard Tab)", "#94a3b8", 16, true);
+            const discRef = sp.standard_ref ? `${sp.standard_ref} Atık Uç` : "Atık Uç (Discard Tab)";
+            const calloutDisc = makeSpecimenLabelSprite(discRef, "#94a3b8", 16, true);
             calloutDisc.position.set(0, 1.25, 0);
             calloutDisc.scale.set(3.6, 0.7, 1);
             group.add(calloutDisc);

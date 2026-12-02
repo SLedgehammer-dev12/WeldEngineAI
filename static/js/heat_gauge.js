@@ -16,8 +16,15 @@ class HeatInputGauge {
 
     update(heatInputKjMm, targetRef = 1.0, isCategory2 = false, isThinWall = false, isAnnexB = false, wallThicknessMm = null, limits = null) {
         if (!this.ctx) return;
+        this._lastArgs = [heatInputKjMm, targetRef, isCategory2, isThinWall, isAnnexB, wallThicknessMm, limits];
         this.targetValue = Math.min(Math.max(heatInputKjMm, this.minVal), this.maxVal);
         this.render(this.targetValue, targetRef, isCategory2, isThinWall, isAnnexB, wallThicknessMm, limits);
+    }
+
+    redraw() {
+        if (this._lastArgs) {
+            this.update(...this._lastArgs);
+        }
     }
 
     render(val, targetRef, isCategory2, isThinWall, isAnnexB, wallThicknessMm, limits) {
@@ -27,6 +34,7 @@ class HeatInputGauge {
         const cx = w / 2;
         const cy = h * 0.72;
         const radius = w * 0.42;
+        const isLight = document.documentElement.classList.contains("theme-workshop");
 
         ctx.clearRect(0, 0, w, h);
 
@@ -38,7 +46,7 @@ class HeatInputGauge {
         ctx.beginPath();
         ctx.arc(cx, cy, radius, startAngle, endAngle);
         ctx.lineWidth = 14;
-        ctx.strokeStyle = '#1e293b';
+        ctx.strokeStyle = isLight ? '#cbd5e1' : '#1e293b';
         ctx.stroke();
 
         // Color Zones
@@ -108,9 +116,9 @@ class HeatInputGauge {
         ctx.moveTo(0, -3);
         ctx.lineTo(radius - 16, 0);
         ctx.lineTo(0, 3);
-        ctx.fillStyle = '#f8fafc';
-        ctx.shadowColor = '#000000';
-        ctx.shadowBlur = 6;
+        ctx.fillStyle = isLight ? '#0f172a' : '#f8fafc';
+        ctx.shadowColor = isLight ? 'rgba(15, 23, 42, 0.2)' : '#000000';
+        ctx.shadowBlur = isLight ? 2 : 6;
         ctx.fill();
 
         ctx.restore();
@@ -118,22 +126,22 @@ class HeatInputGauge {
         // Center Pivot
         ctx.beginPath();
         ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-        ctx.fillStyle = '#38bdf8';
+        ctx.fillStyle = isLight ? '#0284c7' : '#38bdf8';
         ctx.fill();
 
         // Labels
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = isLight ? '#475569' : '#94a3b8';
         ctx.font = '10px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.fillText('0.0', cx - radius * 0.75, cy + 18);
         ctx.fillText(`${this.maxVal.toFixed(1)} kJ/mm`, cx + radius * 0.65, cy + 18);
 
         // Digital Display
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = isLight ? '#0f172a' : '#f8fafc';
         ctx.font = 'bold 20px "JetBrains Mono", monospace';
         ctx.fillText(`${val.toFixed(3)}`, cx, cy - 20);
 
-        ctx.fillStyle = '#64748b';
+        ctx.fillStyle = isLight ? '#475569' : '#64748b';
         ctx.font = '10px "Plus Jakarta Sans", sans-serif';
         ctx.fillText('ISIL GİRDİ (HEAT INPUT)', cx, cy - 42);
     }
