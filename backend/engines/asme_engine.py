@@ -24,7 +24,8 @@ def get_asme_test_specimens_and_range(
     deposit_thickness_t_mm: Optional[float] = None,
     product_form: str = "pipe",
     pipe_od_mm: float = 219.1,
-    single_pass_over_13mm: bool = False
+    single_pass_over_13mm: bool = False,
+    is_fillet: bool = False,
 ) -> Dict[str, Any]:
     """
     ASME BPVC Section IX (2023) Table QW-451.1:
@@ -50,6 +51,53 @@ def get_asme_test_specimens_and_range(
     notes = []
 
     proc_norm = welding_process.upper() if welding_process else "SMAW"
+
+    if is_fillet:
+        pf_norm = (product_form or "pipe").lower()
+        macro_count = 5 if pf_norm == "plate" else 4
+        fig_ref = "Figure QW-462.4(a) (Plaka — 5 kesit)" if pf_norm == "plate" else "Figure QW-462.4(d) (Boru — 4 çeyrek)"
+        notes = [
+            f"ASME BPVC Section IX Table QW-451.3 ({fig_ref}): Köşe kaynağı prosedür kalifikasyonunda "
+            f"çekme veya eğme deneyi yapılmaz; {macro_count} adet makro kesit incelemesi (QW-183) zorunludur.",
+            "Table QW-451.3: Başarılı köşe kaynağı PQR tüm temel metal kalınlıklarını ve tüm köşe boyutlarını niteler.",
+        ]
+        return {
+            "standard": "ASME BPVC Section IX (2023)",
+            "table_reference": "Table QW-451.3 (Fillet-Weld Procedure Qualification)",
+            "coupon_thickness_T_mm": T,
+            "deposited_thickness_t_mm": t,
+            "qualified_thickness_range": {
+                "min_base_metal_mm": 1.5,
+                "max_base_metal_mm": 200.0,
+                "max_weld_metal_mm": 200.0,
+                "display": "Tüm kalınlıklar & Tüm köşe boyutları (QW-451.3)",
+            },
+            "specimens": {
+                "tensile": 0,
+                "root_bend": 0,
+                "face_bend": 0,
+                "side_bend": 0,
+                "charpy_impact": 0,
+                "macro": macro_count,
+                "macro_hardness": macro_count,
+            },
+            "total_destructive_tests": macro_count,
+            "total_destructive_count": macro_count,
+            "impact_details": None,
+            "rule_basis": f"Table QW-451.3: {macro_count} Makro Kesit ({fig_ref})",
+            "notes": notes,
+            "footnote_refs": {},
+            "footnote_legend": {},
+            "layout_coordinates": generate_asme_specimen_locations(
+                coupon_thickness_T_mm=T,
+                pipe_od_mm=pipe_od_mm,
+                product_form=product_form,
+                impact_testing_required=False,
+                side_bend_substitution=False,
+                is_fillet=True,
+            ),
+        }
+
     is_note3_eligible_proc = proc_norm in ["SMAW", "SAW", "GMAW", "PAW", "GTAW"]
 
     # Table QW-451.1 standard thickness ranges
@@ -488,15 +536,78 @@ def generate_asme_specimen_locations(
     pipe_od_mm: float = 219.1,
     product_form: str = "pipe",
     impact_testing_required: bool = False,
-    side_bend_substitution: bool = False
+    side_bend_substitution: bool = False,
+    is_fillet: bool = False,
 ) -> List[Dict[str, Any]]:
     """
     Generates authentic 3D specimen coordinates, standard figures, and CAD dimensions
-    adhering to ASME Section IX QW-463.1(d)/(e) for Pipe and QW-463.1(a) for Plate.
+    adhering to ASME Section IX QW-463.1(d)/(e) for Pipe, QW-463.1(a) for Plate,
+    and QW-462.4(a)/(d) for Fillet welds.
     """
     t = round(coupon_thickness_T_mm, 2)
     locations = []
-    use_side_bends = (coupon_thickness_T_mm >= 19.0) or side_bend_substitution
+
+    if is_fillet:
+        if product_form == "plate":
+            locations = [{
+                "id": "ASME-PL-DISC1",
+                "type": "Discard (Atık Uç)",
+                "shape_type": "discard",
+                "standard_ref": "ASME QW-462.4(a)",
+                "clock": "Üst Kenar",
+                "angle_deg": 0,
+                "color": "#64748b",
+                "dimensions": {"length_mm": 150.0, "width_mm": 25.0, "thickness_mm": t, "reduced_width_mm": 25.0, "display_str": f"150 × 25 × {t} mm (Atık)"},
+                "test_purpose": "Kupon Başlangıç Atık Kesiti.",
+                "acceptance_criteria": "Test edilmez, hurdaya ayrılır.",
+                "extraction_location": "Plaka başlangıç kenarı",
+            }]
+            for i in range(1, 6):
+                locations.append({
+                    "id": f"ASME-PL-MAC{i}",
+                    "type": f"Macro Examination {i} (Köşe)",
+                    "shape_type": "macro_hardness",
+                    "standard_ref": "ASME Figure QW-462.4(a) / QW-183",
+                    "clock": f"Kesit {i}/5",
+                    "angle_deg": 0,
+                    "color": "#f59e0b",
+                    "dimensions": {"length_mm": 50.0, "width_mm": 25.0, "thickness_mm": t, "reduced_width_mm": 25.0, "display_str": f"50 × 25 × {t} mm (Makro)"},
+                    "test_purpose": "Köşe Kaynağı Makroskopik İnceleme (QW-183) - Kök nüfuziyeti ve tam ergime.",
+                    "acceptance_criteria": "Çatlak olmamalı, kök füzyonu tam ve eşit bacak farkı <= 3.2 mm olmalıdır.",
+                    "extraction_location": f"Köşe dikişi boyunca 5 eşit kesitten {i}. bölüm",
+                })
+            locations.append({
+                "id": "ASME-PL-DISC2",
+                "type": "Discard (Atık Uç)",
+                "shape_type": "discard",
+                "standard_ref": "ASME QW-462.4(a)",
+                "clock": "Alt Kenar",
+                "angle_deg": 0,
+                "color": "#64748b",
+                "dimensions": {"length_mm": 150.0, "width_mm": 25.0, "thickness_mm": t, "reduced_width_mm": 25.0, "display_str": f"150 × 25 × {t} mm (Atık)"},
+                "test_purpose": "Kupon Bitiş Atık Kesiti.",
+                "acceptance_criteria": "Test edilmez, hurdaya ayrılır.",
+                "extraction_location": "Plaka bitiş kenarı",
+            })
+        else:
+            clocks_pipe = [(0, "12:00", "Tepe"), (90, "03:00", "Sağ"), (180, "06:00", "Dip"), (270, "09:00", "Sol")]
+            for idx, (ang, clk, desc) in enumerate(clocks_pipe, start=1):
+                locations.append({
+                    "id": f"ASME-F-MAC{idx}",
+                    "type": f"Macro Examination {idx} ({clk})",
+                    "shape_type": "macro_hardness",
+                    "standard_ref": "ASME Figure QW-462.4(d) / QW-183",
+                    "angle_deg": ang,
+                    "clock": clk,
+                    "color": "#f59e0b",
+                    "dimensions": {"length_mm": 50.0, "width_mm": 25.0, "thickness_mm": t, "reduced_width_mm": 25.0, "display_str": f"50 × 25 × {t} mm (Makro)"},
+                    "test_purpose": "Köşe Kaynağı Makroskopik İnceleme (QW-183) - Tam kök nüfuziyeti ve füzyon.",
+                    "acceptance_criteria": "Çatlak yok; köke kadar tam ergime ve bacak farkı <= 3.2 mm.",
+                    "extraction_location": f"Saat {clk} ({ang}°) - {desc} kadran",
+                })
+        return locations
+
+    use_side_bends = (coupon_thickness_T_mm >= 19.0) or (side_bend_substitution and coupon_thickness_T_mm >= 10.0)
 
     if product_form == "plate":
         # ASME Section IX Figure QW-463.1(a) Plate Order:
@@ -693,29 +804,29 @@ def generate_asme_specimen_locations(
                 "extraction_location": "Saat 07:30 (225°) - Alt sol kadran"
             },
             {
-                "id": "ASME-B2",
-                "type": bend_type_2,
-                "shape_type": b_shape_2,
-                "standard_ref": "ASME Figure QW-462.2",
-                "angle_deg": 315,
-                "clock": "10:30",
-                "color": "#6366f1",
-                "dimensions": {"length_mm": 150.0, "width_mm": bend_w, "thickness_mm": t, "reduced_width_mm": bend_w, "corner_radius_mm": 3.0, "display_str": f"150 × {bend_w} × {t} mm"},
-                "test_purpose": "Enine Eğme Testi (QW-160) - Yüzey/yan füzyon kontrolü.",
-                "acceptance_criteria": "180° bükmede 3.2 mm'den büyük süreksizlik olmamalıdır.",
-                "extraction_location": "Saat 10:30 (315°) - Üst sol kadran"
-            },
-            {
                 "id": "ASME-B3",
                 "type": "Side Bend 3" if use_side_bends else "Root Bend 2",
                 "shape_type": "side_bend" if use_side_bends else "root_bend",
                 "standard_ref": "ASME Figure QW-462.2",
-                "angle_deg": 165,
-                "clock": "05:30",
+                "angle_deg": 315,
+                "clock": "10:30",
                 "color": "#3b82f6",
                 "dimensions": {"length_mm": 150.0, "width_mm": bend_w, "thickness_mm": t, "reduced_width_mm": bend_w, "corner_radius_mm": 3.0, "display_str": f"150 × {bend_w} × {t} mm"},
-                "test_purpose": "Enine Eğme Testi (QW-160) - İlave kök/yan kontrolü.",
+                "test_purpose": "Enine Eğme Testi (QW-160) - Kök/yan füzyon kontrolü (ASME-B1 karşısı).",
                 "acceptance_criteria": "180° bükmede 3.2 mm'den büyük çatlak olmamalıdır.",
+                "extraction_location": "Saat 10:30 (315°) - Üst sol kadran"
+            },
+            {
+                "id": "ASME-B2",
+                "type": bend_type_2,
+                "shape_type": b_shape_2,
+                "standard_ref": "ASME Figure QW-462.2",
+                "angle_deg": 165,
+                "clock": "05:30",
+                "color": "#6366f1",
+                "dimensions": {"length_mm": 150.0, "width_mm": bend_w, "thickness_mm": t, "reduced_width_mm": bend_w, "corner_radius_mm": 3.0, "display_str": f"150 × {bend_w} × {t} mm"},
+                "test_purpose": "Enine Eğme Testi (QW-160) - Yüzey/yan füzyon kontrolü.",
+                "acceptance_criteria": "180° bükmede 3.2 mm'den büyük süreksizlik olmamalıdır.",
                 "extraction_location": "Saat 05:30 (165°) - Alt bölge"
             },
             {

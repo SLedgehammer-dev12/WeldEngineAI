@@ -89,7 +89,8 @@ def get_api1104_test_specimens(
     is_annex_b: bool = False,
     hot_tap_view: Optional[str] = None,
     is_repair: bool = False,
-    repair_type: str = "full_thickness"
+    repair_type: str = "full_thickness",
+    is_fillet: bool = False,
 ) -> Dict[str, Any]:
     """
     Determines the number and types of destructive test specimens.
@@ -274,6 +275,17 @@ def get_api1104_test_specimens(
             active_seam = None
 
             
+    elif is_fillet:
+        # Section 5.8 - Fillet Weld Procedure Qualification (Figure 10/11)
+        table_ref = "Section 5.8 (Fillet Weld Procedure Qualification — Fig. 10/11)"
+        nick_break = 4
+        notes.append(
+            "API 1104 §5.8.2 (Köşe Kaynağı / Fillet Weld): Çekme veya eğme testi uygulanmaz; "
+            "4 adet Nick-Break (kırılma/makro kesit) numunesi 12:00, 03:00, 06:00 ve 09:00 kadranlarından alınır."
+        )
+        if od_mm < 60.3:
+            notes.append("Boru OD < 60.3 mm (2.375 in): 4 köşe numunesini çıkarmak için iki (2) adet deneme kaynağı yapılmalıdır (§5.8.1).")
+
     elif is_mechanized:
         # Section 12 - Table 22
         table_ref = "Table 22 (Mechanized Welding Procedure Qualification)"
@@ -343,8 +355,8 @@ def get_api1104_test_specimens(
                 nick_break = 4
                 side_bend = 8
 
-    # Nick-break RT/UT substitution rule (Table 3 Footnote b)
-    if not is_mechanized and not is_annex_b and nick_break > 0:
+    # Nick-break RT/UT substitution rule (Table 3 Footnote b — butt welds only, not fillet §5.8)
+    if not is_mechanized and not is_annex_b and not is_fillet and nick_break > 0:
         if rt_ut_substitution:
             notes.append(f"Table 3 Dipnot (b) uygulandı: Section 9 uyarınca onaylı RT veya UT yapıldığı için {nick_break} adet Nick-Break testi muaf tutulmuştur.")
             nick_break = 0
@@ -456,6 +468,17 @@ def get_api1104_test_specimens(
         if nick_break > 0:
             _fn("nick_break", "B3-b", "Tablo B.3", "b",
                 "Tablo B.3 Dipnot (b): Nick-break artıklarından yüz eğme numunesi hazırlanabilir (şirket opsiyonu).")
+    elif is_fillet:
+        # Section 5.8 - Fillet Weld Procedure Qualification (Figure 10/11)
+        table_ref = "Section 5.8 (Fillet Weld Procedure Qualification — Fig. 10/11)"
+        nick_break = 4
+        notes.append(
+            "API 1104 §5.8.2 (Köşe Kaynağı / Fillet Weld): Çekme veya eğme testi uygulanmaz; "
+            "4 adet Nick-Break (kırılma/makro kesit) numunesi 12:00, 03:00, 06:00 ve 09:00 kadranlarından alınır."
+        )
+        if od_mm < 60.3:
+            notes.append("Boru OD < 60.3 mm (2.375 in): 4 köşe numunesini çıkarmak için iki (2) adet deneme kaynağı yapılmalıdır (§5.8.1).")
+
     elif is_mechanized:
         if tensile > 0 and requires_small_dia_tensile and od_mm <= 114.3:
             _fn("tensile", "T22-a", "Tablo 22", "a",
@@ -464,7 +487,7 @@ def get_api1104_test_specimens(
         if tensile > 0 and requires_small_dia_tensile and od_mm <= 114.3:
             _fn("tensile", "T3-a", "Table 3", "a",
                 "Table 3 Dipnot (a): Nominal SMYS değeri X42'den (42.1 ksi) büyük malzemelerde minimum bir çekme testi zorunludur.")
-        if nick_break > 0 and not rt_ut_substitution:
+        if not is_fillet and nick_break > 0 and not rt_ut_substitution:
             _fn("nick_break", "T3-b", "Table 3", "b",
                 "Table 3 Dipnot (b): Section 9 kabul kriterlerini sağlayan RT veya UT ile nick-break testleri ikame edilebilir.")
         if od_mm < 60.3:
@@ -508,7 +531,8 @@ def get_api1104_test_specimens(
         hot_tap_fitting=hot_tap_fitting,
         is_annex_a=is_annex_a,
         is_repair=is_repair,
-        repair_type=repair_type
+        repair_type=repair_type,
+        is_fillet=is_fillet,
     )
 
     return {
@@ -789,7 +813,8 @@ def generate_api1104_specimen_locations(
     hot_tap_fitting: str = "split_tee",
     is_annex_a: bool = False,
     is_repair: bool = False,
-    repair_type: str = "full_thickness"
+    repair_type: str = "full_thickness",
+    is_fillet: bool = False,
 ) -> List[Dict[str, Any]]:
     """
     Generates exact circumferential clock positions (degrees and hours:minutes)
@@ -958,6 +983,19 @@ def generate_api1104_specimen_locations(
                     {"id": f"{prefix}-SB-RB4", "type": "Manşon-Branşman Köşe Kök Eğme (09:00)", "angle_deg": 288, "clock": "09:36", "color": "#3b82f6", "weld_seam": "sleeve_branch_fillet"},
                     {"id": f"{prefix}-SB-MAC4", "type": "Manşon-Branşman Köşe Makro + HV10 (10:15)", "angle_deg": 308, "clock": "10:15", "color": "#f59e0b", "weld_seam": "sleeve_branch_fillet"},
                 ]
+    elif is_fillet and not is_annex_b and not is_repair:
+        # API 1104 §5.8.2 (Figure 10/11): 4 adet Fillet Nick-Break 12:00, 03:00, 06:00, 09:00
+        raw_locations = []
+        for idx in range(max(4, nick_break_count)):
+            angle = round((idx * 360.0 / max(4, nick_break_count)) % 360.0, 1)
+            raw_locations.append({
+                "id": f"F-NB-{idx + 1}",
+                "type": f"Köşe Nick-Break {idx + 1}",
+                "angle_deg": angle,
+                "clock": _format_clock_pos(angle),
+                "color": "#ef4444",
+                "weld_seam": "fillet",
+            })
     else:
         # Section 5 (Table 3) / Section 12 (Table 22) mekanik numuneler:
         # specimens sözlüğündeki tensile / nick_break / bend sayılarını BİREBİR
@@ -971,7 +1009,9 @@ def generate_api1104_specimen_locations(
         nick_list = (["Nick-Break"] if nick_break_count == 1
                      else [f"Nick-Break {i + 1}" for i in range(nick_break_count)])
         if is_thick:
-            bend_list = [f"Side Bend {i + 1}" for i in range(bend_count)]
+            half_sb = bend_count // 2
+            bend_a = [f"Side Bend {i + 1}" for i in range(half_sb)]
+            bend_b = [f"Side Bend {i + 1}" for i in range(half_sb, bend_count)]
         else:
             if bend_count == 2:
                 n_root, n_face = 2, 0
@@ -981,11 +1021,11 @@ def generate_api1104_specimen_locations(
                 n_root, n_face = 4, 4
             else:
                 n_root, n_face = bend_count, 0
-            bend_list = ([f"Root Bend {i + 1}" for i in range(n_root)]
-                         + [f"Face Bend {i + 1}" for i in range(n_face)])
+            bend_a = [f"Root Bend {i + 1}" for i in range(n_root)]
+            bend_b = [f"Face Bend {i + 1}" for i in range(n_face)]
 
-        # Tipik çevresel dağılım: tensile → nick-break → bend döngüsü
-        buckets = [tens_list, nick_list, bend_list]
+        # Figure 3 simetrik çevresel dağılım: her yarıda/kadranda [T, NB, RB/SB1, FB/SB2]
+        buckets = [b for b in (tens_list, nick_list, bend_a, bend_b) if b]
         distrib_ordered: List[str] = []
         while any(buckets):
             for b in buckets:
@@ -993,9 +1033,10 @@ def generate_api1104_specimen_locations(
                     distrib_ordered.append(b.pop(0))
 
         total = len(distrib_ordered)
+        start_offset = 30.0 if total == 8 else (15.0 if total == 16 else 0.0)
         raw_locations = []
         for idx, label in enumerate(distrib_ordered):
-            angle = round(idx * 360.0 / total, 1) if total else 0.0
+            angle = round((start_offset + idx * 360.0 / total) % 360.0, 1) if total else 0.0
             clock = _format_clock_pos(angle)
             low = label.lower()
             if "full" in low or "tensile" in low:

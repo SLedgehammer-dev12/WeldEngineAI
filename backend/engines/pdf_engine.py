@@ -40,6 +40,7 @@ from backend.engines.pdf import (
     generate_api1104_pqr_pdf as _generate_api1104_pqr_pdf,
     generate_iso15614_wpqr_pdf as _generate_iso15614_wpqr_pdf,
     generate_pqr_pdf as _generate_pqr_pdf,
+    generate_wpq_certificate_pdf as _generate_wpq_certificate_pdf,
 )
 
 
@@ -89,6 +90,11 @@ def generate_pwps_pdf(pwps_data: Dict[str, Any]) -> bytes:
     return _generate_pwps_pdf(pwps_data)
 
 
+def generate_wpq_certificate_pdf(record: Dict[str, Any]) -> bytes:
+    """Produces an official A4 WPQ (Welder) or WOPQ (Welding Operator) Qualification Certificate PDF."""
+    return _generate_wpq_certificate_pdf(record)
+
+
 __all__ = [
     "FONT_REGULAR",
     "FONT_BOLD",
@@ -119,5 +125,6 @@ __all__ = [
     "generate_api1104_pqr_pdf",
     "generate_iso15614_wpqr_pdf",
     "generate_pqr_pdf",
-    "generate_pwps_pdf"
+    "generate_pwps_pdf",
+    "generate_wpq_certificate_pdf",
 ]

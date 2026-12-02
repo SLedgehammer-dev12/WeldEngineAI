@@ -430,7 +430,8 @@ def get_iso15614_test_specimens_and_range(
     impact_testing_required: Optional[bool] = None,
     is_multi_pass: bool = True,
     is_sour: bool = False,
-    pwht_applied: bool = False
+    pwht_applied: bool = False,
+    is_fillet: bool = False,
 ) -> Dict[str, Any]:
     """
     EN ISO 15614-1 Tablo 1 Test Matrisi ve Nitelendirme Kapsamı:
@@ -446,36 +447,48 @@ def get_iso15614_test_specimens_and_range(
     od = _require_positive(pipe_od_mm, "Boru dış çapı (D)") if is_pipe and pipe_od_mm else (219.1 if is_pipe else None)
 
     # 1. Destructive Specimen Breakdown
-    tensile_count = 2
-
-    use_side_bends = t >= 12.0
-    if use_side_bends:
+    if is_fillet:
+        # EN ISO 15614-1 Tablo 2: Köşe kaynağında (T-birleştirme) çekme, eğme ve darbe testi yoktur;
+        # 2 adet makroskopik muayene (ISO 17639) + Seviye 2'de 1 adet sertlik (ISO 9015-1) zorunludur.
+        tensile_count = 0
         root_bend_count = 0
         face_bend_count = 0
-        side_bend_count = 4
-    else:
-        root_bend_count = 2
-        face_bend_count = 2
         side_bend_count = 0
-
-    # Impact Testing logic:
-    # Level 2 requires impact testing if t >= 12 mm for impact-rated parent steels,
-    # OR if specified by design code (or user impact_testing_required = True).
-    needs_impact = False
-    if impact_testing_required is True:
-        needs_impact = True
-    elif impact_testing_required is False:
         needs_impact = False
+        charpy_count = 0
+        hardness_count = 1 if level == 2 else 0
+        macro_count = 2
     else:
-        # Auto evaluation: Level 2 default for t >= 12 mm or toughness groups
-        if level == 2 and t >= 12.0:
-            needs_impact = True
-        elif level == 2 and material_group in ["1.2", "1.3", "1.4", "2.1", "2.2", "3.1", "10.1", "10.2"]:
-            needs_impact = True
+        tensile_count = 2
 
-    charpy_count = 6 if needs_impact else 0  # 3 weld metal + 3 HAZ
-    hardness_count = 1 if level == 2 else 0
-    macro_count = 1
+        use_side_bends = t >= 12.0
+        if use_side_bends:
+            root_bend_count = 0
+            face_bend_count = 0
+            side_bend_count = 4
+        else:
+            root_bend_count = 2
+            face_bend_count = 2
+            side_bend_count = 0
+
+        # Impact Testing logic:
+        # Level 2 requires impact testing if t >= 12 mm for impact-rated parent steels,
+        # OR if specified by design code (or user impact_testing_required = True).
+        needs_impact = False
+        if impact_testing_required is True:
+            needs_impact = True
+        elif impact_testing_required is False:
+            needs_impact = False
+        else:
+            # Auto evaluation: Level 2 default for t >= 12 mm or toughness groups
+            if level == 2 and t >= 12.0:
+                needs_impact = True
+            elif level == 2 and material_group in ["1.2", "1.3", "1.4", "2.1", "2.2", "3.1", "10.1", "10.2"]:
+                needs_impact = True
+
+        charpy_count = 6 if needs_impact else 0  # 3 weld metal + 3 HAZ
+        hardness_count = 1 if level == 2 else 0
+        macro_count = 1
 
     total_destructive = (
         tensile_count +
@@ -509,22 +522,42 @@ def get_iso15614_test_specimens_and_range(
         pipe_od_mm=od,
         product_form=product_form,
         level=level,
-        impact_required=needs_impact
+        impact_required=needs_impact,
+        is_fillet=is_fillet,
     )
 
-    notes = [
-        f"EN ISO 15614-1:2017+A1:2019 Seviye {level} Kalifikasyon Kapsamı.",
-        "Çekme Testi: ISO 4136 uyarınca 2 adet enine çekme numunesi gereklidir (Rm >= Rm,min).",
-        f"Eğme Testi: ISO 5173 uyarınca {'4 adet yan eğme (t >= 12 mm)' if use_side_bends else '2 kök + 2 yüz eğme (t < 12 mm)'} gereklidir. Mandrel çapı d = 4t.",
-    ]
-    if needs_impact:
-        notes.append(
-            "Darbe Testi: ISO 9016 / ISO 148-1 uyarınca 3 adet kaynak metali + 3 adet ITAB olmak üzere 6 adet Charpy V-çentik numunesi zorunludur (Ortalama min. 27 J)."
-        )
+    if is_fillet:
+        notes = [
+            f"EN ISO 15614-1:2017+A1:2019 Tablo 2 (Köşe Kaynağı — Seviye {level}): Çekme, eğme ve darbe testi uygulanmaz; 2 adet makro kesit (ISO 17639) zorunludur.",
+        ]
+    else:
+        notes = [
+            f"EN ISO 15614-1:2017+A1:2019 Seviye {level} Kalifikasyon Kapsamı.",
+            "Çekme Testi: ISO 4136 uyarınca 2 adet enine çekme numunesi gereklidir (Rm >= Rm,min).",
+            f"Eğme Testi: ISO 5173 uyarınca {'4 adet yan eğme (t >= 12 mm)' if use_side_bends else '2 kök + 2 yüz eğme (t < 12 mm)'} gereklidir. Mandrel çapı d = 4t.",
+        ]
+        if needs_impact:
+            notes.append(
+                "Darbe Testi: ISO 9016 / ISO 148-1 uyarınca 3 adet kaynak metali + 3 adet ITAB olmak üzere 6 adet Charpy V-çentik numunesi zorunludur (Ortalama min. 27 J)."
+            )
     if level == 2:
         notes.append(
             f"Sertlik ve Makro: ISO 9015-1 uyarınca Vickers HV10 sertlik taraması (Maks: {int(max_hv)} HV10) ve ISO 17639 makroskopik inceleme zorunludur."
         )
+
+    counts_dict = {
+        "tensile": tensile_count,
+        "root_bend": root_bend_count,
+        "face_bend": face_bend_count,
+        "side_bend": side_bend_count,
+        "charpy_cvn": charpy_count,
+        "charpy_weld_metal": 3 if needs_impact else 0,
+        "charpy_haz": 3 if needs_impact else 0,
+        "hardness": hardness_count,
+        "macro": macro_count,
+        "macro_hardness": macro_count + hardness_count,
+        "total_destructive": total_destructive
+    }
 
     return {
         "standard": f"EN ISO 15614-1 (Level {level})",
@@ -537,18 +570,9 @@ def get_iso15614_test_specimens_and_range(
         "pwht_applied": pwht_applied,
         "is_sour": is_sour,
         "max_hardness_hv10": max_hv,
-        "specimen_counts": {
-            "tensile": tensile_count,
-            "root_bend": root_bend_count,
-            "face_bend": face_bend_count,
-            "side_bend": side_bend_count,
-            "charpy_cvn": charpy_count,
-            "charpy_weld_metal": 3 if needs_impact else 0,
-            "charpy_haz": 3 if needs_impact else 0,
-            "hardness": hardness_count,
-            "macro": macro_count,
-            "total_destructive": total_destructive
-        },
+        "specimen_counts": counts_dict,
+        "specimens": counts_dict,
+        "total_destructive_count": total_destructive,
         "ndt_requirements": {
             "visual_testing_vt": "100% (EN ISO 17637)",
             "radiographic_rt_or_ut": "100% (EN ISO 17636 / EN ISO 17640)",
@@ -569,16 +593,135 @@ def generate_iso15614_specimen_locations(
     pipe_od_mm: Optional[float] = None,
     product_form: str = "pipe",
     level: int = 2,
-    impact_required: bool = False
+    impact_required: bool = False,
+    is_fillet: bool = False,
 ) -> List[Dict[str, Any]]:
     """
-    EN ISO 15614-1 Şekil 1 (Plaka) ve Şekil 2 (Boru) numune kesim lokasyonları.
+    EN ISO 15614-1 Şekil 1 (Plaka), Şekil 2 (Boru Alın) ve Şekil 3/4 (Köşe) numune kesim lokasyonları.
     """
     t = float(coupon_thickness_t_mm)
     use_side = t >= 12.0
     bend_w = 10.0 if use_side else min(30.0, max(20.0, 1.5 * t))
+    macro_label = "Macro & Hardness" if level == 2 else "Macro (ISO 17639)"
 
     locations: List[Dict[str, Any]] = []
+
+    if is_fillet:
+        if (product_form or "").lower() == "plate":
+            locations = [
+                {
+                    "id": "ISO-PL-DISC1",
+                    "type": "Discard (Atık Giriş)",
+                    "shape_type": "discard",
+                    "standard_ref": "EN ISO 15614-1 Şekil 3",
+                    "clock": "Üst Kenar",
+                    "angle_deg": 0,
+                    "color": "#64748b",
+                    "dimensions": {"length_mm": 150.0, "width_mm": 25.0, "thickness_mm": t, "reduced_width_mm": 25.0, "display_str": f"150 × 25 × {t} mm (Atık)"},
+                    "test_purpose": "Kupon Başlangıç Atık Kesiti.",
+                    "acceptance_criteria": "Test edilmez.",
+                    "extraction_location": "Plaka üst kenarı",
+                },
+                {
+                    "id": "ISO-PL-MAC1",
+                    "type": "Macro Examination 1 (ISO 17639)",
+                    "shape_type": "macro_hardness",
+                    "standard_ref": "EN ISO 17639 / Şekil 3",
+                    "clock": "Üst-Orta",
+                    "angle_deg": 0,
+                    "color": "#ec4899",
+                    "dimensions": {"length_mm": 50.0, "width_mm": 30.0, "thickness_mm": t, "reduced_width_mm": 30.0, "display_str": f"50 × 30 × {t} mm (Makro)"},
+                    "test_purpose": "Köşe Kaynağı Makro Muayenesi (1/2) — Kök nüfuziyeti ve boyun kalınlığı.",
+                    "acceptance_criteria": "Çatlak yok; tam kök füzyonu.",
+                    "extraction_location": "Plaka köşe dikişi üst-orta kesit",
+                },
+            ]
+            if level == 2:
+                locations.append({
+                    "id": "ISO-PL-HV",
+                    "type": "Hardness Survey (HV10 — ISO 9015-1)",
+                    "shape_type": "macro_hardness",
+                    "standard_ref": "EN ISO 9015-1 / Şekil 3",
+                    "clock": "Merkez",
+                    "angle_deg": 0,
+                    "color": "#f59e0b",
+                    "dimensions": {"length_mm": 50.0, "width_mm": 30.0, "thickness_mm": t, "reduced_width_mm": 30.0, "display_str": f"50 × 30 × {t} mm (HV10)"},
+                    "test_purpose": "Vickers HV10 Sertlik Taraması (WM, HAZ, BM).",
+                    "acceptance_criteria": "Sertlik <= Tablo 2 sınırları.",
+                    "extraction_location": "Plaka köşe dikişi merkez kesiti",
+                })
+            locations.extend([
+                {
+                    "id": "ISO-PL-MAC2",
+                    "type": "Macro Examination 2 (ISO 17639)",
+                    "shape_type": "macro_hardness",
+                    "standard_ref": "EN ISO 17639 / Şekil 3",
+                    "clock": "Alt-Orta",
+                    "angle_deg": 0,
+                    "color": "#ec4899",
+                    "dimensions": {"length_mm": 50.0, "width_mm": 30.0, "thickness_mm": t, "reduced_width_mm": 30.0, "display_str": f"50 × 30 × {t} mm (Makro)"},
+                    "test_purpose": "Köşe Kaynağı Makro Muayenesi (2/2).",
+                    "acceptance_criteria": "Çatlak yok; tam kök füzyonu.",
+                    "extraction_location": "Plaka köşe dikişi alt-orta kesit",
+                },
+                {
+                    "id": "ISO-PL-DISC2",
+                    "type": "Discard (Atık Çıkış)",
+                    "shape_type": "discard",
+                    "standard_ref": "EN ISO 15614-1 Şekil 3",
+                    "clock": "Alt Kenar",
+                    "angle_deg": 0,
+                    "color": "#64748b",
+                    "dimensions": {"length_mm": 150.0, "width_mm": 25.0, "thickness_mm": t, "reduced_width_mm": 25.0, "display_str": f"150 × 25 × {t} mm (Atık)"},
+                    "test_purpose": "Kupon Bitiş Atık Kesiti.",
+                    "acceptance_criteria": "Test edilmez.",
+                    "extraction_location": "Plaka alt kenarı",
+                },
+            ])
+        else:
+            locations = [
+                {
+                    "id": "ISO-PF-MAC1",
+                    "type": "Macro Examination 1 (12:00)",
+                    "shape_type": "macro_hardness",
+                    "standard_ref": "EN ISO 17639 / Şekil 4",
+                    "clock": "12:00",
+                    "angle_deg": 0,
+                    "color": "#ec4899",
+                    "dimensions": {"length_mm": 40.0, "width_mm": 25.0, "thickness_mm": t, "reduced_width_mm": 25.0, "display_str": f"40 × 25 × {t} mm (Makro)"},
+                    "test_purpose": "Boru Köşe Kaynağı Makro Muayenesi (1/2) — Saat 12:00.",
+                    "acceptance_criteria": "Çatlak yok; tam kök nüfuziyeti.",
+                    "extraction_location": "Saat 12:00 (0°) — Tepe kadran",
+                },
+                {
+                    "id": "ISO-PF-MAC2",
+                    "type": "Macro Examination 2 (06:00)",
+                    "shape_type": "macro_hardness",
+                    "standard_ref": "EN ISO 17639 / Şekil 4",
+                    "clock": "06:00",
+                    "angle_deg": 180,
+                    "color": "#ec4899",
+                    "dimensions": {"length_mm": 40.0, "width_mm": 25.0, "thickness_mm": t, "reduced_width_mm": 25.0, "display_str": f"40 × 25 × {t} mm (Makro)"},
+                    "test_purpose": "Boru Köşe Kaynağı Makro Muayenesi (2/2) — Saat 06:00 karşı kadran.",
+                    "acceptance_criteria": "Çatlak yok; tam kök nüfuziyeti.",
+                    "extraction_location": "Saat 06:00 (180°) — Dip kadran",
+                },
+            ]
+            if level == 2:
+                locations.append({
+                    "id": "ISO-PF-HV",
+                    "type": "Hardness Survey (HV10 — 03:00)",
+                    "shape_type": "macro_hardness",
+                    "standard_ref": "EN ISO 9015-1 / Şekil 4",
+                    "clock": "03:00",
+                    "angle_deg": 90,
+                    "color": "#f59e0b",
+                    "dimensions": {"length_mm": 40.0, "width_mm": 25.0, "thickness_mm": t, "reduced_width_mm": 25.0, "display_str": f"40 × 25 × {t} mm (HV10)"},
+                    "test_purpose": "Vickers HV10 Sertlik Taraması (WM, HAZ, BM).",
+                    "acceptance_criteria": "Sertlik <= Tablo 2 limitleri.",
+                    "extraction_location": "Saat 03:00 (90°) — Dikey yan kadran",
+                })
+        return locations
 
     if (product_form or "").lower() == "plate":
         # Şekil 1: Plaka Numune Yerleşimi
@@ -637,9 +780,9 @@ def generate_iso15614_specimen_locations(
             },
             {
                 "id": "ISO-PL-MACRO",
-                "type": "Macro & Hardness",
+                "type": macro_label,
                 "shape_type": "macro_hardness",
-                "standard_ref": "EN ISO 17639 / ISO 9015-1",
+                "standard_ref": "EN ISO 17639 / ISO 9015-1" if level == 2 else "EN ISO 17639",
                 "clock": "Merkez",
                 "angle_deg": 0,
                 "color": "#ec4899",
@@ -766,16 +909,29 @@ def generate_iso15614_specimen_locations(
             },
             {
                 "id": "ISO-P-MACRO",
-                "type": "Macro & Hardness",
+                "type": macro_label,
                 "shape_type": "macro_hardness",
-                "standard_ref": "EN ISO 17639 / ISO 9015-1",
+                "standard_ref": "EN ISO 17639 / ISO 9015-1" if level == 2 else "EN ISO 17639",
                 "angle_deg": 135,
                 "clock": "04:30",
                 "color": "#ec4899",
                 "dimensions": {"length_mm": 40.0, "width_mm": 25.0, "thickness_mm": t, "reduced_width_mm": 25.0, "display_str": f"40 × 25 × {t} mm"},
-                "test_purpose": "Makro İnceleme ve Sertlik Taraması (HV10).",
-                "acceptance_criteria": "Kusursuz füzyon, sertlik <= Tablo 2 limitleri.",
+                "test_purpose": "Makro İnceleme ve Sertlik Taraması (HV10)." if level == 2 else "Makroskopik İnceleme (ISO 17639).",
+                "acceptance_criteria": "Kusursuz füzyon, sertlik <= Tablo 2 limitleri." if level == 2 else "Kusursuz ergime ve tam nüfuziyet.",
                 "extraction_location": "Saat 04:30 (135°) - Alt sağ kadran"
+            },
+            {
+                "id": "ISO-P-B2",
+                "type": "Side Bend 2" if use_side else "Face Bend 1",
+                "shape_type": "side_bend" if use_side else "face_bend",
+                "standard_ref": "EN ISO 5173 / Şekil 2",
+                "angle_deg": 150,
+                "clock": "05:00",
+                "color": "#6366f1",
+                "dimensions": {"length_mm": 150.0, "width_mm": bend_w, "thickness_mm": t, "reduced_width_mm": bend_w, "corner_radius_mm": 3.0, "display_str": f"150 × {bend_w} × {t} mm"},
+                "test_purpose": "Eğme Deneyi (ISO 5173) - Alt sağ yüzey/yan füzyon kontrolü.",
+                "acceptance_criteria": "180° bükmede kusur <= 3.0 mm.",
+                "extraction_location": "Saat 05:00 (150°) - Alt sağ kadran"
             },
             {
                 "id": "ISO-P-T2",
@@ -791,43 +947,30 @@ def generate_iso15614_specimen_locations(
                 "extraction_location": "Saat 07:30 (225°) - Alt sol çeyrek"
             },
             {
-                "id": "ISO-P-B2",
-                "type": "Side Bend 2" if use_side else "Face Bend 1",
-                "shape_type": "side_bend" if use_side else "face_bend",
-                "standard_ref": "EN ISO 5173 / Şekil 2",
-                "angle_deg": 270,
-                "clock": "09:00",
-                "color": "#6366f1",
-                "dimensions": {"length_mm": 150.0, "width_mm": bend_w, "thickness_mm": t, "reduced_width_mm": bend_w, "corner_radius_mm": 3.0, "display_str": f"150 × {bend_w} × {t} mm"},
-                "test_purpose": "Eğme Deneyi (ISO 5173) - Yatay sol yüzey/yan füzyon kontrolü.",
-                "acceptance_criteria": "180° bükmede kusur <= 3.0 mm.",
-                "extraction_location": "Saat 09:00 (270°) - Yatay sol kadran"
-            },
-            {
                 "id": "ISO-P-B3",
                 "type": "Side Bend 3" if use_side else "Root Bend 2",
                 "shape_type": "side_bend" if use_side else "root_bend",
                 "standard_ref": "EN ISO 5173 / Şekil 2",
-                "angle_deg": 315,
-                "clock": "10:30",
+                "angle_deg": 270,
+                "clock": "09:00",
                 "color": "#3b82f6",
                 "dimensions": {"length_mm": 150.0, "width_mm": bend_w, "thickness_mm": t, "reduced_width_mm": bend_w, "corner_radius_mm": 3.0, "display_str": f"150 × {bend_w} × {t} mm"},
-                "test_purpose": "Eğme Deneyi (ISO 5173) - Üst sol kök/yan kontrolü.",
+                "test_purpose": "Eğme Deneyi (ISO 5173) - Yatay sol kök/yan kontrolü (B1 karşısı).",
                 "acceptance_criteria": "180° bükmede kusur <= 3.0 mm.",
-                "extraction_location": "Saat 10:30 (315°) - Üst sol kadran"
+                "extraction_location": "Saat 09:00 (270°) - Yatay sol kadran"
             },
             {
                 "id": "ISO-P-B4",
                 "type": "Side Bend 4" if use_side else "Face Bend 2",
                 "shape_type": "side_bend" if use_side else "face_bend",
                 "standard_ref": "EN ISO 5173 / Şekil 2",
-                "angle_deg": 345,
-                "clock": "11:30",
+                "angle_deg": 330,
+                "clock": "11:00",
                 "color": "#6366f1",
                 "dimensions": {"length_mm": 150.0, "width_mm": bend_w, "thickness_mm": t, "reduced_width_mm": bend_w, "corner_radius_mm": 3.0, "display_str": f"150 × {bend_w} × {t} mm"},
-                "test_purpose": "Eğme Deneyi (ISO 5173) - Üst sol yüzey/yan kontrolü.",
+                "test_purpose": "Eğme Deneyi (ISO 5173) - Üst sol yüzey/yan kontrolü (B2 karşısı).",
                 "acceptance_criteria": "180° bükmede kusur <= 3.0 mm.",
-                "extraction_location": "Saat 11:30 (345°) - Üst bölge"
+                "extraction_location": "Saat 11:00 (330°) - Üst sol kadran"
             }
         ]
 

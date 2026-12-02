@@ -3395,14 +3395,14 @@ function renderPQRForecastCard(forecast) {
     if (!card || !forecast) return;
 
     state.currentPQRForecast = forecast;
-    const specs = forecast.specimens || {};
+    const specs = forecast.specimens || forecast.specimen_counts || {};
     const c2 = forecast.category_2_cvn_details;
     // Aktif dikiş (hot-tap görünümü) varsa rozetler o satırın adetlerini gösterir
     const seamBd = forecast.seam_breakdown || {};
     const activeSeam = (forecast.active_seam && seamBd[forecast.active_seam]) ? forecast.active_seam : null;
     const seamSpecs = activeSeam ? seamBd[activeSeam] : specs;
     const SEAM_TR = { longitudinal_seam: "Boyuna Alın Dikişi (Longitudinal)", fillet_ring: "Çevresel Köşe Halkası (Fillet)", branch: "Branşman Oluk (Branch Groove)", sleeve_branch_fillet: "Manşon-Branşman Köşe (SB Fillet)", fillet: "Köşe Dikişi (Fillet)" };
-    const activeSeamTotal = activeSeam ? (seamBd[activeSeam].total ?? Object.values(seamBd[activeSeam]).reduce((a, b) => a + (Number(b) || 0), 0)) : forecast.total_destructive_count;
+    const activeSeamTotal = activeSeam ? (seamBd[activeSeam].total ?? Object.values(seamBd[activeSeam]).reduce((a, b) => a + (Number(b) || 0), 0)) : (forecast.total_destructive_count ?? specs.total_destructive ?? 0);
     const fnRefsAll = forecast.footnote_refs || {};
     const fnRefs = (activeSeam && forecast.seam_footnote_refs && forecast.seam_footnote_refs[activeSeam]) || fnRefsAll;
     const fnLegend = forecast.footnote_legend || {};
@@ -3413,13 +3413,15 @@ function renderPQRForecastCard(forecast) {
         return `<span class="footnote-mark inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-300 font-mono font-bold text-[10px] leading-none cursor-pointer hover:bg-amber-500/40 ml-1 align-super" data-fid="${fid}" title="${tip}" onclick="scrollToPQRFootnote(event, '${fid}')">${lg.mark || "*"}</span>`;
     }).join("");
 
+    const macroLabel = forecast.is_annex_b ? "Makro Sertlik & HV10 (Annex B)" : "Makro Muayene / Sertlik";
+    const macroCount = seamSpecs.macro_hardness || seamSpecs.macro || 0;
     const testItems = [
         { key: "tensile", label: "Çekme (Tensile)", count: seamSpecs.tensile || 0, border: "border-emerald-500/40", bg: "bg-emerald-500/10", text: "text-emerald-400" },
         { key: "nick_break", label: "Kırılma (Nick-Break)", count: seamSpecs.nick_break || 0, border: "border-red-500/40", bg: "bg-red-500/10", text: "text-red-400" },
         { key: "root_bend", label: "Kök Eğme (Root Bend)", count: seamSpecs.root_bend || 0, border: "border-blue-500/40", bg: "bg-blue-500/10", text: "text-blue-400" },
         { key: "face_bend", label: "Yüz Eğme (Face Bend)", count: seamSpecs.face_bend || 0, border: "border-indigo-500/40", bg: "bg-indigo-500/10", text: "text-indigo-400" },
         { key: "side_bend", label: "Yan Eğme (Side Bend)", count: seamSpecs.side_bend || 0, border: "border-purple-500/40", bg: "bg-purple-500/10", text: "text-purple-400" },
-        { key: "macro_hardness", label: "Makro Sertlik & HV10 (Annex B)", count: seamSpecs.macro_hardness || 0, border: "border-amber-500/40", bg: "bg-amber-500/10", text: "text-amber-400" },
+        { key: "macro_hardness", label: macroLabel, count: macroCount, border: "border-amber-500/40", bg: "bg-amber-500/10", text: "text-amber-400" },
         { key: "ctod", label: "Kırılma Mekaniği (CTOD - Annex A)", count: seamSpecs.ctod || 0, border: "border-teal-500/40", bg: "bg-teal-500/10", text: "text-teal-400" },
         { key: "charpy_cvn", label: c2 ? "Charpy CVN (18 Adet / 6 Set)" : "Charpy CVN (Darbe)", count: seamSpecs.charpy_cvn || seamSpecs.charpy_impact || 0, border: "border-amber-500/40", bg: "bg-amber-500/10", text: "text-amber-400" }
     ];
@@ -4528,6 +4530,8 @@ async function triggerPQRPlanCalculation() {
         rt_ut_substitution: rtSub,
         side_bend_substitution: Boolean(document.getElementById("pqr-side-bend-sub")?.checked || document.getElementById("pwps-side-bend-sub")?.checked),
         product_form: prodForm,
+        position: document.getElementById("pqr-position")?.value || "5G",
+        joint_type: document.getElementById("pqr-joint-type")?.value || "Single-V",
         ...collectRepairParams()
     };
 

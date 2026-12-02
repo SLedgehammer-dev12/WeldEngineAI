@@ -281,6 +281,48 @@ def _init_db_schema(conn: sqlite3.Connection) -> None:
         if "layer_settings" not in _project_cols:
             cursor.execute("ALTER TABLE projects ADD COLUMN layer_settings TEXT")
 
+    # WPQ / WOPQ tablosu ve dinamik sütun migrasyonları
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS wpq_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        welder_id TEXT NOT NULL,
+        welder_name TEXT,
+        standard TEXT NOT NULL,
+        welding_process TEXT NOT NULL,
+        position TEXT NOT NULL,
+        progression TEXT,
+        coupon_thickness_mm REAL NOT NULL,
+        coupon_od_mm REAL,
+        product_form TEXT DEFAULT 'pipe',
+        qualified_positions TEXT,
+        qualified_thickness_min_mm REAL,
+        qualified_thickness_max_mm REAL,
+        qualified_diameter_min_mm REAL,
+        qualified_diameter_max_mm REAL,
+        test_date TEXT,
+        expiry_date TEXT,
+        certified_by TEXT,
+        status TEXT DEFAULT 'QUALIFIED',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(welder_id, standard, welding_process, position)
+    )
+    """)
+    cursor.execute("PRAGMA table_info(wpq_records)")
+    _wpq_cols = [c[1] for c in cursor.fetchall()]
+    for _col_name, _col_def in (
+        ("qualification_role", "TEXT DEFAULT 'welder'"),
+        ("equipment_type", "TEXT"),
+        ("visual_control", "TEXT DEFAULT 'direct'"),
+        ("auto_voltage_control", "INTEGER DEFAULT 0"),
+        ("auto_joint_tracking", "INTEGER DEFAULT 0"),
+        ("backing_used", "INTEGER DEFAULT 1"),
+        ("filler_f_number", "TEXT"),
+        ("last_continuity_date", "TEXT"),
+        ("qualified_summary", "TEXT"),
+    ):
+        if _col_name not in _wpq_cols:
+            cursor.execute(f"ALTER TABLE wpq_records ADD COLUMN {_col_name} {_col_def}")
+
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_pwps_project ON pwps_records(project_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_pqr_project ON pqr_records(project_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_project ON audit_records(project_id)")

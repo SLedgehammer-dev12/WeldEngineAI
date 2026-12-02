@@ -480,6 +480,9 @@ def _forecast_pqr_specimens(
     active_proc = str((passes[0].process if passes else None) or req.welding_process or "SMAW")
     single_pass_over_13mm = any(getattr(p, "layer_thickness_mm", 0.0) > 13.0 for p in passes)
 
+    from backend.engines.pqr.planning import is_fillet_joint
+    is_fillet = is_fillet_joint(req.position, req.joint_type) and not is_hot_tap
+
     if "ISO" in req.standard or "15614" in req.standard:
         from backend.engines.iso15614_engine import get_iso15614_test_specimens_and_range, evaluate_iso15608_group
         iso_lvl = 1 if ("Level 1" in req.standard or "Seviye 1" in req.standard) else 2
@@ -490,7 +493,8 @@ def _forecast_pqr_specimens(
             product_form=req.product_form or "pipe",
             level=iso_lvl,
             material_group=iso_grp,
-            impact_testing_required=(req.category in ["Category II", "Toughness Required"])
+            impact_testing_required=(req.category in ["Category II", "Toughness Required"]),
+            is_fillet=is_fillet,
         )
     elif req.product_form == "plate":
         forecast = get_asme_test_specimens_and_range(
@@ -499,7 +503,8 @@ def _forecast_pqr_specimens(
             product_form="plate",
             side_bend_substitution=bool(req.side_bend_substitution),
             welding_process=active_proc,
-            single_pass_over_13mm=single_pass_over_13mm
+            single_pass_over_13mm=single_pass_over_13mm,
+            is_fillet=is_fillet,
         )
     elif req.standard.startswith("API"):
         od_val = req.pipe_od_mm if req.pipe_od_mm and req.pipe_od_mm > 0 else 219.1
@@ -519,7 +524,8 @@ def _forecast_pqr_specimens(
             hot_tap_fitting=req.hot_tap_fitting or "split_tee",
             hot_tap_view=hot_tap_view if is_hot_tap else None,
             is_repair=is_repair,
-            repair_type=req.repair_type or "full_thickness"
+            repair_type=req.repair_type or "full_thickness",
+            is_fillet=is_fillet,
         )
         if is_annex_a:
             notices.append(
@@ -535,7 +541,8 @@ def _forecast_pqr_specimens(
             pipe_od_mm=req.pipe_od_mm or 219.1,
             side_bend_substitution=bool(req.side_bend_substitution),
             welding_process=active_proc,
-            single_pass_over_13mm=single_pass_over_13mm
+            single_pass_over_13mm=single_pass_over_13mm,
+            is_fillet=is_fillet,
         )
 
     return forecast, active_proc, single_pass_over_13mm

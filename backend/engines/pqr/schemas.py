@@ -24,6 +24,8 @@ class SpecimenPlanRequest(SizeLimitedModel):
     fitting_thickness_mm: Optional[float] = 9.5
     welding_process: Optional[str] = "SMAW"
     repair_type: Optional[str] = "full_thickness"
+    position: Optional[str] = "5G"
+    joint_type: Optional[str] = "Single-V"
 
 
 class SavePQRRequest(SizeLimitedModel):

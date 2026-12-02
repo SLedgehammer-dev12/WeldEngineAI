@@ -42,6 +42,9 @@ from backend.engines.pdf.pqr import (
     generate_iso15614_wpqr_pdf,
     generate_pqr_pdf
 )
+from backend.engines.pdf.wpq import (
+    generate_wpq_certificate_pdf
+)
 
 __all__ = [
     "FONT_REGULAR",
@@ -73,5 +76,6 @@ __all__ = [
     "generate_asme_qw483_pqr_pdf",
     "generate_api1104_pqr_pdf",
     "generate_iso15614_wpqr_pdf",
-    "generate_pqr_pdf"
+    "generate_pqr_pdf",
+    "generate_wpq_certificate_pdf",
 ]

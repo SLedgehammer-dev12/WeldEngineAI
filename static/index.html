@@ -14,7 +14,7 @@
     <!-- favicon: inline SVG (harici /favicon.ico isteğini ve 404 gürültüsünü önler) -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230284c7'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EW%3C/text%3E%3C/svg%3E">
     <!-- Tailwind CSS (derlenmiş, self-host) + self-host fontlar -->
-    <link rel="stylesheet" href="/static/css/tailwind.css?v=1.3">
+    <link rel="stylesheet" href="/static/css/tailwind.css?v=1.4">
     <link rel="stylesheet" href="/static/css/fonts.css?v=1.0">
     <!-- Latin fontları erken yükle (FCP/CLS iyileşmesi) -->
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwgknk-4.woff2">
@@ -90,7 +90,7 @@
                 </button>
                 <button id="tab-pane-wpq" type="button" role="tab" aria-controls="pane-wpq" aria-selected="false" data-target="pane-wpq" class="nav-tab px-3.5 py-1.5 text-xs font-semibold rounded-md border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 flex items-center space-x-1.5 whitespace-nowrap transition-colors">
                     <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
-                    <span>Kaynakçı Kalifikasyonu (WPQ)</span>
+                    <span>Kaynakçı &amp; Operatör (WPQ/WOPQ)</span>
                 </button>
                 <button id="btn-open-teardown-modal" type="button" aria-haspopup="dialog" class="px-3 py-1.5 text-xs font-semibold rounded-md border border-slate-700 text-slate-200 bg-slate-800/70 hover:bg-slate-700 flex items-center space-x-1.5 whitespace-nowrap transition-colors ml-auto">
                     <i data-lucide="layers" class="w-3.5 h-3.5 text-sky-400"></i>
@@ -2667,16 +2667,30 @@
             </div>
         </div>
 
-        <!-- ==================== PANE: WPQ KAYNAKÇI KALİFİKASYONU ==================== -->
+        <!-- ==================== PANE: WPQ / WOPQ KAYNAKÇI & OPERATÖR KALİFİKASYONU ==================== -->
         <div id="pane-wpq" role="tabpanel" aria-labelledby="tab-pane-wpq" class="tab-pane hidden space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-4 bg-slate-900/90 rounded-lg border border-slate-800 p-5 space-y-4">
+            <div class="lg:col-span-4 bg-slate-900/90 rounded-lg border border-slate-800 p-5 space-y-3.5">
                 <h2 class="text-sm font-bold text-white flex items-center">
-                    <i data-lucide="user-check" class="w-4 h-4 mr-2 text-sky-400"></i> WPQ Test Kuponu (QW-300 / API Sec.6)
+                    <i data-lucide="user-check" class="w-4 h-4 mr-2 text-sky-400"></i> WPQ / WOPQ Test Kuponu (QW-304/305 · Sec.6/12.6 · ISO)
                 </h2>
+                <!-- Rol Seçimi: Kaynakçı vs Operatör -->
+                <div>
+                    <label class="text-[11px] font-bold text-slate-400 block mb-1" data-help="Kaynakçı (WPQ — QW-304 / ISO 9606-1): Manuel/yarı-otomatik süreçler; kalınlık ve çap sınırına tabidir. Kaynak Operatörü (WOPQ — QW-305 / §12.6 / ISO 14732): Mekanize/otomatik üniteler; görsel kontrol, AVC ve dikiş takibi değişkenleri esas alınır.">Kalifikasyon Rolü</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label id="label-wpq-role-welder" class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-sky-500/80 cursor-pointer transition-colors">
+                            <input type="radio" name="wpq-role" value="welder" checked class="text-sky-500 focus:ring-0">
+                            <span class="text-xs font-bold text-sky-300">Kaynakçı (WPQ)</span>
+                        </label>
+                        <label id="label-wpq-role-operator" class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer transition-colors">
+                            <input type="radio" name="wpq-role" value="operator" class="text-indigo-500 focus:ring-0">
+                            <span class="text-xs font-semibold text-slate-400">Operatör (WOPQ)</span>
+                        </label>
+                    </div>
+                </div>
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label class="text-[11px] text-slate-400 block mb-1">Kaynakçı ID</label>
+                        <label id="label-wpq-id" class="text-[11px] text-slate-400 block mb-1">Sicil / Damga ID</label>
                         <input id="wpq-welder-id" type="text" value="W-001" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono">
                     </div>
                     <div>
@@ -2688,8 +2702,9 @@
                     <div>
                         <label class="text-[11px] text-slate-400 block mb-1">Standart</label>
                         <select id="wpq-standard" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
-                            <option value="ASME Section IX">ASME Section IX</option>
-                            <option value="API 1104">API 1104</option>
+                            <option value="ASME Section IX">ASME Section IX (QW-304/305)</option>
+                            <option value="API 1104">API 1104 (Sec. 6 / Sec. 12.6)</option>
+                            <option value="EN ISO 9606-1 / 14732">EN ISO 9606-1 / ISO 14732</option>
                         </select>
                     </div>
                     <div>
@@ -2699,6 +2714,7 @@
                             <option value="GTAW">GTAW</option>
                             <option value="GMAW">GMAW</option>
                             <option value="FCAW">FCAW</option>
+                            <option value="SAW">SAW (Tozaltı)</option>
                         </select>
                     </div>
                 </div>
@@ -2735,35 +2751,94 @@
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label class="text-[11px] text-slate-400 block mb-1" data-help="Kaynakçı test kuponunun et kalınlığı (mm). ASME QW-452.1(b) ve API 1104 Kısım 6 uyarınca kalifiye edilen kalınlık aralığını belirler.">Kupon Kalınlığı (mm)</label>
+                        <label class="text-[11px] text-slate-400 block mb-1" data-help="Test kuponunun et kalınlığı (mm). Kaynakçıda ASME QW-452.1(b) / ISO 9606-1 sınırını belirler; operatörde WPS sınırları geçerlidir.">Kupon Kalınlığı (mm)</label>
                         <input id="wpq-coupon-t" type="number" step="0.1" value="10.0" class="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-200 font-mono">
                     </div>
                     <div>
-                        <label class="text-[11px] text-slate-400 block mb-1" data-help="Boru dış çapı (mm). ASME QW-452.3 uyarınca OD ≥ 73 mm tüm boru çaplarını kapsar; plaka testi için boş bırakılabilir.">Kupon OD (mm)</label>
+                        <label class="text-[11px] text-slate-400 block mb-1" data-help="Boru dış çapı (mm). Kaynakçıda ASME QW-452.3 uyarınca OD ≥ 73 mm tüm çapları kapsar; operatörde serbesttir.">Kupon OD (mm)</label>
                         <input id="wpq-coupon-od" type="number" step="0.1" value="219.1" class="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-200 font-mono">
                     </div>
                 </div>
+                <!-- Kaynakçı Zorunlu Değişkenleri (QW-350 / ISO 9606-1) -->
+                <div id="wpq-welder-vars" class="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-slate-950/60 border border-slate-800">
+                    <div>
+                        <label class="text-[11px] text-slate-400 block mb-1">Altlık Durumu (Backing)</label>
+                        <select id="wpq-backing" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                            <option value="false">Altlıksız (Open Root — her ikisini kapsar)</option>
+                            <option value="true" selected>Altlıklı (With Backing — yalnız altlıklı)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-slate-400 block mb-1">Dolgu F-No (QW-433)</label>
+                        <select id="wpq-f-number" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 font-mono">
+                            <option value="F-4" selected>F-4 (E7018 Bazik — F-1..4 kapsar)</option>
+                            <option value="F-3">F-3 (E6010 Selülozik — F-1..3 kapsar)</option>
+                            <option value="F-2">F-2 (Rutil — F-1..2 kapsar)</option>
+                            <option value="F-1">F-1 (Demir Tozlu)</option>
+                            <option value="F-6">F-6 (Katı/Özlü Tel TIG/MIG)</option>
+                        </select>
+                    </div>
+                </div>
+                <!-- Operatör Zorunlu Değişkenleri (QW-360 / ISO 14732) -->
+                <div id="wpq-operator-vars" class="hidden space-y-2 p-2.5 rounded-lg bg-indigo-950/30 border border-indigo-800/50">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] text-indigo-300 block mb-1">Ekipman Tipi</label>
+                            <input id="wpq-equipment" type="text" value="Kolon & Bum / Orbital Ünite" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                        </div>
+                        <div>
+                            <label class="text-[11px] text-indigo-300 block mb-1">Görsel Kontrol (QW-361.2)</label>
+                            <select id="wpq-visual-control" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                                <option value="direct">Doğrudan Görsel (Direct)</option>
+                                <option value="remote">Uzaktan / Kamera (Remote)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input id="wpq-avc" type="checkbox" class="rounded bg-slate-900 border-slate-700 text-indigo-500"><span>Otomatik Voltaj (AVC)</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input id="wpq-tracking" type="checkbox" class="rounded bg-slate-900 border-slate-700 text-indigo-500"><span>Oto Dikiş Takibi</span></label>
+                    </div>
+                </div>
+                <!-- 6 Aylık Süreklilik Tarihleri -->
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-[11px] text-slate-400 block mb-1">Test Tarihi</label>
+                        <input id="wpq-test-date" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-200 font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-slate-400 block mb-1">Son Süreklilik Onayı</label>
+                        <input id="wpq-continuity-date" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-200 font-mono">
+                    </div>
+                </div>
                 <div class="flex space-x-2">
-                    <button id="btn-wpq-eval" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold border border-slate-700">Değerlendir</button>
-                    <button id="btn-wpq-save" class="flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Kaydet</button>
+                    <button id="btn-wpq-eval" type="button" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold border border-slate-700">Değerlendir</button>
+                    <button id="btn-wpq-save" type="button" class="flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Kaydet</button>
                 </div>
                 <div id="wpq-result" class="text-[11px] text-slate-300 font-mono bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 hidden"></div>
             </div>
             <div class="lg:col-span-8 bg-slate-900/90 rounded-lg border border-slate-800 p-5 space-y-4">
-                <h3 class="text-xs font-bold text-slate-300 flex items-center">
-                    <i data-lucide="list-checks" class="w-4 h-4 mr-2 text-emerald-400"></i> Kalifiye Kaynakçılar
-                </h3>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-xs font-bold text-slate-300 flex items-center">
+                        <i data-lucide="list-checks" class="w-4 h-4 mr-2 text-emerald-400"></i> Kalifiye Kaynakçılar &amp; Operatörler
+                    </h3>
+                    <div class="flex items-center gap-1.5" role="group" aria-label="Rol filtresi">
+                        <button type="button" data-wpq-filter="all" class="wpq-role-filter px-2.5 py-1 rounded text-[11px] font-bold bg-sky-600 text-white">Tümü</button>
+                        <button type="button" data-wpq-filter="welder" class="wpq-role-filter px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Kaynakçı (WPQ)</button>
+                        <button type="button" data-wpq-filter="operator" class="wpq-role-filter px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Operatör (WOPQ)</button>
+                    </div>
+                </div>
+                <div id="wpq-check-banner" class="hidden rounded-lg p-3 text-xs border"></div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-slate-800 text-[11px] text-slate-400 uppercase tracking-wider bg-slate-950/60">
-                                <th class="px-3 py-2">Kaynakçı</th>
-                                <th class="px-3 py-2">Standart</th>
+                                <th class="px-3 py-2">Personel &amp; Rol</th>
+                                <th class="px-3 py-2">Standart / Form</th>
                                 <th class="px-3 py-2">Proses</th>
-                                <th class="px-3 py-2">Test Poz.</th>
-                                <th class="px-3 py-2">Kalifiye Pozisyonlar</th>
-                                <th class="px-3 py-2">t Aralığı (mm)</th>
-                                <th class="px-3 py-2">OD Min (mm)</th>
+                                <th class="px-3 py-2">Pozisyon &amp; Kapsam</th>
+                                <th class="px-3 py-2">Kalifiye Aralık</th>
+                                <th class="px-3 py-2">Süreklilik</th>
+                                <th class="px-3 py-2 text-right">İşlem</th>
                             </tr>
                         </thead>
                         <tbody id="wpq-tbody">
@@ -2861,11 +2936,11 @@
     <script src="/static/js/pqr_forecast_3d.js?v=1.3" defer></script>
     <script src="/static/js/modules/ux.js?v=1.0" defer></script>
     <script src="/static/js/modules/position_guide.js?v=1.0" defer></script>
-    <script src="/static/js/modules/wpq.js?v=1.2" defer></script>
+    <script src="/static/js/modules/wpq.js?v=1.3" defer></script>
     <script src="/static/js/modules/autosave.js?v=1.1" defer></script>
     <script src="/static/js/modules/audit.js?v=1.1" defer></script>
     <script src="/static/js/modules/projects.js?v=1.1" defer></script>
-    <script src="/static/js/app.js?v=5.7" defer></script>
+    <script src="/static/js/app.js?v=5.8" defer></script>
     <script>
         // Deferred script'ler DOMContentLoaded öncesi çalışır; lucide burada hazır olur.
         document.addEventListener("DOMContentLoaded", () => {

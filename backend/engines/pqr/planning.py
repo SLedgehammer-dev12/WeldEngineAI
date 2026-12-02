@@ -3,7 +3,8 @@ PQR Specimen Planning Engine - Resolves required destructive test specimens, qua
 and 2D/3D cutting quadrant coordinates per API 1104 and ASME Section IX.
 """
 
-from typing import Dict, Any
+import re
+from typing import Dict, Any, Optional
 from backend.engines.pqr.schemas import SpecimenPlanRequest
 from backend.engines.pqr.fit_check import compute_fit_check
 from backend.database.seed_data import API5L_MATERIALS
@@ -22,10 +23,18 @@ from backend.engines.iso15614_engine import (
 )
 
 
+def is_fillet_joint(position: Optional[str] = None, joint_type: Optional[str] = None) -> bool:
+    """Pozisyon (1F–6F) veya birleştirme tipinden (Fillet / Köşe) köşe kaynağı olup olmadığını belirler."""
+    pos = str(position or "").upper()
+    jt = str(joint_type or "").lower()
+    return bool(re.search(r"[1-6]F\b", pos)) or ("fillet" in jt) or ("köşe" in jt)
+
+
 def compute_specimen_plan_logic(req: SpecimenPlanRequest) -> Dict[str, Any]:
     """
     Computes required destructive test specimens, qualified ranges, and 3D clock quadrant coordinates.
     """
+    is_fillet = is_fillet_joint(getattr(req, "position", None), getattr(req, "joint_type", None))
     is_iso = "ISO" in req.standard or "15614" in req.standard
     if is_iso:
         iso_level = 1 if ("Level 1" in req.standard or "Seviye 1" in req.standard) else 2
@@ -43,7 +52,8 @@ def compute_specimen_plan_logic(req: SpecimenPlanRequest) -> Dict[str, Any]:
             product_form=req.product_form or "pipe",
             level=iso_level,
             material_group=iso_grp,
-            impact_testing_required=req_impact
+            impact_testing_required=req_impact,
+            is_fillet=is_fillet,
         )
         t_range = {
             "min_mm": plan["qualified_thickness_range"]["min_mm"],
@@ -85,7 +95,8 @@ def compute_specimen_plan_logic(req: SpecimenPlanRequest) -> Dict[str, Any]:
             impact_testing_required=req_impact,
             product_form="plate",
             side_bend_substitution=bool(req.side_bend_substitution),
-            welding_process=req.welding_process or "SMAW"
+            welding_process=req.welding_process or "SMAW",
+            is_fillet=is_fillet,
         )
         plan["product_form"] = "plate"
         plan["layout_coordinates"] = generate_asme_specimen_locations(
@@ -93,7 +104,8 @@ def compute_specimen_plan_logic(req: SpecimenPlanRequest) -> Dict[str, Any]:
             pipe_od_mm=req.pipe_od_mm,
             product_form="plate",
             impact_testing_required=req_impact,
-            side_bend_substitution=bool(req.side_bend_substitution)
+            side_bend_substitution=bool(req.side_bend_substitution),
+            is_fillet=is_fillet,
         )
         t_min = plan["qualified_thickness_range"]["min_base_metal_mm"]
         t_max = plan["qualified_thickness_range"]["max_base_metal_mm"]
@@ -131,7 +143,8 @@ def compute_specimen_plan_logic(req: SpecimenPlanRequest) -> Dict[str, Any]:
             manufacturing_type=req.manufacturing_type,
             hot_tap_view=(req.hot_tap_view or "").lower() or None,
             is_repair=(req.manufacturing_type == "repair_weld" or req.standard_route == "section_10"),
-            repair_type=req.repair_type or "full_thickness"
+            repair_type=req.repair_type or "full_thickness",
+            is_fillet=is_fillet and not is_annex_b,
         )
         t_range = get_api1104_qualified_thickness_range(
             tested_t_mm=req.wall_thickness_mm, 
@@ -156,7 +169,8 @@ def compute_specimen_plan_logic(req: SpecimenPlanRequest) -> Dict[str, Any]:
             product_form="pipe",
             pipe_od_mm=req.pipe_od_mm,
             side_bend_substitution=bool(req.side_bend_substitution),
-            welding_process=req.welding_process or "SMAW"
+            welding_process=req.welding_process or "SMAW",
+            is_fillet=is_fillet,
         )
         product_form = getattr(req, "product_form", "pipe") or "pipe"
         plan["product_form"] = product_form
@@ -165,7 +179,8 @@ def compute_specimen_plan_logic(req: SpecimenPlanRequest) -> Dict[str, Any]:
             pipe_od_mm=req.pipe_od_mm,
             product_form=product_form,
             impact_testing_required=req_impact,
-            side_bend_substitution=bool(req.side_bend_substitution)
+            side_bend_substitution=bool(req.side_bend_substitution),
+            is_fillet=is_fillet,
         )
         t_min = plan["qualified_thickness_range"]["min_base_metal_mm"]
         t_max = plan["qualified_thickness_range"]["max_base_metal_mm"]
