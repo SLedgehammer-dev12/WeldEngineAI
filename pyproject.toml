@@ -5,7 +5,7 @@ description = "WeldEngineAI — API 1104 (22nd Ed. + Addendum 1), ASME Sec IX (2
 requires-python = ">=3.11"
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.12"
 explicit_package_bases = true
 namespace_packages = true
 ignore_missing_imports = true

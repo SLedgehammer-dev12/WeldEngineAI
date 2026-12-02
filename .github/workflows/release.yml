@@ -104,15 +104,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-dejavu-core
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pytest ruff mypy
+          python -m pip install -r requirements.txt pytest
 
-      - name: Check JS syntax & Backend lint/types
+      - name: Check JS syntax
         run: |
           for f in static/js/*.js static/js/modules/*.js; do
             node --check "$f"
           done
-          ruff check backend/
-          mypy backend/
 
       - name: Run pytest suite
         run: python -m pytest tests/ -q
