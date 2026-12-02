@@ -19,9 +19,14 @@ if _REAL_DB.exists():
     shutil.copy(_REAL_DB, _TEST_DB)
 
 import backend.database.db as db  # noqa: E402
+import backend.database.migrate as migrate  # noqa: E402
+
 db.DB_PATH = _TEST_DB
-# Kopyalanan DB eski şemada olabilir; dinamik ALTER'ları uygula (idempotent).
+migrate.DB_PATH = _TEST_DB
+
+# Temiz CI klonlarında (backend/wps_platform.db yokken) migrasyonlar ve demo veriler hazır olmalı.
+migrate.run_migrations()
 db.init_db()
 
-import backend.database.migrate as migrate  # noqa: E402
-migrate.DB_PATH = _TEST_DB
+from backend.main import seed_demo_records  # noqa: E402
+seed_demo_records()
