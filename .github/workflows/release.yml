@@ -278,9 +278,11 @@ jobs:
           trap cleanup_app EXIT
           OK=0
           for _ in $(seq 1 40); do
-            if curl -sf "http://127.0.0.1:18055/health" | grep -q '"status":"healthy"' && curl -sf "http://127.0.0.1:18055/" | grep -q 'WeldEngine'; then
-              OK=1
-              break
+            if HEALTH_JSON="$(curl -sf "http://127.0.0.1:18055/health")" && UI_HTML="$(curl -sf "http://127.0.0.1:18055/")"; then
+              if grep -q '"status":"healthy"' <<<"$HEALTH_JSON" && grep -q 'WeldEngine' <<<"$UI_HTML"; then
+                OK=1
+                break
+              fi
             fi
             sleep 0.5
           done
