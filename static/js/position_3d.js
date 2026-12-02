@@ -251,7 +251,13 @@ class PositionVisualizer3D {    constructor(containerId) {
                 }
             } else {
                 const formLabel = productForm === 'pipe' ? 'Boru' : 'Plaka';
-                badgePos.textContent = `Pozisyon: ${position || '5G'} (${formLabel} - Kilitli Eksen)`;
+                const pUp = String(position || '5G').toUpperCase();
+                const isRot = /\b1[GF]\b/.test(pUp);
+                let angleTxt = '0° Yatay';
+                if (/2[GF]|3[GF]|4F/.test(pUp)) angleTxt = '90° Düşey';
+                else if (/6G|6F/.test(pUp) || (productForm === 'pipe' && /1F/.test(pUp))) angleTxt = '45° Eğimli';
+                else if (/4G/.test(pUp)) angleTxt = '0° Tavan';
+                badgePos.textContent = `Pozisyon: ${position || '5G'} (${formLabel} · ${angleTxt} · ${isRot ? 'Döner' : 'Sabit'})`;
                 badgePos.className = "px-2 py-0.5 rounded bg-slate-900/90 border border-sky-500/40 text-[10px] font-bold text-sky-400 backdrop-blur-sm shadow";
             }
             // Şematik ölçü şerhi: kovan/branşman oranları (3×D, 1×D, eyer eğrisi)
@@ -400,6 +406,11 @@ class PositionVisualizer3D {    constructor(containerId) {
             if (typeof window.disposeObject3D === "function") window.disposeObject3D(this.jointGroup);
             this.scene.remove(this.jointGroup);
         }
+        if (this.indicatorGroup) {
+            if (typeof window.disposeObject3D === "function") window.disposeObject3D(this.indicatorGroup);
+            this.scene.remove(this.indicatorGroup);
+            this.indicatorGroup = null;
+        }
 
         this.jointGroup = new THREE.Group();
         const { productForm, position, progression, diameterMm, thicknessMm, bevelAngle, manufacturingType, hotTapView, hotTapFitting } = this.currentConfig;
@@ -422,6 +433,10 @@ class PositionVisualizer3D {    constructor(containerId) {
 
         this.scene.add(this.jointGroup);
 
+        if (!isHotTap) {
+            this.buildOrientationIndicators(position, productForm, progression);
+        }
+
         // Compute assembly bounding box for perfect vertical and horizontal viewport centering
         const box = new THREE.Box3().setFromObject(this.jointGroup);
         this.centerTarget = new THREE.Vector3(0, 0, 0);
@@ -433,21 +448,159 @@ class PositionVisualizer3D {    constructor(containerId) {
         this.updateCameraOrbit();
     }
 
+    createTextSprite(text, borderHex = '#38bdf8', textHex = '#f8fafc') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+            ctx.strokeStyle = borderHex;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') {
+                ctx.roundRect(6, 8, 244, 48, 10);
+            } else {
+                ctx.rect(6, 8, 244, 48);
+            }
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = textHex;
+            ctx.font = 'bold 22px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(text || ''), 128, 33);
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(3.4, 0.85, 1);
+        return sprite;
+    }
+
+    createDirectionArrow(dirVec, length, colorHex) {
+        const group = new THREE.Group();
+        const dir = dirVec.clone().normalize();
+        const shaftLen = Math.max(0.5, length - 0.55);
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, shaftLen, 10), mat);
+        shaft.position.y = shaftLen / 2;
+        const head = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.55, 12), mat);
+        head.position.y = shaftLen + 0.275;
+        group.add(shaft);
+        group.add(head);
+        group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        return group;
+    }
+
+    buildOrientationIndicators(position, productForm, progression) {
+        if (!this.scene) return;
+        this.indicatorGroup = new THREE.Group();
+        const pos = String(position || '5G').toUpperCase();
+        const isPlate = productForm === 'plate';
+        const isRot = /\b1[GF]\b/.test(pos);
+        const isVert = /(3G|5G|6G|6GR|3F|5F|6F)/.test(pos);
+
+        // Determine world-space axis vector matching applyStandardPositionRotation / buildPlateJoint
+        let axisVec = new THREE.Vector3(1, 0, 0);
+        let axisLabel = 'Eksen: 0° Yatay';
+        if (isPlate) {
+            if (/1F/.test(pos)) {
+                axisVec.set(-Math.SQRT1_2, Math.SQRT1_2, 0);
+                axisLabel = 'Tekne: 45° Eğimli';
+            } else if (/2G|3G|3F/.test(pos)) {
+                axisVec.set(0, 1, 0);
+                axisLabel = 'Eksen: 90° Düşey';
+            } else if (/4G|4F/.test(pos)) {
+                axisVec.set(1, 0, 0);
+                axisLabel = 'Eksen: 0° Tavan';
+            }
+        } else {
+            if (/2G|2F|3F|4F/.test(pos)) {
+                axisVec.set(0, 1, 0);
+                axisLabel = 'Eksen: 90° Düşey';
+            } else if (/6G|6GR|6F|1F/.test(pos)) {
+                axisVec.set(-Math.SQRT1_2, Math.SQRT1_2, 0);
+                axisLabel = 'Eksen: 45° Eğimli';
+            }
+        }
+
+        // 1. Axis Centerline (dashed cyan) + Angle Sprite
+        const halfLen = 8.2;
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([
+            axisVec.clone().multiplyScalar(-halfLen),
+            axisVec.clone().multiplyScalar(halfLen)
+        ]);
+        const lineMat = new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.55, gapSize: 0.35, transparent: true, opacity: 0.9 });
+        const axisLine = new THREE.Line(lineGeo, lineMat);
+        axisLine.computeLineDistances();
+        this.indicatorGroup.add(axisLine);
+
+        const axisSprite = this.createTextSprite(axisLabel, '#38bdf8', '#7dd3fc');
+        const labelAnchor = axisVec.clone().multiplyScalar(halfLen + 0.9);
+        if (Math.abs(axisVec.y) > 0.9) labelAnchor.set(2.4, halfLen - 0.6, 0);
+        axisSprite.position.copy(labelAnchor);
+        this.indicatorGroup.add(axisSprite);
+
+        // 2. Gravity Vector (g ↓) on left side of scene
+        const gravArrow = this.createDirectionArrow(new THREE.Vector3(0, -1, 0), 3.4, 0xf59e0b);
+        gravArrow.position.set(-8.6, 4.4, 0);
+        this.indicatorGroup.add(gravArrow);
+        const gravSprite = this.createTextSprite('g ↓ Yerçekimi', '#f59e0b', '#fde68a');
+        gravSprite.position.set(-8.6, 5.1, 0);
+        gravSprite.scale.set(2.8, 0.72, 1);
+        this.indicatorGroup.add(gravSprite);
+
+        // 3. Rotation Ring for 1G / 1F
+        if (isRot) {
+            const arcR = isPlate ? 3.2 : (this.pipeRadius + 1.0);
+            const arcGeo = new THREE.TorusGeometry(arcR, 0.08, 10, 36, Math.PI * 1.45);
+            const arcMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+            const arcMesh = new THREE.Mesh(arcGeo, arcMat);
+            const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), axisVec.clone().normalize());
+            arcMesh.quaternion.copy(q);
+            arcMesh.position.copy(axisVec.clone().multiplyScalar(-4.6));
+            this.indicatorGroup.add(arcMesh);
+
+            const rotSprite = this.createTextSprite('↻ Döner Parça', '#10b981', '#6ee7b7');
+            const rotPos = axisVec.clone().multiplyScalar(-4.6);
+            rotPos.y += arcR + 0.9;
+            rotSprite.position.copy(rotPos);
+            rotSprite.scale.set(2.8, 0.72, 1);
+            this.indicatorGroup.add(rotSprite);
+        }
+
+        // 4. Weld Progression Arrow (↑ Uphill / ↓ Downhill) for vertical positions
+        if (isVert) {
+            const isDown = String(progression || '').toLowerCase().includes('down');
+            const progDir = new THREE.Vector3(0, isDown ? -1 : 1, 0);
+            const progArrow = this.createDirectionArrow(progDir, 3.0, isDown ? 0xf59e0b : 0x10b981);
+            const px = isPlate ? 4.8 : (this.pipeRadius + 2.2);
+            progArrow.position.set(px, isDown ? 1.5 : -1.5, 1.8);
+            this.indicatorGroup.add(progArrow);
+
+            const progSprite = this.createTextSprite(isDown ? '↓ İlerleme: Aşağı' : '↑ İlerleme: Yukarı', isDown ? '#f59e0b' : '#10b981', '#f8fafc');
+            progSprite.position.set(px + 0.6, isDown ? 2.2 : -2.2, 1.8);
+            progSprite.scale.set(3.2, 0.75, 1);
+            this.indicatorGroup.add(progSprite);
+        }
+
+        this.scene.add(this.indicatorGroup);
+    }
+
     applyStandardPositionRotation(position) {
         if (!this.jointGroup) return;
-        let pos = (position || '5G').toUpperCase();
-        // Fillet pozisyonlarını eşdeğer oluk pozisyonuna eşle (görsel dönüş için)
-        const filletMap = { "1F": "1G", "2F": "2G", "3F": "3G", "4F": "4G", "5F": "5G", "6F": "6G" };
-        const fm = pos.match(/[1-6]F/);
-        if (fm) pos = filletMap[fm[0]] || pos;
-        if (pos.includes('1G')) {
-            this.jointGroup.rotation.set(0, 0, Math.PI / 2);
-        } else if (pos.includes('2G')) {
+        const pos = String(position || '5G').toUpperCase();
+        // Pipe & Collar standard angles (local Y-axis cylinder):
+        //   0° Horizontal: rotation.z = PI/2  (1G, 5G, 5F)
+        //  90° Vertical:   rotation.z = 0     (2G, 2F, 3F, 4F)
+        //  45° Inclined:   rotation.z = PI/4  (6G, 6GR, 6F, 1F pipe rotated per ASME QW-461.6)
+        if (/2G|2F|3F|4F/.test(pos)) {
             this.jointGroup.rotation.set(0, 0, 0);
-        } else if (pos.includes('5G')) {
-            this.jointGroup.rotation.set(0, 0, Math.PI / 2);
-        } else if (pos.includes('6G')) {
-            this.jointGroup.rotation.set(Math.PI / 6, 0, Math.PI / 4);
+        } else if (/6G|6F|1F/.test(pos)) {
+            this.jointGroup.rotation.set(0, 0, Math.PI / 4);
         } else {
             this.jointGroup.rotation.set(0, 0, Math.PI / 2);
         }

@@ -14,7 +14,7 @@
     <!-- favicon: inline SVG (harici /favicon.ico isteğini ve 404 gürültüsünü önler) -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230284c7'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EW%3C/text%3E%3C/svg%3E">
     <!-- Tailwind CSS (derlenmiş, self-host) + self-host fontlar -->
-    <link rel="stylesheet" href="/static/css/tailwind.css?v=1.2">
+    <link rel="stylesheet" href="/static/css/tailwind.css?v=1.3">
     <link rel="stylesheet" href="/static/css/fonts.css?v=1.0">
     <!-- Latin fontları erken yükle (FCP/CLS iyileşmesi) -->
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwgknk-4.woff2">
@@ -359,6 +359,28 @@
                         </div>
                     </div>
 
+                    <!-- Weld Category: Alın / Oluk (Groove) vs Köşe (Fillet) -->
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-400 block mb-1" data-help="Alın / Oluk (Groove): Boru uç uca veya plaka alın kaynağı (1G–6GR). Köşe (Fillet): T-birleştirme, bindirme veya boru manşon/branşman köşe kaynağı (1F–6F).">
+                            Birleştirme Tipi (Weld Category)
+                        </label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="flex items-center space-x-2 px-3 py-2 rounded-lg bg-slate-950 border border-sky-500/80 cursor-pointer transition-colors" id="label-weld-groove">
+                                <input type="radio" name="pwps-weld-category" value="groove" checked class="text-sky-500 focus:ring-0">
+                                <span class="text-xs font-bold text-sky-300 flex items-center">
+                                    <i data-lucide="git-commit-horizontal" class="w-3.5 h-3.5 mr-1.5 text-sky-400"></i> Alın / Oluk (Groove)
+                                </span>
+                            </label>
+                            <label class="flex items-center space-x-2 px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer transition-colors" id="label-weld-fillet">
+                                <input type="radio" name="pwps-weld-category" value="fillet" class="text-amber-500 focus:ring-0">
+                                <span class="text-xs font-semibold text-slate-400 flex items-center">
+                                    <i data-lucide="triangle" class="w-3.5 h-3.5 mr-1.5 text-amber-400"></i> Köşe (Fillet)
+                                </span>
+                            </label>
+                        </div>
+                        <span id="pwps-weld-category-hint" class="hidden text-[11px] text-amber-300/90 block mt-1">*Köşe kaynağında bacak boyu (z ≈ 0.7–1.0×t) ve boğaz kalınlığı (a = 0.707×z) esas alınır; alın ağız pahı devreden çıkar.</span>
+                    </div>
+
                     <!-- Category / Toughness -->
                     <div>
                         <div class="flex items-center justify-between mb-1">
@@ -448,6 +470,7 @@
                             </optgroup>
                         </select>
                         <span class="text-[11px] text-slate-500 block mt-1">*İlerleme yönü (Downhill/Uphill) ve üretici marka seçimi paso tablosunda paso bazında yönetilir.</span>
+                        <div id="pwps-position-info-card" class="mt-2"></div>
                     </div>
 
                     <!-- Base Metal -->
@@ -1251,6 +1274,7 @@
                             </select>
                         </div>
                     </div>
+                    <div id="pqr-position-info-card" class="-mt-1"></div>
 
                     <div class="grid grid-cols-2 gap-2">
                         <div>
@@ -2790,6 +2814,35 @@
         </div>
     </div>
 
+    <!-- Visual Welding Position Guide Modal (ASME IX QW-461 / ISO 6947) -->
+    <div id="modal-position-guide" role="dialog" aria-modal="true" aria-labelledby="pos-guide-title" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-700 rounded-lg max-w-4xl w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/90">
+                <div>
+                    <h3 id="pos-guide-title" class="text-sm font-bold text-white flex items-center gap-2">
+                        <i data-lucide="compass" class="w-4 h-4 text-sky-400"></i>
+                        <span>Görsel Kaynak Pozisyonu Rehberi (ASME IX QW-461 / ISO 6947)</span>
+                    </h3>
+                    <p id="pos-guide-subtitle" class="text-[11px] text-slate-400 mt-0.5">Seçmek istediğiniz pozisyon kartına tıklayın; boru/plaka eksen yönü, yerçekimi (g) ve ilerleme oklarını inceleyin.</p>
+                </div>
+                <button id="btn-close-pos-guide" type="button" aria-label="Pozisyon rehberini kapat" class="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="px-5 py-2.5 border-b border-slate-800 bg-slate-900/70 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <button type="button" id="pos-guide-tab-active" class="px-3 py-1 rounded text-xs font-bold bg-sky-600 text-white">Aktif Grup</button>
+                    <button type="button" id="pos-guide-tab-all" class="px-3 py-1 rounded text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Tümü (1G–6GR &amp; 1F–6F)</button>
+                </div>
+                <span class="text-[11px] text-slate-400 font-mono">Semboller: g↓ Yerçekimi · ↻ Döner Parça · ↑↓ Dikey İlerleme</span>
+            </div>
+            <div id="pos-guide-grid" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            <div class="px-5 py-3 border-t border-slate-800 bg-slate-950/80 flex justify-end">
+                <button id="btn-close-pos-guide-bottom" type="button" class="px-4 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Kapat</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Non-blocking Toast Region -->
     <div id="app-toast-region" aria-live="polite" aria-atomic="false"></div>
 
@@ -2801,17 +2854,18 @@
     </footer>
 
     <!-- Application Controller Script -->
-    <script src="/static/js/joint_simulator.js?v=6.0" defer></script>
+    <script src="/static/js/joint_simulator.js?v=6.1" defer></script>
     <script src="/static/js/heat_gauge.js?v=3.6" defer></script>
-    <script src="/static/js/position_3d.js?v=4.5" defer></script>
+    <script src="/static/js/position_3d.js?v=4.6" defer></script>
     <script src="/static/js/pipe_3d.js?v=4.3" defer></script>
     <script src="/static/js/pqr_forecast_3d.js?v=1.3" defer></script>
     <script src="/static/js/modules/ux.js?v=1.0" defer></script>
+    <script src="/static/js/modules/position_guide.js?v=1.0" defer></script>
     <script src="/static/js/modules/wpq.js?v=1.2" defer></script>
     <script src="/static/js/modules/autosave.js?v=1.1" defer></script>
     <script src="/static/js/modules/audit.js?v=1.1" defer></script>
     <script src="/static/js/modules/projects.js?v=1.1" defer></script>
-    <script src="/static/js/app.js?v=5.6" defer></script>
+    <script src="/static/js/app.js?v=5.7" defer></script>
     <script>
         // Deferred script'ler DOMContentLoaded öncesi çalışır; lucide burada hazır olur.
         document.addEventListener("DOMContentLoaded", () => {

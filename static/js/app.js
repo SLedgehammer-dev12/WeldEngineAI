@@ -881,7 +881,57 @@ function setupPWPSFormEvents() {
         if (window.lucide) lucide.createIcons();
     }
 
-    // Köşe (fillet) kaynağı aktif mi? (hot-tap köşe görünümü; ileride genel ağız tipi)
+    function getSelectedWeldCategory() {
+        return document.querySelector('input[name="pwps-weld-category"]:checked')?.value || "groove";
+    }
+    window.getSelectedWeldCategory = getSelectedWeldCategory;
+
+    function syncWeldCategoryRadioUI(catVal) {
+        const cat = catVal || getSelectedWeldCategory();
+        const isFillet = cat === "fillet";
+        const labelGroove = document.getElementById("label-weld-groove");
+        const labelFillet = document.getElementById("label-weld-fillet");
+        const hintEl = document.getElementById("pwps-weld-category-hint");
+        if (labelGroove) {
+            labelGroove.className = isFillet
+                ? "flex items-center space-x-2 px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer transition-colors"
+                : "flex items-center space-x-2 px-3 py-2 rounded-lg bg-slate-950 border border-sky-500/80 cursor-pointer transition-colors";
+            const sp = labelGroove.querySelector("span");
+            if (sp) sp.className = isFillet
+                ? "text-xs font-semibold text-slate-400 flex items-center"
+                : "text-xs font-bold text-sky-300 flex items-center";
+        }
+        if (labelFillet) {
+            labelFillet.className = isFillet
+                ? "flex items-center space-x-2 px-3 py-2 rounded-lg bg-slate-950 border border-amber-500/80 cursor-pointer transition-colors"
+                : "flex items-center space-x-2 px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer transition-colors";
+            const sp = labelFillet.querySelector("span");
+            if (sp) sp.className = isFillet
+                ? "text-xs font-bold text-amber-300 flex items-center"
+                : "text-xs font-semibold text-slate-400 flex items-center";
+        }
+        if (hintEl) hintEl.classList.toggle("hidden", !isFillet);
+        [angleInput, gapInput, faceInput].forEach(inp => {
+            const box = inp?.closest("div");
+            if (box) box.classList.toggle("opacity-50", isFillet);
+        });
+    }
+
+    function renderPWPSPositionInfoCard() {
+        if (!window.PositionGuide || typeof window.PositionGuide.renderInfoCard !== "function") return;
+        const form = document.querySelector('input[name="pwps-product-form"]:checked')?.value || "pipe";
+        const pos = posSelect ? posSelect.value : (form === "plate" ? "1G" : "5G");
+        window.PositionGuide.renderInfoCard("pwps-position-info-card", {
+            position: pos,
+            productForm: form,
+            weldCategory: isFilletGeometryActive() ? "fillet" : "groove",
+            standard: stdSelect ? stdSelect.value : "API 1104",
+            selectId: "pwps-position",
+        });
+    }
+    window.renderPWPSPositionInfoCard = renderPWPSPositionInfoCard;
+
+    // Köşe (fillet) kaynağı aktif mi? (kullanıcı Köşe seçimi veya hot-tap köşe görünümü)
     function isFilletGeometryActive() {
         const mfg = document.getElementById("pwps-manufacturing-type")?.value;
         const cat = document.getElementById("pwps-category")?.value;
@@ -889,11 +939,15 @@ function setupPWPSFormEvents() {
             ? jointSim.hotTapView
             : (state.currentHotTapView || "fillet");
         const isHotTap = mfg === "hot_tap" || cat === "Annex B" || state.currentPWPS?.manufacturing_type === "hot_tap";
-        return isHotTap && view === "fillet";
+        if (isHotTap) {
+            return view === "fillet" || view === "sb_fillet";
+        }
+        return getSelectedWeldCategory() === "fillet";
     }
+    window.isFilletGeometryActive = isFilletGeometryActive;
 
     // Standart ve ürün formuna göre Oluk (Groove) + Köşe (Fillet) pozisyon seçeneklerini üretir
-    function buildPositionOptionsHtml(std, form, { filletOnly = false } = {}) {
+    function buildPositionOptionsHtml(std, form, { filletOnly = false, grooveOnly = false } = {}) {
         const s = String(std || "API 1104");
         const isISO = s.includes("ISO") || s.includes("15614");
         const isASME = s.startsWith("ASME");
@@ -915,35 +969,39 @@ function setupPWPSFormEvents() {
             if (filletOnly) {
                 return { html: `<optgroup label="Köşe Kaynağı (Fillet - Plaka)">${render(filletOpts)}</optgroup>`, valid: filletOpts.map(o => o.val) };
             }
+            if (grooveOnly) {
+                return { html: `<optgroup label="Alın / Oluk Kaynağı (Groove - Plaka)">${render(grooveOpts)}</optgroup>`, valid: grooveOpts.map(o => o.val) };
+            }
             return {
                 html: `<optgroup label="Alın / Oluk Kaynağı (Groove)">${render(grooveOpts)}</optgroup><optgroup label="Köşe Kaynağı (Fillet - Plaka)">${render(filletOpts)}</optgroup>`,
                 valid: [...grooveOpts, ...filletOpts].map(o => o.val),
             };
         }
 
-        // Pipe
+        // Pipe (ASME IX QW-461.3/461.9 & API 1104: 3G/4G plaka pozisyonudur, boruda 5G kullanılır)
         const grooveOpts = [
             { val: "5G", label: isISO ? "PH-PJ / 5G (Sabit Yatay Boru - Dikey İlerleme)" : "5G (Sabit Yatay Eksen - Dikey İlerleme)" },
             { val: "1G", label: isISO ? "PA / 1G (Döndürülen Boru - Düz)" : "1G (Döndürülen Boru - Düz Kaynak)" },
             { val: "2G", label: isISO ? "PC / 2G (Sabit Düşey Boru - Yatay)" : "2G (Sabit Düşey Eksen - Yatay Çevresel)" },
-            { val: "3G", label: isISO ? "PF-PG / 3G (Düşey / Vertical)" : "3G (Düşey / Vertical - Dikey İlerleme)" },
-            { val: "4G", label: isISO ? "PE / 4G (Tavan / Overhead)" : "4G (Tavan / Overhead)" },
             { val: "6G", label: isISO ? "H-L045 / 6G (45° Eğimli Sabit Boru)" : "6G (45° Eğimli Sabit - Dikey İlerleme)" },
         ];
         if (isASME) {
             grooveOpts.push({ val: "6GR", label: "6GR (45° Eğimli Kısıtlı Halka / Restricted Ring)" });
         }
         const filletOpts = [
+            { val: "5F", label: isISO ? "PH-PJ / 5F (Sabit Yatay Boru Köşe / Fixed Pipe Fillet)" : "5F (Sabit Yatay Boru Köşe / Fixed Pipe Fillet)" },
             { val: "1F", label: isISO ? "PA / 1F (Döndürülen Boru Düz Köşe / Flat Fillet)" : "1F (Düz / Döner Köşe / Flat Fillet)" },
             { val: "2F", label: isISO ? "PB / 2F (Düşey Boru Yatay Köşe / Horizontal Fillet)" : "2F (Yatay Köşe / Horizontal Fillet)" },
             { val: "3F", label: isISO ? "PF-PG / 3F (Düşey Köşe / Vertical Fillet)" : "3F (Düşey Köşe / Vertical Fillet)" },
             { val: "4F", label: isISO ? "PD / 4F (Tavan Köşe / Overhead Fillet)" : "4F (Tavan Köşe / Overhead Fillet)" },
-            { val: "5F", label: isISO ? "PH-PJ / 5F (Sabit Yatay Boru Köşe / Fixed Pipe Fillet)" : "5F (Sabit Yatay Boru Köşe / Fixed Pipe Fillet)" },
             { val: "6F", label: isISO ? "H-L045 / 6F (45° Eğimli Boru Köşe / Inclined Pipe Fillet)" : "6F (45° Eğimli Boru Köşe / Inclined Pipe Fillet)" },
         ];
         const render = (opts) => opts.map(o => `<option value="${o.val}">${o.label}</option>`).join("");
         if (filletOnly) {
             return { html: `<optgroup label="Köşe Kaynağı (Fillet - Boru / Branşman)">${render(filletOpts)}</optgroup>`, valid: filletOpts.map(o => o.val) };
+        }
+        if (grooveOnly) {
+            return { html: `<optgroup label="Alın / Oluk Kaynağı (Groove - Boru)">${render(grooveOpts)}</optgroup>`, valid: grooveOpts.map(o => o.val) };
         }
         return {
             html: `<optgroup label="Alın / Oluk Kaynağı (Groove)">${render(grooveOpts)}</optgroup><optgroup label="Köşe Kaynağı (Fillet - Boru / Branşman)">${render(filletOpts)}</optgroup>`,
@@ -960,11 +1018,24 @@ function setupPWPSFormEvents() {
         if (!posSelect) return;
 
         const fillet = isFilletGeometryActive();
-        const { html, valid } = buildPositionOptionsHtml(std, form, { filletOnly: fillet });
+        const { html, valid } = buildPositionOptionsHtml(std, form, { filletOnly: fillet, grooveOnly: !fillet });
         posSelect.innerHTML = html;
         const fallback = fillet ? (form === "plate" ? "1F" : "5F") : (form === "plate" ? "1G" : "5G");
         posSelect.value = valid.includes(currentPos) ? currentPos : fallback;
+        renderPWPSPositionInfoCard();
     }
+
+    // Weld Category Selector (Alın/Oluk vs Köşe — Tamir kaynağı hem alın hem köşe olabilir)
+    const weldCatRadios = document.querySelectorAll('input[name="pwps-weld-category"]');
+    weldCatRadios.forEach(radio => {
+        radio.addEventListener("change", (e) => {
+            syncWeldCategoryRadioUI(e.target.value);
+            updatePositionOptions();
+            if (typeof updateFirstGlance3DSync === "function") updateFirstGlance3DSync();
+            triggerPWPSCalculation();
+        });
+    });
+    syncWeldCategoryRadioUI();
 
     // Product Form Selector (Boru vs Plaka)
     const prodRadios = document.querySelectorAll('input[name="pwps-product-form"]');
@@ -1400,9 +1471,15 @@ function setupPWPSFormEvents() {
         });
     }
 
-    [appSelect, angleInput, gapInput, faceInput, posSelect, progSelect, brandSelect].forEach(el => {
+    [appSelect, angleInput, gapInput, faceInput, progSelect, brandSelect].forEach(el => {
         if (el) el.addEventListener("change", () => triggerPWPSCalculation());
     });
+    if (posSelect) {
+        posSelect.addEventListener("change", () => {
+            renderPWPSPositionInfoCard();
+            triggerPWPSCalculation();
+        });
+    }
     // Tamir kaynağı (API 1104 Section 10) alanları
     ["pwps-repair-type", "pwps-repair-beads", "pwps-repair-excavation", "pwps-base-weld-method", "pwps-repair-of-repair"].forEach(id => {
         const el = document.getElementById(id);
@@ -1693,12 +1770,19 @@ async function _runPWPSCalculation() {
     const brand = document.getElementById("pwps-brand-select")?.value || "Lincoln Electric";
 
     const fittingT = parseFloat(document.getElementById("pwps-fitting-thickness")?.value) || 9.5;
+    const weldCat = (typeof window.getSelectedWeldCategory === "function") ? window.getSelectedWeldCategory() : "groove";
+    const isFilletChoice = (typeof window.isFilletGeometryActive === "function") ? window.isFilletGeometryActive() : false;
+    if (typeof window.renderPWPSPositionInfoCard === "function") window.renderPWPSPositionInfoCard();
 
     // Immediate preview render so bevel / dimensions / joint type update synchronously
     // (her görselleştirici korumalı: biri patlarsa tablo isteği yine de gider)
     try {
     if (jointSim) {
         jointSim.render({
+            productForm: prodForm,
+            position: pos,
+            weldCategory: weldCat,
+            jointType: isFilletChoice ? "Fillet (Köşe Kaynağı)" : "Single-V (Tek V)",
             thicknessMm: t,
             headerThicknessMm: t,
             bevelAngle: angle,
@@ -1775,7 +1859,7 @@ async function _runPWPSCalculation() {
     }
 
     const activeHotTapView = (jointSim && jointSim.hotTapView) ? jointSim.hotTapView : (state.currentHotTapView || "fillet");
-    let dynamicJointType = "Single-V (Tek V)";
+    let dynamicJointType = isFilletChoice ? "Fillet (Köşe Kaynağı)" : "Single-V (Tek V)";
     if (mfgType === "hot_tap") {
         if (activeHotTapView === "fillet") {
             dynamicJointType = "Fillet / Sleeve-to-Pipe Corner (Köşe / Manşon Çevre Kaynağı)";
@@ -1872,6 +1956,10 @@ async function _runPWPSCalculation() {
         try {
         if (jointSim) {
             jointSim.render({
+                productForm: prodForm,
+                position: pos,
+                weldCategory: weldCat,
+                jointType: dynamicJointType,
                 thicknessMm: t,
                 headerThicknessMm: t,
                 bevelAngle: angle,
@@ -1881,10 +1969,12 @@ async function _runPWPSCalculation() {
                 manufacturingType: mfgType,
                 fitting: hotTapFitting,
                 fittingThicknessMm: fittingT,
-            branchThicknessMm: parseFloat(document.getElementById("pwps-branch-thickness")?.value) || fittingT,
-            branchDiameterMm: (typeof window.getBranchOdMm === "function") ? window.getBranchOdMm() : null,
-            sleeveReqThicknessMm: (typeof window.getSleeveReqThickness === "function") ? window.getSleeveReqThickness() : null,
+                branchThicknessMm: parseFloat(document.getElementById("pwps-branch-thickness")?.value) || fittingT,
+                branchDiameterMm: (typeof window.getBranchOdMm === "function") ? window.getBranchOdMm() : null,
+                sleeveReqThicknessMm: (typeof window.getSleeveReqThickness === "function") ? window.getSleeveReqThickness() : null,
                 category: cat,
+                repairType: (mfgType === "repair_weld") ? (document.getElementById("pwps-repair-type")?.value || "full_thickness") : null,
+                repairAreaLengthMm: parseFloat(document.getElementById("pwps-repair-length")?.value) || 100,
                 passes: data.passes
             });
         }
@@ -2838,7 +2928,14 @@ function recomputePassLayersAndSync(redistributeThickness = true) {
     const face = parseFloat(document.getElementById("pwps-root-face")?.value) || 1.6;
 
     if (jointSim) {
+        const curProdForm = document.querySelector('input[name="pwps-product-form"]:checked')?.value || state.currentPWPS.product_form || "pipe";
+        const curPos = document.getElementById("pwps-position")?.value || state.currentPWPS.position || "5G";
+        const curWeldCat = (typeof window.getSelectedWeldCategory === "function") ? window.getSelectedWeldCategory() : "groove";
         jointSim.render({
+            productForm: curProdForm,
+            position: curPos,
+            weldCategory: curWeldCat,
+            jointType: curWeldCat === "fillet" ? "Fillet (Köşe Kaynağı)" : (state.currentPWPS.joint_type || "Single-V (Tek V)"),
             thicknessMm: effectiveT,
             headerThicknessMm: t,
             bevelAngle: angle,
@@ -2851,6 +2948,8 @@ function recomputePassLayersAndSync(redistributeThickness = true) {
             branchThicknessMm: parseFloat(document.getElementById("pwps-branch-thickness")?.value) || tf,
             branchDiameterMm: (typeof window.getBranchOdMm === "function") ? window.getBranchOdMm() : null,
             category: state.currentPWPS.category,
+            repairType: (state.currentPWPS.manufacturing_type === "repair_weld") ? (document.getElementById("pwps-repair-type")?.value || "full_thickness") : null,
+            repairAreaLengthMm: parseFloat(document.getElementById("pwps-repair-length")?.value) || 100,
             passes: passes
         });
     }
@@ -3667,6 +3766,8 @@ async function loadPWPSIntoForm(pwpsId) {
         setV("pwps-standard", w.standard, "change");
         setV("pwps-application-method", w.application_method, "change");
         setRadio("pwps-product-form", w.product_form || "pipe");
+        const inferredWeldCat = (/[1-6]F/i.test(w.position || "") || /fillet|köşe/i.test(w.joint_type || "")) ? "fillet" : "groove";
+        setRadio("pwps-weld-category", inferredWeldCat);
 
         setTimeout(() => {
             const prodForm = w.product_form || "pipe";
@@ -4072,6 +4173,16 @@ function setupPQRFormEvents() {
             progSelect.classList.toggle("opacity-50", !isVertical);
             progSelect.classList.toggle("cursor-not-allowed", !isVertical);
             progSelect.title = isVertical ? "Dikey İlerleme Yönü (Uphill / Downhill)" : "Düz / Yatay pozisyonlarda dikey ilerleme yönü uygulanamaz.";
+        }
+        if (window.PositionGuide && typeof window.PositionGuide.renderInfoCard === "function") {
+            const posCode = posSelect.value || (prodForm === "plate" ? "1G" : "5G");
+            window.PositionGuide.renderInfoCard("pqr-position-info-card", {
+                position: posCode,
+                productForm: prodForm,
+                weldCategory: /[1-6]F/i.test(posCode) ? "fillet" : "groove",
+                standard: pqrStd,
+                selectId: "pqr-position",
+            });
         }
     }
 

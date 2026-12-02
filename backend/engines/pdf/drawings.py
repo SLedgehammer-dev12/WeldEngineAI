@@ -35,18 +35,24 @@ def _create_groove_2d(pwps_data: Dict[str, Any]) -> Drawing:
     H = 68.0
     Yt = Yb + H
     
+    jt_low = str(j_type or "").lower()
+    is_square = any(k in jt_low for k in ("square", "kare", "i-groove", "i groove", "flat butt"))
+    is_single_bevel = ("single-bevel" in jt_low or "tek yarık" in jt_low or "tek yarik" in jt_low or ("bevel" in jt_low and "double" not in jt_low))
+
     # Scaled parameters
-    Hrf = max(10, min(22, int(H * (face_val / max(t_val, 1.0)))))
+    Hrf = 0 if is_square else max(10, min(22, int(H * (face_val / max(t_val, 1.0)))))
     Wgap = 14
     gh = Wgap / 2.0
-    Wbev = min(42, max(22, int((H - Hrf) * math.tan(math.radians(bevel_ang)))))
+    Wbev = 0 if is_square else min(42, max(22, int((H - Hrf) * math.tan(math.radians(bevel_ang)))))
+    Wbev_l = 0 if is_single_bevel else Wbev
+    Wbev_r = Wbev
 
     # Base Metal Left Plate
     left_pts = [
         Xc - 180, Yb,
         Xc - gh, Yb,
         Xc - gh, Yb + Hrf,
-        Xc - gh - Wbev, Yt,
+        Xc - gh - Wbev_l, Yt,
         Xc - 180, Yt
     ]
     d.add(Polygon(left_pts, fillColor=colors.HexColor('#94a3b8'), strokeColor=colors.HexColor('#334155'), strokeWidth=1))
@@ -56,7 +62,7 @@ def _create_groove_2d(pwps_data: Dict[str, Any]) -> Drawing:
         Xc + 180, Yb,
         Xc + gh, Yb,
         Xc + gh, Yb + Hrf,
-        Xc + gh + Wbev, Yt,
+        Xc + gh + Wbev_r, Yt,
         Xc + 180, Yt
     ]
     d.add(Polygon(right_pts, fillColor=colors.HexColor('#94a3b8'), strokeColor=colors.HexColor('#334155'), strokeWidth=1))
@@ -71,61 +77,88 @@ def _create_groove_2d(pwps_data: Dict[str, Any]) -> Drawing:
         d.add(Rect(Xc - gh - 8, Yb - 6, Wgap + 16, 6, fillColor=colors.HexColor('#64748b'), strokeColor=colors.HexColor('#334155'), strokeWidth=0.8))
         d.add(String(Xc + gh + 14, Yb - 5, "Çelik Altlık Laması (Backing Strip)", fontSize=6, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
 
-    # Stacked Passes in Groove
+    # Stacked Passes in Groove (grouped by layer_index so split-pass beads render side-by-side)
     raw_passes = pwps_data.get("passes", []) or []
-    n_p = len(raw_passes)
-    if n_p == 0:
+    if not raw_passes:
         raw_passes = [{"pass_number": 1, "pass_type": "root"}, {"pass_number": 2, "pass_type": "hot"}, {"pass_number": 3, "pass_type": "fill"}, {"pass_number": 4, "pass_type": "cap"}]
-        n_p = 4
 
+    layer_groups: Dict[int, list] = {}
+    for idx, p in enumerate(raw_passes):
+        li_raw = p.get("layer_index")
+        try:
+            li = int(li_raw) if li_raw is not None else (idx + 1)
+            if li <= 0:
+                li = idx + 1
+        except (TypeError, ValueError):
+            li = idx + 1
+        layer_groups.setdefault(li, []).append((idx, p))
+
+    ordered_layers = [layer_groups[k] for k in sorted(layer_groups.keys())]
+    n_layers = max(1, len(ordered_layers))
+    raw_layer_th = []
+    for grp in ordered_layers:
+        th = next((float(p.get("layer_thickness_mm")) for _, p in grp if isinstance(p.get("layer_thickness_mm"), (int, float)) and float(p.get("layer_thickness_mm")) > 0), 0.0)
+        raw_layer_th.append(th if th > 0 else (t_val / n_layers))
+    sum_th = sum(raw_layer_th) or t_val
     tot_passes_h = H - 2
-    pass_h = tot_passes_h / max(n_p, 1)
+    layer_heights = [(th / sum_th) * tot_passes_h for th in raw_layer_th]
+
+    def _left_x_at(y_pos: float) -> float:
+        rel = max(0.0, min(1.0, (y_pos - (Yb + Hrf)) / max(H - Hrf, 1.0)))
+        return Xc - (gh + Wbev_l * rel)
+
+    def _right_x_at(y_pos: float) -> float:
+        rel = max(0.0, min(1.0, (y_pos - (Yb + Hrf)) / max(H - Hrf, 1.0)))
+        return Xc + (gh + Wbev_r * rel)
 
     curr_y = Yb + 2
-    for idx, p in enumerate(raw_passes):
-        p_num = p.get("pass_number", idx + 1)
-        p_type = p.get("pass_type", "fill")
+    for li_idx, grp in enumerate(ordered_layers):
+        pass_h = layer_heights[li_idx]
         ny = curr_y + pass_h
+        lx1, rx1 = _left_x_at(curr_y), _right_x_at(curr_y)
+        lx2, rx2 = _left_x_at(ny), _right_x_at(ny)
+        m = len(grp)
+        is_top_layer = li_idx == (n_layers - 1)
 
-        # Width at current y and next y
-        def w_at_y(y):
-            rel = (y - (Yb + Hrf)) / max(H - Hrf, 1.0)
-            rel = max(0.0, min(1.0, rel))
-            return gh + Wbev * rel
+        for j, (idx, p) in enumerate(grp):
+            p_num = p.get("pass_number", idx + 1)
+            p_type = p.get("pass_type", "fill")
+            if p_type == "root":
+                f_col = colors.HexColor('#f59e0b')
+                lbl_col = colors.HexColor('#78350f')
+            elif p_type == "hot":
+                f_col = colors.HexColor('#ef4444')
+                lbl_col = colors.HexColor('#7f1d1d')
+            elif p_type == "temper_bead":
+                f_col = colors.HexColor('#8b5cf6')
+                lbl_col = colors.HexColor('#4c1d95')
+            elif p_type == "cap":
+                f_col = colors.HexColor('#10b981')
+                lbl_col = colors.HexColor('#064e3b')
+            else:
+                f_col = colors.HexColor('#38bdf8')
+                lbl_col = colors.HexColor('#0c4a6e')
 
-        w1 = w_at_y(curr_y)
-        w2 = w_at_y(ny)
+            u0, u1 = j / m, (j + 1) / m
+            xb0 = lx1 + (rx1 - lx1) * u0 + 0.8
+            xb1 = lx1 + (rx1 - lx1) * u1 - 0.8
+            xt0 = lx2 + (rx2 - lx2) * u0 + 0.8
+            xt1 = lx2 + (rx2 - lx2) * u1 - 0.8
 
-        # Color mapping based on pass type
-        if p_type == "root":
-            f_col = colors.HexColor('#f59e0b') # Amber
-            lbl_col = colors.HexColor('#78350f')
-        elif p_type == "hot":
-            f_col = colors.HexColor('#ef4444') # Red/Orange
-            lbl_col = colors.HexColor('#7f1d1d')
-        elif p_type == "temper_bead":
-            f_col = colors.HexColor('#8b5cf6') # Purple
-            lbl_col = colors.HexColor('#4c1d95')
-        elif p_type == "cap":
-            f_col = colors.HexColor('#10b981') # Emerald
-            lbl_col = colors.HexColor('#064e3b')
-        else:
-            f_col = colors.HexColor('#38bdf8') # Sky Blue
-            lbl_col = colors.HexColor('#0c4a6e')
+            if is_top_layer and m == 1:
+                bead_pts = [xb0, curr_y, xb1, curr_y, xt1, ny, (xt0 + xt1) / 2.0, ny + 3.0, xt0, ny]
+            else:
+                bead_pts = [xb0, curr_y, xb1, curr_y, xt1, ny, xt0, ny]
+            d.add(Polygon(bead_pts, fillColor=f_col, strokeColor=colors.HexColor('#0f172a'), strokeWidth=0.55))
 
-        # Bead polygon
-        bead_pts = [
-            Xc - w1 + 1, curr_y,
-            Xc + w1 - 1, curr_y,
-            Xc + w2 - 1, ny,
-            Xc - w2 + 1, ny
-        ]
-        d.add(Polygon(bead_pts, fillColor=f_col, strokeColor=colors.HexColor('#0f172a'), strokeWidth=0.6))
-        
-        # Center Number Circle & Text
-        my = (curr_y + ny) / 2.0
-        d.add(Circle(Xc, my, 4.5, fillColor=colors.white, strokeColor=lbl_col, strokeWidth=0.8))
-        d.add(String(Xc - 2.2, my - 2.5, str(p_num), fontSize=6, fontName=FONT_BOLD, fillColor=lbl_col))
+            cx = (xb0 + xb1 + xt0 + xt1) / 4.0
+            my = (curr_y + ny) / 2.0
+            slice_w = max(4.0, min(abs(xb1 - xb0), abs(xt1 - xt0)))
+            r = max(2.4, min(4.5, pass_h * 0.40, slice_w * 0.34))
+            fs = max(4.2, min(6.0, r * 1.35))
+            d.add(Circle(cx, my, r, fillColor=colors.white, strokeColor=lbl_col, strokeWidth=0.7))
+            lbl = str(p_num)
+            d.add(String(cx - (len(lbl) * fs * 0.28), my - (fs * 0.35), lbl, fontSize=fs, fontName=FONT_BOLD, fillColor=lbl_col))
 
         curr_y = ny
 
@@ -136,12 +169,13 @@ def _create_groove_2d(pwps_data: Dict[str, Any]) -> Drawing:
     d.add(Line(Xc + gh, Yb - 8, Xc + gh, Yb, strokeColor=colors.HexColor('#dc2626'), strokeWidth=0.8))
     d.add(String(Xc - 10, Yb - 13, f"Gap: {gap_val}mm", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#dc2626')))
 
-    # 2. Root Face dimension
-    rf_x = Xc + gh + 14
-    d.add(Line(rf_x, Yb, rf_x, Yb + Hrf, strokeColor=colors.HexColor('#2563eb'), strokeWidth=0.8))
-    d.add(Line(rf_x - 3, Yb, rf_x + 3, Yb, strokeColor=colors.HexColor('#2563eb'), strokeWidth=0.8))
-    d.add(Line(rf_x - 3, Yb + Hrf, rf_x + 3, Yb + Hrf, strokeColor=colors.HexColor('#2563eb'), strokeWidth=0.8))
-    d.add(String(rf_x + 5, Yb + (Hrf/2) - 2, f"Face: {face_val}mm", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#2563eb')))
+    # 2. Root Face dimension (if Hrf > 0)
+    if Hrf > 0:
+        rf_x = Xc + gh + 14
+        d.add(Line(rf_x, Yb, rf_x, Yb + Hrf, strokeColor=colors.HexColor('#2563eb'), strokeWidth=0.8))
+        d.add(Line(rf_x - 3, Yb, rf_x + 3, Yb, strokeColor=colors.HexColor('#2563eb'), strokeWidth=0.8))
+        d.add(Line(rf_x - 3, Yb + Hrf, rf_x + 3, Yb + Hrf, strokeColor=colors.HexColor('#2563eb'), strokeWidth=0.8))
+        d.add(String(rf_x + 5, Yb + (Hrf/2) - 2, f"Face: {face_val}mm", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#2563eb')))
 
     # 3. Wall thickness dimension
     t_x = Xc - 165
@@ -151,8 +185,10 @@ def _create_groove_2d(pwps_data: Dict[str, Any]) -> Drawing:
     d.add(String(t_x - 32, Yb + (H/2) - 2, f"t = {t_val}mm", fontSize=7, fontName=FONT_BOLD, fillColor=colors.HexColor('#0f172a')))
 
     # Bevel Angle labels
-    d.add(String(Xc - gh - Wbev - 28, Yt - 12, f"{bevel_ang}° Bevel", fontSize=6.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#1e293b')))
-    d.add(String(Xc + gh + 12, Yt - 12, f"{bevel_ang}° Bevel", fontSize=6.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#1e293b')))
+    if Wbev_l > 0:
+        d.add(String(Xc - gh - Wbev_l - 34, Yt - 12, f"{bevel_ang}° Bevel", fontSize=6.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#1e293b')))
+    if Wbev_r > 0:
+        d.add(String(Xc + gh + Wbev_r + 6, Yt - 12, f"{bevel_ang}° Bevel", fontSize=6.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#1e293b')))
 
     return d
 
@@ -575,13 +611,18 @@ def create_pqr_specimen_layout_drawing(pwps_data: Dict[str, Any]) -> Drawing:
 # =============================================================================
 
 def _hot_tap_2d_kind(pwps_data: Dict[str, Any]) -> str:
-    """Hot-tap görünümüne göre çizim türünü döndürür (fillet/branch/groove/...)."""
+    """Hot-tap görünümüne veya pozisyon/birleştirme tipine göre 2D kesit türünü döndürür."""
     mfg = str(pwps_data.get("manufacturing_type") or "").lower()
     cat = str(pwps_data.get("category") or "").lower()
     code = str(pwps_data.get("manufacturing_type_code") or "").lower()
     is_hot = ("hot_tap" in mfg or "hot-tap" in mfg or "canlı" in mfg
               or "annex b" in cat or code == "hot_tap")
     if not is_hot:
+        pos = str(pwps_data.get("position") or "").upper()
+        jt = str(pwps_data.get("joint_type") or "").lower()
+        wc = str(pwps_data.get("weld_category") or "").lower()
+        if wc == "fillet" or "fillet" in jt or "köşe" in jt or any(f"{n}F" in pos for n in range(1, 7)):
+            return "standard_fillet"
         return "groove"
     view = str(pwps_data.get("hot_tap_view") or "fillet").lower()
     fit = str(pwps_data.get("hot_tap_fitting") or "split_tee").lower()
@@ -622,12 +663,39 @@ def _hot_tap_frame(d: Drawing, title: str, subtitle: str) -> None:
 
 
 def _draw_fillet_triangle(d: Drawing, x: float, y: float, leg: float, dx: int = 1, dy: int = 1) -> None:
-    """Köşe kaynağı üçgenini paso katmanlarıyla çizer (root→fill→cap)."""
-    for _name, f, col in (("root", 1.0, "#065f46"), ("fill", 0.66, "#0369a1"), ("cap", 0.33, "#0ea5e9")):
+    """Köşe kaynağı üçgenini paso katmanlarıyla çizer (en dıştaki cap önce, köşedeki root en son)."""
+    for _name, f, col in (("cap", 1.0, "#0ea5e9"), ("fill", 0.66, "#0369a1"), ("root", 0.33, "#065f46")):
         L = leg * f
         pts = [x, y, x + dx * L, y, x, y + dy * L]
         d.add(Polygon(pts, fillColor=colors.HexColor(col),
                       strokeColor=colors.HexColor('#0f172a'), strokeWidth=0.6))
+
+
+def _create_standard_fillet_2d(pwps_data: Dict[str, Any]) -> Drawing:
+    """Standart boru/plaka köşe kaynağı (1F–6F) için 2D T-birleştirme kesiti."""
+    d = Drawing(535, 120)
+    t = float(pwps_data.get("wall_thickness_mm", 8.18) or 8.18)
+    pos = str(pwps_data.get("position") or "5F")
+    pf = str(pwps_data.get("product_form") or "pipe").lower()
+    leg_mm = max(4.0, min(t, 16.0))
+    throat_mm = round(0.707 * leg_mm, 2)
+    leg = max(16.0, min(36.0, leg_mm * 2.4))
+
+    d.add(Rect(0, 0, 535, 120, fillColor=colors.HexColor('#f8fafc'),
+               strokeColor=colors.HexColor('#cbd5e1'), rx=4, ry=4, strokeWidth=0.75))
+    d.add(String(10, 107, f"ŞEKİL: 2D KÖŞE KAYNAĞI KESİTİ (FILLET — {pos})", fontSize=8, fontName=FONT_BOLD, fillColor=colors.HexColor('#0f172a')))
+    d.add(String(285, 107, f"t = {t:.1f} mm | Bacak z ≈ {leg_mm:.1f} mm | Boğaz a = {throat_mm:.1f} mm", fontSize=7, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
+
+    # Horizontal base member + vertical flange/collar
+    d.add(Rect(60, 18, 415, 16, fillColor=colors.HexColor('#94a3b8'), strokeColor=colors.HexColor('#334155'), strokeWidth=1))
+    d.add(Rect(242, 34, 20, 62, fillColor=colors.HexColor('#64748b'), strokeColor=colors.HexColor('#334155'), strokeWidth=1))
+    d.add(String(70, 23, "ANA BORU / TABAN PLAKASI" if pf == "pipe" else "TABAN PLAKASI (BASE PLATE)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#1e293b')))
+    d.add(String(148, 72, "FLANŞ / DİK PARÇA", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#334155')))
+
+    _draw_fillet_triangle(d, 262, 34, leg, dx=1, dy=1)
+    d.add(String(262 + leg + 8, 44, f"Köşe Dikişi (z={leg_mm:.1f}mm)", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#0c4a6e')))
+    d.add(String(10, 8, "Katman sırası (içten dışa): root (köşe) → fill → cap. Etkin boğaz a = 0.707 × z.", fontSize=5.5, fontName=FONT_REGULAR, fillColor=colors.HexColor('#475569')))
+    return d
 
 
 def _create_fillet_2d(pwps_data: Dict[str, Any], mode: str = "circumferential") -> Drawing:
@@ -684,23 +752,23 @@ def _create_fillet_2d(pwps_data: Dict[str, Any], mode: str = "circumferential") 
 def _create_sb_fillet_2d(pwps_data: Dict[str, Any]) -> Drawing:
     d = Drawing(535, 120)
     tf = float(pwps_data.get("fitting_thickness_mm", 9.5) or 9.5)
-    leg = max(14.0, min(28.0, tf * 2.0))
+    leg = max(12.0, min(20.0, tf * 1.6))
     _hot_tap_frame(d, "2D KESİT: MANŞON–BRANŞMAN KÖŞE KAYNAĞI (SLEEVE-TO-BRANCH FILLET)",
                    f"tf = {tf:.1f} mm | API 1104 Annex B sleeve/branch köşe dikişi | ana boruya temas yok")
     d.add(Rect(60, 72, 420, 14, fillColor=colors.HexColor('#0f172a'),
                strokeColor=colors.HexColor('#38bdf8'), strokeWidth=1))
     d.add(String(70, 76, "MANŞON LEVHASI", fontSize=6.5, fontName=FONT_BOLD,
                  fillColor=colors.HexColor('#38bdf8')))
-    d.add(Rect(250, 34, 12, 38, fillColor=colors.HexColor('#64748b'),
+    d.add(Rect(250, 34, 12, 72, fillColor=colors.HexColor('#64748b'),
                strokeColor=colors.HexColor('#334155'), strokeWidth=1))
-    d.add(Rect(278, 34, 12, 38, fillColor=colors.HexColor('#64748b'),
+    d.add(Rect(278, 34, 12, 72, fillColor=colors.HexColor('#64748b'),
                strokeColor=colors.HexColor('#334155'), strokeWidth=1))
-    d.add(String(262, 40, "BRANŞMAN", fontSize=5.5, fontName=FONT_REGULAR,
+    d.add(String(295, 96, "BRANŞMAN", fontSize=5.5, fontName=FONT_REGULAR,
                  fillColor=colors.HexColor('#475569')))
-    _draw_fillet_triangle(d, 250, 72, leg, dx=-1, dy=1)
-    _draw_fillet_triangle(d, 290, 72, leg, dx=1, dy=1)
-    d.add(String(180, 90, "Köşe 1", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#0c4a6e')))
-    d.add(String(318, 90, "Köşe 2", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#0c4a6e')))
+    _draw_fillet_triangle(d, 250, 86, leg, dx=-1, dy=1)
+    _draw_fillet_triangle(d, 290, 86, leg, dx=1, dy=1)
+    d.add(String(190, 96, "Köşe 1", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#0c4a6e')))
+    d.add(String(316, 92, "Köşe 2", fontSize=6.5, fontName=FONT_BOLD, fillColor=colors.HexColor('#0c4a6e')))
     return d
 
 
@@ -714,16 +782,18 @@ def _create_branch_groove_2d(pwps_data: Dict[str, Any]) -> Drawing:
                strokeColor=colors.HexColor('#334155'), strokeWidth=1))
     d.add(Rect(274, 34, 12, 54, fillColor=colors.HexColor('#64748b'),
                strokeColor=colors.HexColor('#334155'), strokeWidth=1))
-    d.add(String(258, 74, "BRANŞMAN", fontSize=6, fontName=FONT_BOLD, fillColor=colors.HexColor('#334155')))
-    d.add(Polygon([256, 34, 274, 34, 265, 52], fillColor=colors.HexColor('#f59e0b'),
+    d.add(String(247, 74, "BRANŞMAN", fontSize=6, fontName=FONT_BOLD, fillColor=colors.HexColor('#334155')))
+    d.add(Polygon([244, 34, 226, 34, 244, 54], fillColor=colors.HexColor('#f59e0b'),
                   strokeColor=colors.HexColor('#78350f'), strokeWidth=0.8))
-    d.add(String(280, 44, "Oluk (Groove) — alın kaynağı", fontSize=6.5, fontName=FONT_BOLD,
+    d.add(Polygon([286, 34, 304, 34, 286, 54], fillColor=colors.HexColor('#f59e0b'),
+                  strokeColor=colors.HexColor('#78350f'), strokeWidth=0.8))
+    d.add(String(310, 44, "Dış Pah Oluk (Branch Groove)", fontSize=6.5, fontName=FONT_BOLD,
                  fillColor=colors.HexColor('#78350f')))
     return d
 
 
 def create_2d_weld_joint_drawing(pwps_data: Dict[str, Any]) -> Drawing:
-    """Hot-tap görünümüne göre doğru 2D kesiti seçer; aksi halde V-alın ağzı."""
+    """Hot-tap görünümüne veya standart köşe/alın tipine göre doğru 2D kesiti seçer."""
     kind = _hot_tap_2d_kind(pwps_data)
     if kind == "branch_groove":
         return _create_branch_groove_2d(pwps_data)
@@ -735,4 +805,6 @@ def create_2d_weld_joint_drawing(pwps_data: Dict[str, Any]) -> Drawing:
         return _create_fillet_2d(pwps_data, mode="outer")
     if kind == "fillet":
         return _create_fillet_2d(pwps_data, mode="circumferential")
+    if kind == "standard_fillet":
+        return _create_standard_fillet_2d(pwps_data)
     return _create_groove_2d(pwps_data)

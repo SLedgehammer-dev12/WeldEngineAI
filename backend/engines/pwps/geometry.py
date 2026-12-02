@@ -21,7 +21,7 @@ def _layer_target_mm(req: GeneratePassesRequest) -> float:
     target = req.target_layer_thickness_mm or LAYER_TARGET_BY_PROCESS.get(proc, 2.2)
     cap = req.max_layer_thickness_mm or LAYER_MAX_BY_PROCESS.get(proc, 3.5)
     pos = (req.position or "").upper()
-    if any(k in pos for k in ("3G", "4G", "5G", "6G", "6GR")):
+    if any(k in pos for k in ("3G", "4G", "5G", "6G", "6GR", "3F", "4F", "5F", "6F")):
         target = float(target) * 0.9
     return round(max(1.0, min(float(target), float(cap))), 2)
 

@@ -180,6 +180,18 @@ class JointSimulator2D {
             return;
         }
 
+        const isFilletStandard = !isHotTap && (
+            config.weldCategory === "fillet" ||
+            /[1-6]F/i.test(String(config.position || "")) ||
+            /fillet|köşe/i.test(String(config.jointType || ""))
+        );
+
+        if (isFilletStandard) {
+            if (simBadge) simBadge.textContent = "2D Köşe Kesit";
+            this.renderStandardFilletJoint(config);
+            return;
+        }
+
         this.renderButtJoint(config);
         } catch (err) {
             // Hot-tap'te V-alın ağzına DÜŞME: fillet görünümü butt olarak gösterilmemeli.
@@ -196,23 +208,76 @@ class JointSimulator2D {
     }
 
     renderRepairJoint(config) {
-        const { repairType = "full_thickness", repairAreaLengthMm = 100 } = config || {};
-        const width = 540, height = 260;
-        const wallH = 120;
+        const { repairType = "full_thickness", repairAreaLengthMm = 100, passes = [], weldCategory = "groove", position = "" } = config || {};
+        const isFilletRepair = weldCategory === "fillet" || /[1-6]F/i.test(String(position || ""));
+        const width = 540, height = 265;
+        const wallH = 112;
         const gx = width / 2;
-        const wallTop = 70, wallBottom = wallTop + wallH;
-        let groove;
-        if (repairType === "full_thickness") {
-            groove = `<polygon points="${gx - 40},${wallTop} ${gx + 40},${wallTop} ${gx + 14},${wallBottom} ${gx - 14},${wallBottom}" fill="rgba(220,38,38,0.20)" stroke="#dc2626" stroke-width="1.5"/>`;
-        } else if (repairType === "external_partial") {
-            groove = `<rect x="${gx - 40}" y="${wallTop}" width="80" height="${wallH / 2}" fill="rgba(220,38,38,0.20)" stroke="#dc2626" stroke-width="1.5"/>`;
-        } else if (repairType === "internal_partial") {
-            groove = `<rect x="${gx - 40}" y="${wallTop + wallH / 2}" width="80" height="${wallH / 2}" fill="rgba(220,38,38,0.20)" stroke="#dc2626" stroke-width="1.5"/>`;
-        } else if (repairType === "cover_pass") {
-            groove = `<rect x="${gx - 44}" y="${wallTop}" width="88" height="${wallH / 4}" fill="rgba(220,38,38,0.20)" stroke="#dc2626" stroke-width="1.5"/>`;
-        } else { // back_weld
-            groove = `<rect x="${gx - 40}" y="${wallBottom - wallH / 4}" width="80" height="${wallH / 4}" fill="rgba(220,38,38,0.20)" stroke="#dc2626" stroke-width="1.5"/>`;
+        const wallTop = 64, wallBottom = wallTop + wallH;
+        let groove, passOverlay = "";
+
+        if (isFilletRepair) {
+            const cornerX = gx, cornerY = wallBottom;
+            const leg = 68;
+            const repairList = Array.isArray(passes) && passes.length ? passes : [{ pass_number: 1, pass_type: "root" }, { pass_number: 2, pass_type: "cap" }];
+            const denseColor = { root: "#10b981", hot: "#14b8a6", fill: "#0369a1", cap: "#0ea5e9", temper_bead: "#f59e0b" };
+            for (let i = repairList.length - 1; i >= 0; i--) {
+                const p = repairList[i];
+                const f = (i + 1) / repairList.length;
+                const L = leg * f;
+                const col = denseColor[p.pass_type] || "#dc2626";
+                passOverlay += `<polygon points="${cornerX},${cornerY} ${cornerX + L},${cornerY} ${cornerX},${cornerY - L}" fill="${col}" fill-opacity="0.72" stroke="#ffffff" stroke-width="0.9" class="cursor-pointer" onclick="window.jointSim.selectPass(${i})"><title>${_esc(p.pass_name || "Tamir Pasosu")} — P${p.pass_number || i + 1}</title></polygon>`;
+            }
+            const rtTr = { full_thickness: "Tam Kazı", internal_partial: "Kök Tarafı", external_partial: "Yüzey Tarafı", cover_pass: "Kapak Tamiri", back_weld: "Kök Tamiri" }[repairType] || repairType;
+            this.container.innerHTML = `
+            <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto select-none">
+                <rect x="12" y="10" width="285" height="22" rx="4" fill="#022c22" stroke="#10b981" stroke-width="1" />
+                <text x="22" y="25" fill="#6ee7b7" font-size="11" font-weight="bold" font-family="sans-serif">KÖŞE TAMİR AĞZI: ${rtTr} (ASME IX / Sec.10)</text>
+                <rect x="60" y="${wallBottom}" width="420" height="26" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+                <rect x="${cornerX - 24}" y="${wallTop - 16}" width="24" height="${wallBottom - (wallTop - 16)}" fill="#334155" stroke="#64748b" stroke-width="1.5" />
+                <polygon points="${cornerX},${cornerY} ${cornerX + leg},${cornerY} ${cornerX},${cornerY - leg}" fill="rgba(220,38,38,0.16)" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" />
+                ${passOverlay}
+                <text x="${cornerX + 76}" y="${wallBottom - 36}" fill="#f87171" font-size="10.5" font-weight="bold" font-family="sans-serif">Köşe Tamir Kazısı — Alan: ${repairAreaLengthMm} mm</text>
+                <text x="40" y="${wallBottom + 46}" fill="#94a3b8" font-size="10" font-family="sans-serif">Köşe tamir prosedürü: kazı derinliği + NDT doğrulaması + temper/kapak paso kontrolü.</text>
+            </svg>`;
+            return;
         }
+
+        let boxX = gx - 40, boxWTop = 80, boxWBot = 80, boxY = wallTop, boxH = wallH;
+        if (repairType === "full_thickness") {
+            boxX = gx - 40; boxWTop = 80; boxWBot = 28; boxY = wallTop; boxH = wallH;
+            groove = `<polygon points="${gx - 40},${wallTop} ${gx + 40},${wallTop} ${gx + 14},${wallBottom} ${gx - 14},${wallBottom}" fill="rgba(220,38,38,0.16)" stroke="#dc2626" stroke-width="1.5"/>`;
+        } else if (repairType === "external_partial") {
+            boxY = wallTop; boxH = wallH / 2;
+            groove = `<rect x="${gx - 40}" y="${boxY}" width="80" height="${boxH}" fill="rgba(220,38,38,0.16)" stroke="#dc2626" stroke-width="1.5"/>`;
+        } else if (repairType === "internal_partial") {
+            boxY = wallTop + wallH / 2; boxH = wallH / 2;
+            groove = `<rect x="${gx - 40}" y="${boxY}" width="80" height="${boxH}" fill="rgba(220,38,38,0.16)" stroke="#dc2626" stroke-width="1.5"/>`;
+        } else if (repairType === "cover_pass") {
+            boxX = gx - 44; boxWTop = 88; boxWBot = 88; boxY = wallTop; boxH = wallH / 4;
+            groove = `<rect x="${gx - 44}" y="${boxY}" width="88" height="${boxH}" fill="rgba(220,38,38,0.16)" stroke="#dc2626" stroke-width="1.5"/>`;
+        } else { // back_weld
+            boxY = wallBottom - wallH / 4; boxH = wallH / 4;
+            groove = `<rect x="${gx - 40}" y="${boxY}" width="80" height="${boxH}" fill="rgba(220,38,38,0.16)" stroke="#dc2626" stroke-width="1.5"/>`;
+        }
+
+        if (Array.isArray(passes) && passes.length > 0) {
+            const denseColor = { root: "#10b981", hot: "#14b8a6", fill: "#0369a1", cap: "#0ea5e9", temper_bead: "#f59e0b" };
+            const n = passes.length;
+            const bandH = boxH / n;
+            passes.forEach((p, i) => {
+                const yB = boxY + boxH - i * bandH;
+                const yT = yB - bandH;
+                const tB = (boxY + boxH - yB) / boxH;
+                const tT = (boxY + boxH - yT) / boxH;
+                const hwB = (boxWBot + (boxWTop - boxWBot) * tB) / 2;
+                const hwT = (boxWBot + (boxWTop - boxWBot) * tT) / 2;
+                const col = denseColor[p.pass_type] || "#0369a1";
+                const isSel = this.selectedPassIndex === i;
+                passOverlay += `<polygon points="${(gx - hwB).toFixed(1)},${yB.toFixed(1)} ${(gx + hwB).toFixed(1)},${yB.toFixed(1)} ${(gx + hwT).toFixed(1)},${yT.toFixed(1)} ${(gx - hwT).toFixed(1)},${yT.toFixed(1)}" fill="${isSel ? "#f59e0b" : col}" fill-opacity="0.82" stroke="#f8fafc" stroke-width="0.8" class="cursor-pointer" onclick="window.jointSim.selectPass(${i})"><title>${_esc(p.pass_name || p.pass_type)} — P${p.pass_number || i + 1}</title></polygon>`;
+            });
+        }
+
         const rtTr = { full_thickness: "Tam Kalınlık", internal_partial: "İç Kısmi", external_partial: "Dış Kısmi", cover_pass: "Kapak Pasosu", back_weld: "Arka/Kök" }[repairType] || repairType;
         this.container.innerHTML = `
         <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto select-none">
@@ -221,9 +286,95 @@ class JointSimulator2D {
             <rect x="40" y="${wallTop}" width="${width - 80}" height="${wallH}" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
             <line x1="40" y1="${wallTop + wallH / 2}" x2="${width - 40}" y2="${wallTop + wallH / 2}" stroke="#334155" stroke-width="0.8" stroke-dasharray="4,4" />
             ${groove}
+            ${passOverlay}
             <text x="${gx - 70}" y="${wallTop - 8}" fill="#f87171" font-size="10.5" font-weight="bold" font-family="sans-serif">Tamir Ağzı (Excavation) — min. 50 mm</text>
             <text x="40" y="${wallTop + wallH + 20}" fill="#94a3b8" font-size="10" font-family="sans-serif">Table 9 Essential Variables: process/filler VEYA uygulama yöntemi, tamir tipi, kazı yeri, pah ±%25.</text>
             <text x="40" y="${wallTop + wallH + 36}" fill="#94a3b8" font-size="10" font-family="sans-serif">Table 11 kuponları: tamir tipi ve et kalınlığına göre Çekme/Kök/Yüz/Yan Eğme. Alan: ${repairAreaLengthMm} mm.</text>
+        </svg>`;
+    }
+
+    renderStandardFilletJoint(config) {
+        const {
+            thicknessMm = 8.18,
+            productForm = "pipe",
+            position = "5F",
+            passes = []
+        } = config || {};
+        let tVal = typeof thicknessMm === "string" ? parseFloat(thicknessMm.replace(",", ".")) : Number(thicknessMm);
+        if (isNaN(tVal) || tVal <= 0) tVal = 8.18;
+
+        const legMm = Math.max(4.0, Math.min(tVal, 16.0));
+        const throatMm = 0.707 * legMm;
+        const width = 540, height = 280;
+        const baseY = 205;
+        const baseH = 30;
+        const cornerX = 240;
+        const webW = 30;
+        const legPx = Math.max(46, Math.min(86, legMm * 6.5));
+        const list = Array.isArray(passes) && passes.length > 0
+            ? passes
+            : [{ pass_number: 1, pass_type: "root", pass_name: "Kök Pasosu" }, { pass_number: 2, pass_type: "fill", pass_name: "Dolgu" }, { pass_number: 3, pass_type: "cap", pass_name: "Kapak" }];
+        const denseColor = { root: "#10b981", hot: "#14b8a6", fill: "#0369a1", cap: "#0ea5e9", temper_bead: "#f59e0b" };
+
+        let passesSvg = "";
+        for (let i = list.length - 1; i >= 0; i--) {
+            const p = list[i];
+            const f = (i + 1) / list.length;
+            const L = legPx * f;
+            const isSel = this.selectedPassIndex === i;
+            const col = isSel ? "#f59e0b" : (denseColor[p.pass_type] || "#0369a1");
+            const pNum = Number(p.pass_number) || (i + 1);
+            passesSvg += `
+                <polygon id="pass-path-${i}" points="${cornerX},${baseY} ${cornerX + L},${baseY} ${cornerX},${baseY - L}"
+                         fill="${col}" stroke="${isSel ? "#ffffff" : "#0f172a"}" stroke-width="1.4"
+                         class="cursor-pointer transition-opacity hover:opacity-90"
+                         onclick="window.jointSim.selectPass(${i})">
+                    <title>${_esc(p.pass_name || p.pass_type)} — P${pNum}</title>
+                </polygon>`;
+        }
+
+        // Throat line (0.707 * leg from corner to hypotenuse)
+        const throatEndX = cornerX + legPx * 0.5;
+        const throatEndY = baseY - legPx * 0.5;
+        const memberTopLabel = productForm === "pipe" ? "FLANŞ / MANŞON / BRANŞMAN" : "DİK PLAKA (WEB)";
+        const memberBotLabel = productForm === "pipe" ? "ANA BORU CİDARI (HEADER)" : "TABAN PLAKASI (BASE PLATE)";
+
+        this.container.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto select-none">
+            <defs>
+                <pattern id="filletMetalHatch" width="10" height="10" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                    <line x1="0" y1="0" x2="0" y2="10" stroke="#94a3b8" stroke-width="1" opacity="0.35" />
+                </pattern>
+            </defs>
+            <rect x="12" y="10" width="210" height="22" rx="4" fill="#022c22" stroke="#10b981" stroke-width="1" />
+            <text x="117" y="25" text-anchor="middle" fill="#34d399" font-size="10" font-family="monospace" font-weight="bold">
+                KÖŞE KESİT (${_esc(position || "5F")}) · t = ${tVal.toFixed(1)} mm
+            </text>
+
+            <!-- Base Horizontal Member -->
+            <rect x="70" y="${baseY}" width="400" height="${baseH}" fill="url(#filletMetalHatch)" stroke="#475569" stroke-width="2" />
+            <text x="270" y="${baseY + 19}" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="monospace" font-weight="bold">${memberBotLabel}</text>
+
+            <!-- Vertical Member -->
+            <rect x="${cornerX - webW}" y="48" width="${webW}" height="${baseY - 48}" fill="url(#filletMetalHatch)" stroke="#475569" stroke-width="2" />
+            <text x="${cornerX - webW - 10}" y="115" text-anchor="end" fill="#94a3b8" font-size="9.5" font-family="monospace" font-weight="bold">${memberTopLabel}</text>
+
+            <!-- Fillet Weld Layers -->
+            ${passesSvg}
+
+            <!-- Throat Dimension a = 0.707 * leg -->
+            <line x1="${cornerX}" y1="${baseY}" x2="${throatEndX}" y2="${throatEndY}" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3,2" />
+            <text x="${throatEndX + 12}" y="${throatEndY - 8}" fill="#fbbf24" font-size="10" font-family="monospace" font-weight="bold">
+                Boğaz (a) ≈ ${throatMm.toFixed(1)} mm
+            </text>
+
+            <!-- Leg z Dimension -->
+            <line x1="${cornerX}" y1="${baseY + 40}" x2="${cornerX + legPx}" y2="${baseY + 40}" stroke="#38bdf8" stroke-width="1.3" />
+            <polygon points="${cornerX},${baseY + 40} ${cornerX + 5},${baseY + 37} ${cornerX + 5},${baseY + 43}" fill="#38bdf8" />
+            <polygon points="${cornerX + legPx},${baseY + 40} ${cornerX + legPx - 5},${baseY + 37} ${cornerX + legPx - 5},${baseY + 43}" fill="#38bdf8" />
+            <text x="${cornerX + legPx / 2}" y="${baseY + 54}" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-family="monospace" font-weight="bold">
+                Bacak (z) ≈ ${legMm.toFixed(1)} mm · a = 0.707·z
+            </text>
         </svg>`;
     }
 
@@ -335,7 +486,7 @@ class JointSimulator2D {
         if (totalPasses > 0) {
             const legendItems = [];
             const denseColor = { root: "#10b981", hot: "#14b8a6", fill: "#0369a1", cap: "#0ea5e9", temper_bead: "#f59e0b" };
-            const widthAtY = (y) => Math.min(Math.max(0, baselineY - y) * Math.tan(rad), bevelWidth) + (gapPx / 2);
+            const widthAtY = (y) => Math.min(Math.max(0, (baselineY - facePx) - y) * Math.tan(rad), bevelWidth) + (gapPx / 2);
 
             // Layer grupları: expanded bead'ler aynı layer_index'i paylaşır.
             const layerMap = new Map();
@@ -385,7 +536,7 @@ class JointSimulator2D {
                     const crownPeak = topY - (2.0 * scale);
 
                     const d = isSingleCap
-                        ? `M ${xb0} ${yBottom} L ${xb1} ${yBottom} Q ${centerX} ${crownPeak} ${xb0} ${yTop} Z`
+                        ? `M ${xb0} ${yBottom} L ${xb1} ${yBottom} L ${xt1} ${yTop} Q ${centerX} ${crownPeak} ${xt0} ${yTop} Z`
                         : `M ${xb0} ${yBottom} L ${xb1} ${yBottom} L ${xt1} ${yTop} L ${xt0} ${yTop} Z`;
 
                     const layerNum = Number(p.layer_index);
@@ -462,10 +613,19 @@ class JointSimulator2D {
                 Kök Boşluğu: ${formattedGap}
             </text>
 
+            <!-- Root Face -->
+            ${fVal > 0 ? `
+            <line x1="${rightRootX + 6}" y1="${baselineY - facePx}" x2="${rightTopX + 24}" y2="${baselineY - facePx}" stroke="#818cf8" stroke-dasharray="2,2" stroke-width="0.9" />
+            <line x1="${rightRootX + 6}" y1="${baselineY}" x2="${rightTopX + 24}" y2="${baselineY}" stroke="#818cf8" stroke-dasharray="2,2" stroke-width="0.9" />
+            <line x1="${rightTopX + 18}" y1="${baselineY - facePx}" x2="${rightTopX + 18}" y2="${baselineY}" stroke="#818cf8" stroke-width="1.3" />
+            <text x="${rightTopX + 24}" y="${baselineY - facePx / 2 + 3}" fill="#818cf8" font-size="9" font-family="monospace" font-weight="bold">
+                Kök Yüzü: ${formattedFace}
+            </text>` : ""}
+
             <!-- Bevel Angle -->
             <path d="M ${rightTopX - 15} ${topY} A 18 18 0 0 1 ${rightRootX + 8} ${topY + 22}" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="2,2" />
-            <text x="${rightTopX + 8}" y="${topY - 6}" fill="#f59e0b" font-size="10" font-family="monospace" font-weight="bold">
-                Ağız Açısı: ${bVal}°
+            <text x="${rightTopX + 8}" y="${topY - 6}" fill="#f59e0b" font-size="9.5" font-family="monospace" font-weight="bold">
+                Pah (Yarım): ${bVal}° (Toplam: ${(bVal * 2).toFixed(0)}°)
             </text>
 
             <!-- Wall Thickness t (Dimension line with witness lines and full decimal badge in positive space) -->
