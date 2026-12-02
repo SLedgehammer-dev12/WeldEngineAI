@@ -25,6 +25,7 @@ from backend.routes.audit import router as audit_router
 from backend.routes.ndt import router as ndt_router
 from backend.routes.wpq import router as wpq_router
 from backend.routes.projects import router as projects_router
+from backend.routes.system import router as system_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -187,6 +188,7 @@ app.include_router(audit_router)
 app.include_router(ndt_router)
 app.include_router(wpq_router)
 app.include_router(projects_router)
+app.include_router(system_router)
 
 # Static files path
 BASE_DIR = get_resource_root()

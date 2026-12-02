@@ -9,6 +9,18 @@ from pathlib import Path
 APP_NAME = "WeldEngineAI"
 APP_VERSION = "1.0.0"
 
+# GitHub Releases & Update Metadata
+GITHUB_OWNER = "SLedgehammer-dev12"
+GITHUB_REPO = "WeldEngineAI"
+RELEASE_TAG_PREFIX = "v"
+RELEASES_PAGE_URL = f"https://github.com/{GITHUB_OWNER}/{GITHUB_REPO}/releases"
+RELEASE_ASSET_TEMPLATE_WINDOWS = f"{APP_NAME}-v{{version}}-Windows-x64-Portable.zip"
+RELEASE_ASSET_TEMPLATE_WINDOWS_EXE = f"{APP_NAME}-v{{version}}-Windows-x64-Setup.exe"
+RELEASE_ASSET_TEMPLATE_MACOS = f"{APP_NAME}-v{{version}}-macOS-arm64.dmg"
+# Ed25519 public key (base64, 32-byte raw). Boş iken SHA-256 doğrulanır; anahtar
+# tanımlandığında veya WPS_UPDATE_PUBKEY ayarlandığında .sig imzası zorunlu olur.
+UPDATE_SIGNING_PUBLIC_KEY = ""
+
 
 def is_frozen() -> bool:
     """PyInstaller paketli çalışma zamanında True döner."""

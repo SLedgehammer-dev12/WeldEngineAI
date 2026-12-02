@@ -339,6 +339,24 @@ jobs:
           (cd release-artifacts/windows-release && sha256sum -c *.sha256.txt)
           (cd release-artifacts/macos-release && sha256sum -c *.sha256.txt)
 
+      - name: Sign release artifacts (Ed25519 optional)
+        env:
+          WPS_UPDATE_PRIVATE_KEY: ${{ secrets.WPS_UPDATE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WPS_UPDATE_PRIVATE_KEY:-}" ]; then
+            echo "Bilgi: WPS_UPDATE_PRIVATE_KEY tanımlı değil; artefaktlar yalnızca SHA-256 ile yayınlanıyor."
+            exit 0
+          fi
+          KEY_FILE="$(mktemp)"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s\n' "$WPS_UPDATE_PRIVATE_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          for pkg in release-artifacts/*/*.exe release-artifacts/*/*.zip release-artifacts/*/*.dmg; do
+            [ -f "$pkg" ] || continue
+            python3 tools/update_signing.py sign "$pkg" --key "$KEY_FILE"
+          done
+
       - name: Prepare release notes
         env:
           APP_VER: ${{ needs.version_gate.outputs.app_version }}
