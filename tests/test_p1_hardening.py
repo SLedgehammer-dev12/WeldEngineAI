@@ -335,3 +335,16 @@ def test_origin_guard_ignores_spoofed_forwarded_host_unless_trusted(monkeypatch)
         },
     )
     assert proxied.status_code != 403
+
+
+def test_run_migrations_creates_missing_parent_dir(tmp_path, monkeypatch):
+    import backend.database.db as dbmod
+    import backend.database.migrate as mig
+
+    target_db = tmp_path / "missing_app_support" / "WeldEngineAI" / "wps_platform.db"
+    monkeypatch.setattr(dbmod, "DB_PATH", target_db)
+    monkeypatch.setattr(mig, "DB_PATH", target_db)
+    assert not target_db.parent.exists()
+    assert mig.run_migrations() is True
+    assert target_db.parent.is_dir()
+    assert target_db.is_file()

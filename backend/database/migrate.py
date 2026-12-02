@@ -36,6 +36,7 @@ def run_migrations() -> bool:
 
     cfg = Config(str(alembic_ini))
     cfg.set_main_option("script_location", str(migrations_dir))
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     cfg.set_main_option("sqlalchemy.url", f"sqlite:///{DB_PATH}")
 
     # Legacy DB tespiti: tablolar var ama alembic_version yok -> baseline stamp
